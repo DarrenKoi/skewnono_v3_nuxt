@@ -52,7 +52,7 @@ export const RECEIPT_CAUTION
  *  a home receipt was put there by the generator (DemoDataNote.vue says the
  *  same on screen). Never written for office data. */
 export const RECEIPT_DEMO_CAUTION
-  = 'mock 생성기는 CD · FDC · 품질 score 를 측정마다 같은 값 하나에서 만듭니다. 지표 사이의 관계는 장비에서 관찰된 신호가 아니라 생성기가 만든 것이며 판정 근거로 쓸 수 없습니다.'
+  = '생성기는 CD · FDC · 품질 score 를 측정마다 같은 값 하나에서 만듭니다. 지표 사이의 관계는 장비에서 관찰된 신호가 아니라 생성기가 만든 것이며 판정 근거로 쓸 수 없습니다.'
 
 export interface ReceiptInput {
   generatedAt: Date

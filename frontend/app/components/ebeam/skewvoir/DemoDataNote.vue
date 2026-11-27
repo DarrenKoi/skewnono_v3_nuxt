@@ -5,12 +5,12 @@
   >
     <span class="font-semibold">데모 데이터</span> —
     <template v-if="quality">
-      측정 품질·실행 신호(score, alignment offset, 소요 시간)는 mock 생성기가 만든
+      측정 품질·실행 신호(score, alignment offset, 소요 시간)는 생성기가 만든
       값이고, 그중 score는 CD와 같은 값 하나를 바탕으로 만들어집니다. 그래서 여기
       보이는 CD와의 관계는 장비에서 관찰된 신호가 아니라 생성기가 만든 것입니다.
     </template>
     <template v-else>
-      이 화면의 CD와 FDC는 mock 생성기에서 같은 값 하나를 바탕으로 만들어집니다.
+      이 화면의 CD와 FDC는 생성기에서 같은 값 하나를 바탕으로 만들어집니다.
       그래서 여기 보이는 CD↔FDC 상관은 장비에서 관찰된 신호가 아니라 생성기가 만든
       것입니다.
     </template>

@@ -27,7 +27,7 @@
         </div>
       </div>
       <p class="mt-1 sk-meta">
-        장비 간 편차가 장비 내 noise 의 15배라 Fab 비교가 의미 있습니다 (office 확인 2026-09-28).
+        장비 간 편차가 장비 내 noise 의 15배라 Fab 비교가 의미 있습니다.
         <template v-if="tempChart === 'line'">
           범례에서 장비를 눌러 켜고 끌 수 있습니다.
         </template>

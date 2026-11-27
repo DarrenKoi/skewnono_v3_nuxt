@@ -283,7 +283,7 @@
             values[0] 고조파 요약 · 선택 모델
           </div>
           <p class="my-2 sk-meta">
-            office 확인 2026-09-28: v0는 1–4차 고조파가 분산의 82–97%를 설명해 수치로 비교합니다. v1은 64–91%라 곡선으로 봅니다.
+            v0는 1–4차 고조파가 분산의 82–97%를 설명해 수치로 비교합니다. v1은 64–91%라 곡선으로 봅니다.
           </p>
           <table class="min-w-full text-right text-xs">
             <thead class="bg-(--sk-muted-surface) text-(--sk-ink-muted)">
