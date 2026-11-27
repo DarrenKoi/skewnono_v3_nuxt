@@ -151,7 +151,7 @@ def _normalize(df: pd.DataFrame) -> list[SemListRow]:
                 vendor_nm=vendor,
                 eqp_ip=_text_or_blank(rec["eqp_ip"]),
                 fab_name=_text_or_blank(rec["fab_name"]),
-                updt_dt=_as_iso_string(rec["updt_dt"]),
+                updt_dt=_iso_or_blank(rec["updt_dt"]),
                 available=available,
                 version=_text_or_blank(rec["version"]),
             )
@@ -342,7 +342,11 @@ def _fleet_rows(frame: pd.DataFrame, usable: pd.Series) -> list[SemListRow]:
         return []
     # The fleet's `available` is the DATA folder's: a tool whose data listing
     # failed is not usable, whatever its version probe says.
-    frame = frame.assign(available=frame["data_available"])
+    # A NaN here is "not probed" (_on_off_or_blank keeps it blank on the probe
+    # fields), but the contract's `available` is On/Off only and _normalize
+    # raises on anything else -- one unprobed host would 500 the whole roster.
+    # Not probed is not known usable, so it is Off.
+    frame = frame.assign(available=frame["data_available"].fillna("Off"))
     records = frame.to_dict(orient="records")
     return [
         SemListRow(**row, **_host_fields(rec))
@@ -404,9 +408,7 @@ _PENDING_REQUIRED_COLUMNS = frozenset(
 def _iso_or_blank(value) -> str:
     """updt_dt as ISO text; "" when missing (NaN/None/NaT).
 
-    A separate wrapper rather than teaching `_as_iso_string` this guard,
-    because `_as_iso_string` is also used by `_normalize` (the `get_sem_list`
-    path), which is out of scope here and must not change behavior.
+    `_as_iso_string` alone turns NaT into the literal "NaT" and NaN into "nan".
     """
     if pd.isna(value):
         return ""

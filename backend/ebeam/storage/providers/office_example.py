@@ -204,6 +204,10 @@ def _load_ppid_snapshots(client: redis.Redis) -> dict[str, list[str]]:
     snapshots: dict[str, list[str]] = {}
     for field, value in raw.items():
         day = field.decode() if isinstance(field, (bytes, bytearray)) else str(field)
+        # Only compact YYYYMMDD fields are snapshots. Any other field would win
+        # max() below as a string and 500 the strptime that follows it.
+        if not (len(day) == 8 and day.isdigit()):
+            continue
         snapshots[day] = _parse_ip_list(value)
     return snapshots
 

@@ -169,8 +169,9 @@ def get_equipment_compare(
     }
     # /daily-trend 와 같은 zero-fill. 조립기는 요청 기간의 날짜 칸에만 행을
     # 꽂으므로 형식이 어긋나면 조용히 0 차트가 됩니다 — MIGRATION.md 참고.
-    if start_date and end_date:
-        histogram["extended_bounds"] = {"min": start_date, "max": end_date}
+    bounds = _histogram_bounds(start_date, end_date)
+    if bounds:
+        histogram["extended_bounds"] = bounds
 
     # 이 모듈에서 유일하게 `terms` 가 안전한 자리입니다: 선택은 라우트에서
     # 5개로 상한이 걸려 있어(_analytics_routes.MAX_COMPARE_EQPS) size 로 전부

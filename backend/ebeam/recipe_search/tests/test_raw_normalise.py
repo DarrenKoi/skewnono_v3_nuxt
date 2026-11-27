@@ -12,6 +12,8 @@ import pytest
 from backend.ebeam.recipe_search import rawfiles
 from backend.ebeam.recipe_search.providers import office_example as office
 
+pytestmark = pytest.mark.usefixtures("ftp_roster")
+
 
 def test_a_dict_becomes_rows_in_insertion_order():
     """Order is the reader's own — nothing sorts or renames."""

@@ -1075,8 +1075,9 @@ def _download_first(
             # it and the WARNING names it, so the roster can be corrected.
             blocked.append(exc)
             _LOG.warning(
-                "recipe_search: %s (%s) is outside SKEWNONO_TOOL_SUBNETS and "
-                "was skipped — %s", location.eqp_id, location.eqp_ip, exc,
+                "recipe_search: %s (%s) was refused by the tool-IP guard "
+                "(not in sem_list, or outside SKEWNONO_TOOL_SUBNETS) and was "
+                "skipped — %s", location.eqp_id, location.eqp_ip, exc,
             )
             failures.append(
                 f"{location.eqp_id or '?'} ({location.eqp_ip}): IP blocked"

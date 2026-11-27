@@ -610,8 +610,9 @@ def get_equipment_compare(
         "format": "yyyy-MM-dd",
         "min_doc_count": 0,
     }
-    if start_date and end_date:
-        histogram["extended_bounds"] = {"min": start_date, "max": end_date}
+    bounds = _histogram_bounds(start_date, end_date)
+    if bounds:
+        histogram["extended_bounds"] = bounds
 
     trend_result = _aggregate(
         _INDEX[tool_type],

@@ -1,8 +1,12 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
+
 from backend.msr_image.contracts import ImageLocator
 from backend.msr_image.providers import office_example as office
+
+pytestmark = pytest.mark.usefixtures("ftp_roster")
 
 
 class FakeFleet:

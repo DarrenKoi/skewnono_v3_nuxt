@@ -12,6 +12,7 @@ import pytest
 from backend.msr_image import ftp_accounts
 from backend.msr_image.config import load_config
 from backend.msr_image.contracts import ImageLocator
+from backend.msr_image.errors import InvalidToolIp
 from backend.msr_image.ftp_accounts import account_for, ftp_account_lookup
 from backend.msr_image.providers import office_example as office
 from backend.msr_image.tests.test_office_template import FakeFleet
@@ -66,8 +67,13 @@ def test_the_key_match_ignores_case():
     assert account_for(_ROWS, accounts, "10.0.0.1") == {"user": "svc", "password": "pw"}
 
 
-def test_a_tool_missing_from_the_roster_falls_back_to_the_fleet():
-    assert account_for(_ROWS, {"M16": ("svc", "pw")}, "10.9.9.9") == {}
+def test_a_tool_missing_from_the_roster_is_refused():
+    # SSRF: the IP is client-supplied, and the fleet fallback this replaced
+    # sent the fleet USER/PASS to whatever host was named.
+    with pytest.raises(InvalidToolIp):
+        account_for(_ROWS, {"M16": ("svc", "pw")}, "10.9.9.9")
+    with pytest.raises(InvalidToolIp):
+        account_for(_ROWS, {}, "10.9.9.9")
 
 
 # ── the office-side loader ───────────────────────────────────────────────────
@@ -87,11 +93,11 @@ def roster(monkeypatch):
     ftp_accounts._ROSTER.clear()
 
 
-def test_an_unconfigured_fleet_never_reads_the_roster(roster):
-    # Two Redis keys and a parquet decode at the office, and every deployment
-    # is unconfigured until the first AMAT tool arrives.
-    assert ftp_account_lookup(load_config({}))("10.0.0.1") == {}
-    assert roster == []
+def test_an_unconfigured_fleet_still_refuses_an_unknown_ip(roster):
+    lookup = ftp_account_lookup(load_config({}))
+    assert lookup("10.0.0.1") == {}
+    with pytest.raises(InvalidToolIp):
+        lookup("192.168.77.7")
 
 
 def test_the_roster_is_read_once_across_lookups(roster):

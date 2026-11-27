@@ -106,3 +106,11 @@ def test_missing_columns_still_raise(monkeypatch):
 
     with pytest.raises(ValueError, match="missing columns"):
         office._normalize_storage(df, "v3_df_ppid_storage_cdsem", None)
+
+
+def test_only_yyyymmdd_fields_are_ppid_snapshots():
+    class _Hash:
+        def hgetall(self, _name):
+            return {b"20261127": b"[]", b"updated_at": b"x", "2026-11-28": "[]"}
+
+    assert list(office._load_ppid_snapshots(_Hash())) == ["20261127"]

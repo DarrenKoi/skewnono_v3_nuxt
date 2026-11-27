@@ -273,6 +273,23 @@ def test_only_a_confirmed_data_ip_reaches_the_fleet():
     assert row["spreadsheet_path"] == "/P_Drive/Export/Spreadsheet"
 
 
+def test_an_unprobed_data_folder_is_off_not_a_roster_wide_500():
+    # A NaN `available` on a confirmed host used to raise in _normalize and
+    # take /api/sem-list down for every feature that reads the roster.
+    hosts = _hosts()
+    hosts["available"] = hosts["available"].astype(object)
+    hosts.loc[0, "available"] = None
+    rows = _provision_fleet(_provision_roster(), hosts, _provision_versions())
+    assert [row["eqp_id"] for row in rows] == ["PV001"]
+    assert (rows[0]["available"], rows[0]["data_available"]) == ("Off", "")
+
+
+def test_a_missing_updt_dt_is_blank_not_nat():
+    roster = _normalizable([{"eqp_id": "ECDX100"}])
+    roster["updt_dt"] = pd.NaT
+    assert office._normalize(roster)[0]["updt_dt"] == ""
+
+
 def test_unconfirmed_and_unlisted_provisions_are_pending():
     rows = _provision_pending(_provision_roster(), _hosts(), _provision_versions())
     by_id = {row["eqp_id"]: row for row in rows}

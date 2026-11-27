@@ -27,6 +27,7 @@ from typing import Any
 
 from backend.ebeam._tool_specs import model_to_tool_type
 from backend.msr_image.config import ImageConfig
+from backend.msr_image.errors import InvalidToolIp
 
 
 __all__ = ["account_for", "ftp_account_lookup"]
@@ -49,7 +50,8 @@ def account_for(
     """The ``HostSpec`` credential kwargs for one tool. PURE.
 
     ``{}`` means the downloader's own account already covers this tool, which
-    is the answer for every tool no entry names.
+    is the answer for every tool no entry names. An IP with no sem_list row
+    raises ``InvalidToolIp``.
 
     The tool is identified through its ``sem_list`` row, never by parsing the
     id: ``ebeam/_tool_specs.py`` is explicit that an ``eqp_id`` is a lookup key
@@ -57,12 +59,13 @@ def account_for(
     """
     row = next((r for r in rows if r["eqp_ip"] == eqp_ip), None)
     if row is None:
-        # Not fatal -- the fleet account may well be right -- but it IS how a
-        # wrong-account login would happen silently, so say so.
-        _LOG.warning(
-            "ftp account: %s is not in sem_list; using the fleet account", eqp_ip
-        )
-        return {}
+        # Refused, never "fall back to the fleet account". The IP reaches here
+        # from the client (msr_image routes take it as a query arg), and
+        # validate_tool_ip only checks it is IPv4 -- so a fallback handed the
+        # fleet USER/PASS, in cleartext, to any FTP listener a user pointed it
+        # at, their own PC included. A subnet allowlist cannot close that:
+        # user PCs sit inside the tool subnets. The roster is the allowlist.
+        raise InvalidToolIp(f"not a sem_list tool: {eqp_ip!r}")
     # Most specific first: a tool entry is the exception to its fab's, and a
     # fab entry the exception to its family's. The family comes from the model
     # code like everywhere else, never from the id.
@@ -108,13 +111,9 @@ def _roster() -> list[Mapping[str, Any]]:
 def ftp_account_lookup(cfg: ImageConfig) -> Callable[[str], dict[str, str]]:
     """``eqp_ip -> HostSpec credential kwargs``, for spreading into a spec.
 
-    An unconfigured fleet costs NOTHING -- with no accounts declared the roster
-    is never read at all, which is the state of every deployment until the
-    first AMAT tool arrives, and the reason this is a closure rather than a
-    plain function: the caller pays for the roster only when it can matter.
+    Raises ``InvalidToolIp`` for an IP that is not in sem_list. The roster is
+    read even when no accounts are declared: it is the SSRF allowlist as well
+    as the account map, and it is TTL-cached (``_ROSTER_TTL_SECONDS``).
     """
-    if not cfg.ftp_accounts:
-        return lambda _eqp_ip: {}
-
     accounts = cfg.ftp_accounts
     return lambda eqp_ip: account_for(_roster(), accounts, eqp_ip)

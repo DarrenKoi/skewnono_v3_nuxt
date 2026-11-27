@@ -72,12 +72,25 @@ def _text(value) -> str:
     return "" if _is_missing(value) else str(value).strip()
 
 
+# A blank text cell counts as missing, like NaN: pd.isna("") is False, so a
+# text-typed count column with one empty cell would otherwise raise ValueError.
 def _int(value) -> int:
-    return 0 if _is_missing(value) else int(float(value))
+    return 0 if _text(value) == "" else int(float(value))
 
 
 def _float(value) -> float:
-    return 0.0 if _is_missing(value) else float(value)
+    return 0.0 if _text(value) == "" else float(value)
+
+
+def _coerce(key: str, column: str, value):
+    try:
+        return _COERCE.get(column, _text)(value)
+    except (TypeError, ValueError) as exc:
+        # Bare LookupError (a JSON 502 naming the key), not a 500: the writer
+        # put something non-numeric where a count belongs.
+        raise LookupError(
+            f"Redis key {key!r} column {column!r} has an unreadable value {value!r}"
+        ) from exc
 
 
 def _stamp(value) -> str:
@@ -125,7 +138,7 @@ def _normalize(df: pd.DataFrame, key: str, columns: tuple[str, ...]) -> list[dic
     rows = []
     for record in df[list(columns)].to_dict(orient="records"):
         row = {
-            column: _COERCE.get(column, _text)(value)
+            column: _coerce(key, column, value)
             for column, value in record.items()
         }
         if not (row["eqp_id"] and row["recipe_id"]):

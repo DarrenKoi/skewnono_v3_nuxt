@@ -93,6 +93,18 @@ def test_nulls_and_datetime_columns_are_normalized_at_the_boundary():
     assert type(rows[0]["runs"]) is int
 
 
+def test_a_blank_text_count_is_zero():
+    df = pd.DataFrame([{**USAGE, "runs": "", "meas_min": "  "}])
+    rows = office._normalize(df, "some_key", USAGE_COLUMNS)
+    assert (rows[0]["runs"], rows[0]["meas_min"]) == (0, 0.0)
+
+
+def test_a_non_numeric_count_is_an_upstream_error_not_a_500():
+    df = pd.DataFrame([{**USAGE, "runs": "-"}])
+    with pytest.raises(LookupError, match="'runs'"):
+        office._normalize(df, "some_key", USAGE_COLUMNS)
+
+
 @pytest.mark.parametrize("bad_dt", [pd.NaT, "2026-02-30"])
 def test_a_usage_row_without_a_date_is_an_upstream_error(bad_dt):
     df = pd.DataFrame([{**USAGE, "dt": bad_dt}])
