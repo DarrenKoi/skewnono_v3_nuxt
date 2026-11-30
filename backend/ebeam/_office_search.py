@@ -146,8 +146,8 @@ def _missing_index_error(index: str) -> LookupError:
     )
 
 
-def _require(index: str, condition: bool, detail: str) -> None:
-    """One shared raise for ``aggregate``'s response-shape checks below.
+def _require(index: str, condition: bool, detail: str, what: str = "aggregate") -> None:
+    """One shared raise for the response-shape checks below.
 
     Each check needs its own message — that specificity is what tells an
     office incident which part of the response broke — so this only removes
@@ -158,7 +158,45 @@ def _require(index: str, condition: bool, detail: str) -> None:
     already be a mapping).
     """
     if not condition:
-        raise RuntimeError(f"OpenSearch aggregate response for {index!r} {detail}")
+        raise RuntimeError(f"OpenSearch {what} response for {index!r} {detail}")
+
+
+def _require_complete(index: str, result: Any, what: str) -> None:
+    """The completeness checks ``aggregate`` and ``fetch_hits(require_complete=
+    True)`` share: a mapping whose ``timed_out`` is exactly False and whose
+    ``_shards.failed`` is an int (not bool) equal to 0. Missing or malformed
+    metadata fails closed. Exact RuntimeError, which the app factory answers
+    as JSON 503.
+    """
+    _require(
+        index, isinstance(result, Mapping),
+        f"must be a mapping; got {type(result).__name__}.", what,
+    )
+    timed_out = result.get("timed_out")
+    _require(
+        index, timed_out is False,
+        f"has invalid 'timed_out' metadata: expected exactly false, got {timed_out!r}.", what,
+    )
+    shards = result.get("_shards")
+    _require(
+        index, isinstance(shards, Mapping),
+        f"'_shards' metadata must be a mapping; got {type(shards).__name__}.", what,
+    )
+    failed = shards.get("failed")
+    _require(
+        index, not isinstance(failed, bool) and isinstance(failed, int),
+        f"'_shards.failed' must be a non-negative integer (boolean is not valid); "
+        f"got {failed!r}.", what,
+    )
+    _require(
+        index, failed >= 0,
+        f"'_shards.failed' must be non-negative; got {failed}.", what,
+    )
+    _require(
+        index, failed == 0,
+        f"reports _shards.failed={failed}; refusing partial {what} results. "
+        f"failures={shards.get('failures')!r}", what,
+    )
 
 
 def aggregate(
@@ -174,35 +212,7 @@ def aggregate(
         # Only the call is timed; the validation below is ours, not the
         # cluster's, and folding it in would inflate every measurement.
         os_timing.record(index, (time.perf_counter() - started) * 1000)
-    _require(
-        index, isinstance(result, Mapping),
-        f"must be a mapping; got {type(result).__name__}.",
-    )
-    timed_out = result.get("timed_out")
-    _require(
-        index, timed_out is False,
-        f"has invalid 'timed_out' metadata: expected exactly false, got {timed_out!r}.",
-    )
-    shards = result.get("_shards")
-    _require(
-        index, isinstance(shards, Mapping),
-        f"'_shards' metadata must be a mapping; got {type(shards).__name__}.",
-    )
-    failed = shards.get("failed")
-    _require(
-        index, not isinstance(failed, bool) and isinstance(failed, int),
-        f"'_shards.failed' must be a non-negative integer (boolean is not valid); "
-        f"got {failed!r}.",
-    )
-    _require(
-        index, failed >= 0,
-        f"'_shards.failed' must be non-negative; got {failed}.",
-    )
-    _require(
-        index, failed == 0,
-        f"reports _shards.failed={failed}; refusing partial aggregation results. "
-        f"failures={shards.get('failures')!r}",
-    )
+    _require_complete(index, result, "aggregate")
     aggregations = result.get("aggregations")
     _require(
         index, isinstance(aggregations, Mapping),
@@ -254,9 +264,10 @@ def fetch_hits(
 ) -> list[dict[str, Any]]:
     """Document ``_source`` dicts for ``query_body``, in ``sort`` order.
 
-    ``require_complete`` raises LookupError on ``timed_out`` or failed shards
-    instead of returning the partial hit list as if it were the whole answer.
-    Off by default so existing callers keep their behaviour.
+    ``require_complete`` applies ``aggregate``'s completeness checks
+    (``_require_complete``) instead of returning a partial hit list as if it
+    were the whole answer. Off by default so existing callers keep their
+    behaviour.
 
     Ordering comes entirely from the caller's ``sort``; with none passed, hits
     arrive in OpenSearch's own score/index order and no ordering is promised.
@@ -286,14 +297,7 @@ def fetch_hits(
     finally:
         os_timing.record(index, (time.perf_counter() - started) * 1000)
     if require_complete:
-        # LookupError, not RuntimeError: the app maps it to JSON 502 (bad
-        # upstream answer); a bare RuntimeError reads as 503 "unconfigured".
-        # A response without _shards / failed counts as complete (0 failed).
-        if result.get("timed_out"):
-            raise LookupError(f"OpenSearch search on {index!r} timed out; refusing partial hits.")
-        failed = (result.get("_shards") or {}).get("failed") or 0
-        if failed:
-            raise LookupError(f"OpenSearch search on {index!r} reports _shards.failed={failed!r}; refusing partial hits.")
+        _require_complete(index, result, "search")
     return [hit.get("_source", {}) for hit in result.get("hits", {}).get("hits", [])]
 
 

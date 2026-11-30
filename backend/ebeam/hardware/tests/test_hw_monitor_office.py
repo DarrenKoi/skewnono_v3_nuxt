@@ -177,8 +177,15 @@ def test_template_payload_matches_contract(fake_aggregate, fake_hits):
 @pytest.mark.parametrize("meta", [
     {"timed_out": True, "_shards": {"failed": 0}},
     {"timed_out": False, "_shards": {"failed": 1}},
+    # Missing or malformed metadata fails closed, exactly as aggregate() does.
+    {"_shards": {"failed": 0}},
+    {"timed_out": False},
+    {"timed_out": False, "_shards": []},
+    {"timed_out": False, "_shards": {}},
+    {"timed_out": False, "_shards": {"failed": False}},
+    {"timed_out": "false", "_shards": {"failed": 0}},
 ])
-def test_fetch_hits_require_complete_refuses_partial_results(monkeypatch, meta):
+def test_fetch_hits_require_complete_checks_what_aggregate_checks(monkeypatch, meta):
     from backend.ebeam import _office_search
 
     class FakeSearch:
@@ -186,20 +193,23 @@ def test_fetch_hits_require_complete_refuses_partial_results(monkeypatch, meta):
             return {**meta, "hits": {"hits": [{"_source": {"ts": "2026-05-20T08:40:00"}}]}}
 
     monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
-    # LookupError -> the app's JSON 502 (bad upstream answer), named, not a
-    # bare RuntimeError (503 "backend unconfigured").
-    with pytest.raises(LookupError, match="partial"):
+    # Exact RuntimeError: the app factory maps it to a JSON 503, the same
+    # answer aggregate()'s refusal gives.
+    with pytest.raises(RuntimeError) as exc:
         _office_search.fetch_hits("verity_hw_monitor", None, 10, require_complete=True)
+    assert type(exc.value) is RuntimeError
+    assert "verity_hw_monitor" in str(exc.value)
     # Default stays lenient for the existing callers.
     assert _office_search.fetch_hits("verity_hw_monitor", None, 10) == [{"ts": "2026-05-20T08:40:00"}]
 
 
-def test_fetch_hits_require_complete_treats_missing_shard_metadata_as_complete(monkeypatch):
+def test_fetch_hits_require_complete_passes_a_complete_answer(monkeypatch):
     from backend.ebeam import _office_search
 
     class FakeSearch:
         def search_raw(self, body):
-            return {"timed_out": False, "hits": {"hits": [{"_source": {"ts": "x"}}]}}
+            return {"timed_out": False, "_shards": {"failed": 0},
+                    "hits": {"hits": [{"_source": {"ts": "x"}}]}}
 
     monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
     assert _office_search.fetch_hits("i", None, 10, require_complete=True) == [{"ts": "x"}]
