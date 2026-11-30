@@ -55,8 +55,10 @@ from backend._runtime.office_redis import (
 from backend.ebeam.recipe_usage.contracts import AmatToolType
 from backend.ebeam.recipe_usage.providers._shape import (
     FAMILY_KEYS,
+    TOOL_MEAS_COLUMNS,
     USAGE_COLUMNS,
     ListRow,
+    ToolMeasRow,
     UsageRow,
 )
 
@@ -134,6 +136,7 @@ _COERCE: dict[str, Callable] = {
     "fail_runs": _int,
     "meas_min": _float,
     "meas_min_active": _float,
+    "dur_min": _float,
     "in_mes": _bool,
     "in_snapshot": _bool,
     "dt": _day,
@@ -141,6 +144,8 @@ _COERCE: dict[str, Callable] = {
     "last_used": _stamp,
     "first_start": _stamp,
     "last_start": _stamp,
+    "start_tm": _stamp,
+    "end_tm": _stamp,
 }
 
 
@@ -192,6 +197,12 @@ def load_list_rows(tool_type: AmatToolType) -> list[ListRow]:
 
 def load_usage_rows(tool_type: AmatToolType) -> list[UsageRow]:
     return _load(FAMILY_KEYS[tool_type].usage_key, USAGE_COLUMNS)
+
+
+def load_tool_meas_rows(tool_type: AmatToolType) -> list[ToolMeasRow]:
+    key = FAMILY_KEYS[tool_type].tool_meas_key
+    # Provision has no such key; data.get_lots refuses it before calling here.
+    return _load(key, TOOL_MEAS_COLUMNS) if key else []
 
 
 def _parse_resident(raw: dict) -> dict[str, list[str]]:

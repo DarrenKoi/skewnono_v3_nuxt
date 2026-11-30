@@ -9,8 +9,10 @@ from backend.ebeam._tool_specs import (
     VALID_TOOL_SLUGS,
 )
 from backend.ebeam.recipe_usage.data import (
+    FamilyError,
     WindowError,
     get_catalog,
+    get_lots,
     get_recipe_detail,
     get_status,
 )
@@ -75,4 +77,25 @@ def recipe_usage_status(tool_slug: str):
     try:
         return jsonify(get_status(tool_type, resolve_fab_names(), start, end))
     except WindowError as err:
+        return _bad_request(str(err))
+
+
+@bp.get("/<tool_slug>/recipe-usage/lots")
+def recipe_usage_lots(tool_slug: str):
+    tool_type = _tool_type(tool_slug)
+    if tool_type is None:
+        return _bad_tool_slug()
+    eqp_id = (request.args.get("eqp_id") or "").strip() or None
+    recipe_id = (request.args.get("recipe_id") or "").strip() or None
+    if not (eqp_id or recipe_id):
+        return _bad_request("eqp_id or recipe_id is required")
+    try:
+        start, end = _date_arg("start_date"), _date_arg("end_date")
+    except ValueError:
+        return _bad_request("start_date and end_date must be YYYY-MM-DD")
+    try:
+        return jsonify(get_lots(
+            tool_type, resolve_fab_names(), eqp_id, recipe_id, start, end
+        ))
+    except (FamilyError, WindowError) as err:
         return _bad_request(str(err))

@@ -36,6 +36,8 @@ __all__ = [
     "RecipeRankingRow",
     "EquipmentRow",
     "StatusResponse",
+    "LotRow",
+    "LotsResponse",
 ]
 
 
@@ -152,3 +154,26 @@ class StatusResponse(TypedDict):
     daily: list[DailyPoint]     # every calendar day in [start_date, end_date], zero-filled
     recipes: list[RecipeRankingRow]   # sorted by meas_min desc; the client re-sorts per tab
     equipments: list[EquipmentRow]    # sorted by meas_min desc, then eqp_id
+
+
+class LotRow(TypedDict):
+    """One lot job from `v3_df_verity_tool_meas` (VeritySEM only)."""
+
+    dt: str
+    eqp_id: str
+    recipe_id: str
+    lot_id: str
+    start_tm: str
+    end_tm: str                 # "" when the tool recorded no end
+    dur_min: float              # 0.0 when end_tm is ""
+
+
+class LotsResponse(TypedDict):
+    tool_type: AmatToolType
+    fab_names: list[str]
+    eqp_id: str | None          # echo of the filter; None = any roster tool
+    recipe_id: str | None
+    start_date: str
+    end_date: str
+    total: int                  # every match; `rows` stops at LOTS_LIMIT
+    rows: list[LotRow]          # start_tm desc

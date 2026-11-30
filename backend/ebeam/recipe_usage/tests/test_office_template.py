@@ -17,6 +17,7 @@ import pytest
 from backend.ebeam.recipe_usage.providers import office_example as office
 from backend.ebeam.recipe_usage.providers._shape import (
     FAMILY_KEYS,
+    TOOL_MEAS_COLUMNS,
     USAGE_COLUMNS,
     build_status,
     family_roster,
@@ -220,3 +221,38 @@ def test_veritysem_no_longer_reads_the_resident_hash(monkeypatch):
 def test_the_provision_list_key_has_no_flags():
     assert "in_mes" not in FAMILY_KEYS["provision"].list_columns
     assert FAMILY_KEYS["provision"].resident_hash == "v3_provision_unique_rcp_list"
+
+
+TOOL_MEAS = {
+    "dt": "2026-11-10", "eqp_id": "VCD1", "fac_id": "M14", "fab_name": "M14A",
+    "recipe_id": "FI/S2/POM/S2_POM", "lot_id": "M10001.1",
+    "start_tm": "2026-11-10 07:30:00", "end_tm": "2026-11-10 07:41:00", "dur_min": 11.0,
+}
+
+
+def test_tool_meas_key_reads_per_lot_rows(monkeypatch):
+    key = FAMILY_KEYS["veritysem"].tool_meas_key
+    monkeypatch.setattr(office, "redis_client", lambda: _FakeRedis({key: _parquet([TOOL_MEAS])}))
+
+    rows = office.load_tool_meas_rows("veritysem")
+
+    assert rows == [TOOL_MEAS]
+    assert type(rows[0]["dur_min"]) is float
+
+
+def test_tool_meas_nulls_and_timestamps_are_normalized():
+    df = pd.DataFrame([
+        {**TOOL_MEAS, "start_tm": pd.Timestamp("2026-11-10 07:30:00"),
+         "end_tm": pd.NaT, "dur_min": None, "lot_id": None},
+    ])
+
+    assert office._normalize(df, "k", TOOL_MEAS_COLUMNS) == [
+        {**TOOL_MEAS, "end_tm": "", "dur_min": 0.0, "lot_id": ""},
+    ]
+
+
+def test_provision_has_no_tool_meas_key(monkeypatch):
+    monkeypatch.setattr(office, "redis_client", lambda: _FakeRedis())
+
+    assert FAMILY_KEYS["provision"].tool_meas_key is None
+    assert office.load_tool_meas_rows("provision") == []

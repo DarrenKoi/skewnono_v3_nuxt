@@ -34,6 +34,7 @@ from backend.ebeam._tool_specs import model_to_tool_type
 from backend.ebeam.recipe_usage.contracts import (
     AmatToolType,
     CatalogResponse,
+    LotsResponse,
     RecipeDetailResponse,
     StatusResponse,
 )
@@ -52,12 +53,25 @@ USAGE_COLUMNS = (
     "first_start", "last_start",
 )
 
+# VeritySEM 전용 lot 단위 측정 key (user-confirmed 2026-11-30).
+TOOL_MEAS_COLUMNS = (
+    "dt", "eqp_id", "fac_id", "fab_name", "recipe_id",
+    "lot_id", "start_tm", "end_tm", "dur_min",
+)
+
 DEFAULT_WINDOW_DAYS = 14
 MAX_WINDOW_DAYS = 366
+# ponytail: 응답 행 상한. 화면은 표 하나라 이 이상은 읽히지 않습니다; 넘으면
+# total 로 알리고, 페이지가 필요해지면 그때 offset 을 붙입니다.
+LOTS_LIMIT = 2000
 
 
 class WindowError(ValueError):
     """요청한 기간이 뒤집혔거나 너무 깁니다. 라우트가 400 으로 답합니다."""
+
+
+class FamilyError(ValueError):
+    """이 계열에는 그 key 가 없습니다(Provision 의 lot 단위 측정). 400 입니다."""
 
 
 class FamilyKeys(NamedTuple):
@@ -67,9 +81,12 @@ class FamilyKeys(NamedTuple):
     # None = 읽지 않습니다. VeritySEM 의 장비 상주는 목록 key 의 in_snapshot 이
     # 대신합니다 (v3_verity_unique_rcp_list 는 그것으로 대체되었습니다).
     resident_hash: str | None
-    # 문서에만 있고 읽지 않습니다: recipe -> [eqp_id] 는 resident_hash 를 뒤집은
-    # 것과 같은 관계라서, 읽으면 fab 마다 키 하나씩 왕복만 늘어납니다.
+    # 문서에만 있고 읽지 않습니다: recipe -> [eqp_id] 는 장비 상주(VeritySEM 은
+    # in_snapshot, Provision 은 resident_hash)를 뒤집은 것과 같은 관계라서, 읽으면
+    # fab 마다 키 하나씩 왕복만 늘어납니다.
     tools_in_rcp_pattern: str
+    # None = 이 계열에는 lot 단위 측정 key 가 없습니다.
+    tool_meas_key: str | None
 
 
 FAMILY_KEYS: dict[AmatToolType, FamilyKeys] = {
@@ -79,6 +96,7 @@ FAMILY_KEYS: dict[AmatToolType, FamilyKeys] = {
         usage_key="v3_df_verity_recipe_usage",
         resident_hash=None,
         tools_in_rcp_pattern="v3_verity_tools_in_rcp_{fab}",
+        tool_meas_key="v3_df_verity_tool_meas",
     ),
     "provision": FamilyKeys(
         list_key="v3_df_provision_recipes",
@@ -88,6 +106,7 @@ FAMILY_KEYS: dict[AmatToolType, FamilyKeys] = {
         # (이름 user-confirmed 2026-11-30).
         resident_hash="v3_provision_unique_rcp_list",
         tools_in_rcp_pattern="v3_provision_tools_in_rcp_{fab}",
+        tool_meas_key=None,
     ),
 }
 
@@ -121,6 +140,18 @@ class UsageRow(TypedDict):
     fail_runs: int
     first_start: str
     last_start: str
+
+
+class ToolMeasRow(TypedDict):
+    dt: str
+    eqp_id: str
+    fac_id: str
+    fab_name: str
+    recipe_id: str
+    lot_id: str
+    start_tm: str
+    end_tm: str
+    dur_min: float
 
 
 Resident = Mapping[str, Iterable[str]]
@@ -448,4 +479,52 @@ def build_status(
         ],
         "recipes": sorted(recipes, key=lambda r: (-r["meas_min"], r["recipe_id"])),
         "equipments": sorted(equipments, key=lambda r: (-r["meas_min"], r["eqp_id"])),
+    }
+
+
+_LOT_COLUMNS = ("dt", "eqp_id", "recipe_id", "lot_id", "start_tm", "end_tm", "dur_min")
+
+
+def build_lots(
+    tool_type: AmatToolType,
+    fab_names: tuple[str, ...],
+    roster: Roster,
+    tool_meas_rows: Iterable[ToolMeasRow],
+    eqp_id: str | None,
+    recipe_id: str | None,
+    start: date | None,
+    end: date | None,
+    today: date,
+    limit: int = LOTS_LIMIT,
+) -> LotsResponse:
+    """한 장비 그리고/또는 한 recipe 의 lot 목록, 최신 시작 먼저.
+
+    기본 기간은 status 와 같습니다 -- 이 계열 명부 장비의 최신 dt 로 끝나는 14일.
+    """
+    family_rows = [row for row in tool_meas_rows if row["eqp_id"] in roster]
+    anchor = max((row["dt"] for row in family_rows), default=None)
+    start, end = _window(start, end, anchor, today)
+    start_date, end_date = start.isoformat(), end.isoformat()
+    scope = _in_fabs(roster, fab_names)
+    matched = sorted(
+        (
+            {column: row[column] for column in _LOT_COLUMNS}
+            for row in family_rows
+            if row["eqp_id"] in scope
+            and start_date <= row["dt"] <= end_date
+            and eqp_id in (None, row["eqp_id"])
+            and recipe_id in (None, row["recipe_id"])
+        ),
+        key=lambda row: (row["start_tm"], row["eqp_id"], row["lot_id"]),
+        reverse=True,
+    )
+    return {
+        "tool_type": tool_type,
+        "fab_names": list(fab_names),
+        "eqp_id": eqp_id,
+        "recipe_id": recipe_id,
+        "start_date": start_date,
+        "end_date": end_date,
+        "total": len(matched),
+        "rows": matched[:limit],
     }

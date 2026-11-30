@@ -7,6 +7,7 @@ import pytest
 from backend.ebeam.recipe_usage.providers._shape import (
     WindowError,
     build_catalog,
+    build_lots,
     build_recipe_detail,
     build_status,
     family_roster,
@@ -376,3 +377,63 @@ def test_veritysem_detail_on_tool_comes_from_in_snapshot():
         "eqp_id": "VCD3", "fab_name": "M14A", "n_uses": 0,
         "first_used": None, "last_used": None, "on_tool": True,
     }]
+
+
+def _lot(dt, eqp_id, recipe_id, lot_id, start, end, dur):
+    return {
+        "dt": dt, "eqp_id": eqp_id, "fac_id": "ignored", "fab_name": "ignored",
+        "recipe_id": recipe_id, "lot_id": lot_id,
+        "start_tm": start, "end_tm": end, "dur_min": dur,
+    }
+
+
+LOTS = [
+    _lot("2026-11-10", "VCD1", RCP, "M10001.1", "2026-11-10 07:30:00", "2026-11-10 07:41:00", 11.0),
+    _lot("2026-11-10", "VCD1", RCP, "M10002.1", "2026-11-10 01:00:00", "", 0.0),  # 끝 기록 없음
+    _lot("2026-11-10", "VCD1", ODD, "M10003.1", "2026-11-10 03:00:00", "2026-11-10 03:12:15", 12.25),
+    _lot("2026-11-10", "VCD2", RCP, "M10004.1", "2026-11-10 22:15:00", "2026-11-11 00:01:00", 105.75),
+    _lot("2026-10-01", "VCD1", RCP, "M09999.1", "2026-10-01 05:00:00", "2026-10-01 05:09:00", 9.0),
+    _lot("2026-11-11", "GHOST", RCP, "X1.1", "2026-11-11 00:00:00", "2026-11-11 00:10:00", 10.0),
+]
+LOT_KEYS = ("dt", "eqp_id", "recipe_id", "lot_id", "start_tm", "end_tm", "dur_min")
+
+
+def test_lots_for_a_tool_in_the_default_window_newest_first():
+    lots = build_lots(
+        "veritysem", (), ROSTER, LOTS, "VCD1", None, None, None, today=date(2026, 11, 12)
+    )
+
+    # GHOST 의 11-11 행은 명부에 없으므로 기본 기간의 끝을 밀지 못합니다.
+    assert (lots["start_date"], lots["end_date"]) == ("2026-10-28", "2026-11-10")
+    assert (lots["eqp_id"], lots["recipe_id"], lots["total"]) == ("VCD1", None, 3)
+    assert lots["rows"] == [
+        {k: row[k] for k in LOT_KEYS} for row in (LOTS[0], LOTS[2], LOTS[1])
+    ]
+
+
+def test_lots_for_a_recipe_follow_the_roster_fab_and_an_explicit_window():
+    lots = build_lots(
+        "veritysem", ("R4",), ROSTER, LOTS, None, RCP,
+        date(2026, 11, 1), date(2026, 11, 11), today=date(2026, 11, 12),
+    )
+
+    assert [row["lot_id"] for row in lots["rows"]] == ["M10004.1"]
+    assert lots["fab_names"] == ["R4"]
+
+
+def test_lots_are_capped_but_the_total_is_not():
+    lots = build_lots(
+        "veritysem", (), ROSTER, LOTS, None, RCP, date(2026, 10, 1), date(2026, 11, 10),
+        today=date(2026, 11, 12), limit=2,
+    )
+
+    assert lots["total"] == 4
+    assert [row["lot_id"] for row in lots["rows"]] == ["M10004.1", "M10001.1"]
+
+
+def test_lots_refuse_a_reversed_window():
+    with pytest.raises(WindowError):
+        build_lots(
+            "veritysem", (), ROSTER, LOTS, "VCD1", None,
+            date(2026, 11, 10), date(2026, 11, 9), today=date(2026, 11, 12),
+        )

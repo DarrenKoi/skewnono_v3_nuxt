@@ -68,12 +68,16 @@ from backend.ebeam.recipe_usage.contracts import AmatToolType
 from backend.ebeam.recipe_usage.providers._shape import (
     SPLIT_COLUMNS,
     ListRow,
+    ToolMeasRow,
     UsageRow,
 )
 from backend.sem_list.providers.mock import get_sem_list
 
 
-__all__ = ["ANCHOR_DATE", "load_list_rows", "load_resident", "load_usage_rows"]
+__all__ = [
+    "ANCHOR_DATE", "load_list_rows", "load_resident", "load_tool_meas_rows",
+    "load_usage_rows",
+]
 
 KST = timezone(timedelta(hours=9), "KST")
 ANCHOR_DATE = datetime.now(KST).date() - timedelta(days=1)
@@ -102,6 +106,7 @@ class _Raw(NamedTuple):
     list_rows: tuple[ListRow, ...]
     usage_rows: tuple[UsageRow, ...]
     resident: dict[str, list[str]]
+    tool_meas: tuple[ToolMeasRow, ...]
 
 
 def _stamp(moment: datetime) -> str:
@@ -130,7 +135,44 @@ def _recipes(tool_type: AmatToolType, rng: random.Random) -> list[dict[str, str]
     return [{"recipe_id": recipe_id, **split} for recipe_id, split in recipes.items()]
 
 
-def _usage_row(tool: dict, recipe_id: str, day: date, rng: random.Random) -> UsageRow:
+_LOT_LETTERS = "ABDMPT"
+
+
+def _lots(
+    usage: UsageRow, minutes: list[float], no_jobend: int, side: random.Random
+) -> list[ToolMeasRow]:
+    """One lot job per run, between the usage row's first and last start.
+
+    A run without JobEnd has no end on the tool either (OFFICE-VERIFY), and a
+    re-measure re-runs the previous lot.
+    """
+    runs = usage["runs"]
+    first = datetime.fromisoformat(usage["first_start"])
+    last = datetime.fromisoformat(usage["last_start"])
+    span = int((last - first).total_seconds())
+    starts = [first, *sorted(
+        first + timedelta(seconds=side.randint(0, span)) for _ in range(runs - 2)
+    ), last][:runs]
+    durations: list[float | None] = [*minutes, *([None] * no_jobend)]
+    side.shuffle(durations)
+    lots: list[ToolMeasRow] = []
+    lot_id = ""
+    for start, duration in zip(starts, durations, strict=True):
+        if not lot_id or side.random() > 0.12:
+            lot_id = f"{side.choice(_LOT_LETTERS)}{side.randrange(10**5):05d}.{side.randint(1, 3)}"
+        lots.append(ToolMeasRow(
+            dt=usage["dt"], eqp_id=usage["eqp_id"], fac_id=usage["fac_id"],
+            fab_name=usage["fab_name"], recipe_id=usage["recipe_id"], lot_id=lot_id,
+            start_tm=_stamp(start),
+            end_tm="" if duration is None else _stamp(start + timedelta(minutes=duration)),
+            dur_min=0.0 if duration is None else round(duration, 2),
+        ))
+    return lots
+
+
+def _usage_row(
+    tool: dict, recipe_id: str, day: date, rng: random.Random
+) -> tuple[UsageRow, list[ToolMeasRow]]:
     runs = rng.randint(1, 12)
     roll = rng.random()
     if roll < 0.18:
@@ -155,7 +197,7 @@ def _usage_row(tool: dict, recipe_id: str, day: date, rng: random.Random) -> Usa
     first, last = sorted(rng.randrange(86400) for _ in range(2))
     if runs == 1:
         last = first
-    return UsageRow(
+    row = UsageRow(
         dt=day.isoformat(),
         eqp_id=tool["eqp_id"],
         fac_id=tool["fac_id"],
@@ -169,6 +211,7 @@ def _usage_row(tool: dict, recipe_id: str, day: date, rng: random.Random) -> Usa
         first_start=_stamp(midnight + timedelta(seconds=first)),
         last_start=_stamp(midnight + timedelta(seconds=last)),
     )
+    return row, _lots(row, minutes, no_jobend, side)
 
 
 @lru_cache(maxsize=None)
@@ -203,6 +246,7 @@ def _generate(tool_type: AmatToolType) -> _Raw:
     )
     running_pairs = [pair for pair in pairs if pair[2]]
     usage: dict[tuple[str, str, str], UsageRow] = {}
+    lots: dict[tuple[str, str, str], list[ToolMeasRow]] = {}
     for offset in range(FIRST_ROW_DAYS_AGO + 1):
         day = first_day + timedelta(days=offset)
         if offset < SPARSE_HEAD_DAYS:
@@ -210,9 +254,11 @@ def _generate(tool_type: AmatToolType) -> _Raw:
         else:
             todays = [pair for pair in running_pairs if rng.random() < pair[2]]
         for tool, recipe, _rate in todays:
-            row = _usage_row(tool, recipe["recipe_id"], day, rng)
+            row, row_lots = _usage_row(tool, recipe["recipe_id"], day, rng)
             usage[(row["dt"], row["eqp_id"], row["recipe_id"])] = row
+            lots[(row["dt"], row["eqp_id"], row["recipe_id"])] = row_lots
     usage_rows = tuple(usage[key] for key in sorted(usage))
+    tool_meas = tuple(lot for key in sorted(lots) for lot in lots[key])
 
     recent: dict[tuple[str, str], list[UsageRow]] = {}
     for row in usage_rows:
@@ -274,6 +320,7 @@ def _generate(tool_type: AmatToolType) -> _Raw:
             tuple(list_rows),
             usage_rows,
             {eqp_id: sorted(recipe_ids) for eqp_id, recipe_ids in resident.items()},
+            (),  # Provision has no tool_meas key.
         )
 
     # VeritySEM: the same residency rides on the list key as in_snapshot, and a
@@ -287,7 +334,7 @@ def _generate(tool_type: AmatToolType) -> _Raw:
             fab_id=tool["fab_name"], recipe_id=recipe["recipe_id"],
             n_uses=0, first_used="", last_used="", in_mes=False, in_snapshot=True,
         ))
-    return _Raw(tuple(list_rows), usage_rows, {})
+    return _Raw(tuple(list_rows), usage_rows, {}, tool_meas)
 
 
 def load_list_rows(tool_type: AmatToolType) -> tuple[ListRow, ...]:
@@ -300,3 +347,7 @@ def load_usage_rows(tool_type: AmatToolType) -> tuple[UsageRow, ...]:
 
 def load_resident(tool_type: AmatToolType) -> dict[str, list[str]]:
     return _generate(tool_type).resident
+
+
+def load_tool_meas_rows(tool_type: AmatToolType) -> tuple[ToolMeasRow, ...]:
+    return _generate(tool_type).tool_meas

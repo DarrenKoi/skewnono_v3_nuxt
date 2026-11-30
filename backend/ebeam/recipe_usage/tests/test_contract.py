@@ -16,6 +16,7 @@ from backend.ebeam.recipe_usage import contracts, data
 from backend.ebeam.recipe_usage.providers import mock
 from backend.ebeam.recipe_usage.providers._shape import (
     FAMILY_KEYS,
+    TOOL_MEAS_COLUMNS,
     USAGE_COLUMNS,
     family_roster,
 )
@@ -173,3 +174,34 @@ def test_veritysem_mock_list_key_carries_snapshot_only_and_mes_only_rows():
         row["n_uses"] == 0 and row["first_used"] == "" for row in listed if not row["in_mes"]
     )
     assert mock.load_resident("veritysem") == {}
+
+
+def test_lots_match_the_contract_and_veritysem_only():
+    usage = mock.load_usage_rows("veritysem")[-1]
+
+    lots = data.get_lots(
+        "veritysem", (), usage["eqp_id"], None, None, None
+    )
+
+    assert set(lots) == _keys(contracts.LotsResponse)
+    _assert_rows(lots["rows"], contracts.LotRow)
+    assert lots["end_date"] == mock.ANCHOR_DATE.isoformat()
+    with pytest.raises(data.FamilyError):
+        data.get_lots("provision", (), usage["eqp_id"], None, None, None)
+
+
+def test_mock_tool_meas_has_one_lot_row_per_usage_run():
+    used = mock.load_usage_rows("veritysem")
+    lots = mock.load_tool_meas_rows("veritysem")
+
+    per_key = Counter((row["dt"], row["eqp_id"], row["recipe_id"]) for row in lots)
+    assert per_key == {
+        (row["dt"], row["eqp_id"], row["recipe_id"]): row["runs"] for row in used
+    }
+    assert {frozenset(row) for row in lots} == {frozenset(TOOL_MEAS_COLUMNS)}
+    # 끝 기록이 없는 lot 이 있습니다 (JobEnd 없는 작업).
+    assert any(row["end_tm"] == "" and row["dur_min"] == 0.0 for row in lots)
+    # 재측정: 같은 날 같은 lot 이 두 번 돕니다.
+    assert any(count > 1 for count in Counter(
+        (row["dt"], row["eqp_id"], row["lot_id"]) for row in lots
+    ).values())

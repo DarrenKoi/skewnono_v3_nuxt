@@ -13,7 +13,7 @@ def client():
     return app.test_client()
 
 
-PATHS = ("recipes", "recipe?recipe_id=A/B/C", "status")
+PATHS = ("recipes", "recipe?recipe_id=A/B/C", "status", "lots?eqp_id=X")
 
 
 @pytest.mark.parametrize("tool_slug", ["cdsem", "hvsem", "amat", "cd-sem"])
@@ -28,7 +28,7 @@ def test_only_the_amat_families_are_served(client, tool_slug, path):
 
 
 @pytest.mark.parametrize("tool_slug", ["veritysem", "provision", "VeritySEM"])
-@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("path", PATHS[:3])
 def test_amat_slugs_answer(client, tool_slug, path):
     response = client.get(f"/api/{tool_slug}/recipe-usage/{path}")
 
@@ -106,3 +106,37 @@ def test_status_rejects_bad_dates(client, query):
 
     assert response.status_code == 400
     assert "error" in response.get_json()
+
+
+def test_lots_need_a_tool_or_a_recipe(client):
+    response = client.get("/api/veritysem/recipe-usage/lots")
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "eqp_id or recipe_id is required"}
+
+
+def test_lots_are_veritysem_only(client):
+    response = client.get("/api/provision/recipe-usage/lots?eqp_id=X")
+
+    assert response.status_code == 400
+    assert "provision" in response.get_json()["error"]
+
+
+def test_lots_for_a_recipe_with_slashes(client):
+    usage = mock.load_usage_rows("veritysem")[-1]
+
+    body = client.get(
+        "/api/VeritySEM/recipe-usage/lots",
+        query_string={"recipe_id": usage["recipe_id"], "end_date": usage["dt"]},
+    ).get_json()
+
+    assert body["tool_type"] == "veritysem"
+    assert body["recipe_id"] == usage["recipe_id"]
+    assert body["total"] >= usage["runs"]
+    assert {row["recipe_id"] for row in body["rows"]} == {usage["recipe_id"]}
+
+
+def test_lots_reject_bad_dates(client):
+    response = client.get("/api/veritysem/recipe-usage/lots?eqp_id=X&start_date=nope")
+
+    assert response.status_code == 400
