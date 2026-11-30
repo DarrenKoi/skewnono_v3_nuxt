@@ -254,9 +254,9 @@ def fetch_hits(
 ) -> list[dict[str, Any]]:
     """Document ``_source`` dicts for ``query_body``, in ``sort`` order.
 
-    ``require_complete`` raises on ``timed_out`` or failed shards instead of
-    returning the partial hit list as if it were the whole answer. Off by
-    default so existing callers keep their behaviour.
+    ``require_complete`` raises LookupError on ``timed_out`` or failed shards
+    instead of returning the partial hit list as if it were the whole answer.
+    Off by default so existing callers keep their behaviour.
 
     Ordering comes entirely from the caller's ``sort``; with none passed, hits
     arrive in OpenSearch's own score/index order and no ordering is promised.
@@ -286,12 +286,14 @@ def fetch_hits(
     finally:
         os_timing.record(index, (time.perf_counter() - started) * 1000)
     if require_complete:
-        timed_out = result.get("timed_out")
-        if timed_out is not False:
-            raise RuntimeError(f"OpenSearch search on {index!r} timed out (timed_out={timed_out!r}); refusing partial hits.")
-        failed = (result.get("_shards") or {}).get("failed")
-        if failed != 0:
-            raise RuntimeError(f"OpenSearch search on {index!r} reports _shards.failed={failed!r}; refusing partial hits.")
+        # LookupError, not RuntimeError: the app maps it to JSON 502 (bad
+        # upstream answer); a bare RuntimeError reads as 503 "unconfigured".
+        # A response without _shards / failed counts as complete (0 failed).
+        if result.get("timed_out"):
+            raise LookupError(f"OpenSearch search on {index!r} timed out; refusing partial hits.")
+        failed = (result.get("_shards") or {}).get("failed") or 0
+        if failed:
+            raise LookupError(f"OpenSearch search on {index!r} reports _shards.failed={failed!r}; refusing partial hits.")
     return [hit.get("_source", {}) for hit in result.get("hits", {}).get("hits", [])]
 
 

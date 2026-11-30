@@ -186,7 +186,42 @@ def test_fetch_hits_require_complete_refuses_partial_results(monkeypatch, meta):
             return {**meta, "hits": {"hits": [{"_source": {"ts": "2026-05-20T08:40:00"}}]}}
 
     monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
-    with pytest.raises(RuntimeError):
+    # LookupError -> the app's JSON 502 (bad upstream answer), named, not a
+    # bare RuntimeError (503 "backend unconfigured").
+    with pytest.raises(LookupError, match="partial"):
         _office_search.fetch_hits("verity_hw_monitor", None, 10, require_complete=True)
     # Default stays lenient for the existing callers.
     assert _office_search.fetch_hits("verity_hw_monitor", None, 10) == [{"ts": "2026-05-20T08:40:00"}]
+
+
+def test_fetch_hits_require_complete_treats_missing_shard_metadata_as_complete(monkeypatch):
+    from backend.ebeam import _office_search
+
+    class FakeSearch:
+        def search_raw(self, body):
+            return {"timed_out": False, "hits": {"hits": [{"_source": {"ts": "x"}}]}}
+
+    monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
+    assert _office_search.fetch_hits("i", None, 10, require_complete=True) == [{"ts": "x"}]
+
+
+@pytest.mark.parametrize("meta", [
+    {"timed_out": True, "_shards": {"failed": 0}},
+    {"timed_out": False, "_shards": {"failed": 1}},
+])
+def test_catalog_refuses_a_partial_aggregation(monkeypatch, meta):
+    # Through the REAL aggregate(), only the client is faked. aggregate()
+    # already refuses partial answers with RuntimeError (503) — a convention
+    # pinned by backend/ebeam/tests/test_office_search.py for every feature —
+    # so the catalog inherits that rather than getting its own error type.
+    from backend.ebeam import _office_search
+
+    class FakeSearch:
+        def aggregate(self, aggs, query=None):
+            return {**meta, "aggregations": {"families": {"buckets": [
+                {"key": "Mec.Hvps", "recent": {"hits": {"hits": [{"_source": {"AccVoltage_avg": 1.0}}]}}},
+            ]}}}
+
+    monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
+    with pytest.raises(RuntimeError, match="timed_out|partial"):
+        office.build_hw_monitor_catalog("veritysem", "MCD158", START, END)
