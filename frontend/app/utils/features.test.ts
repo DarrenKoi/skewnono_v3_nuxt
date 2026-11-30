@@ -161,8 +161,10 @@ test('featureSupportsToolType answers for live slugs and unknown strings alike',
   assert.equal(featureSupportsToolType('storage', 'veritysem'), false)
   assert.equal(featureSupportsToolType('recipe-search', 'veritysem'), true)
   assert.equal(featureSupportsToolType('recipe-status', 'provision'), true)
+  // AMAT H/W 관리 reads {verity,provision}_hw_monitor (2026-11-30).
+  assert.equal(featureSupportsToolType('hardware', 'veritysem'), true)
+  assert.equal(featureSupportsToolType('hardware', 'provision'), true)
   // No measurement-value source exists for AMAT, so these stay Hitachi-only.
-  assert.equal(featureSupportsToolType('hardware', 'veritysem'), false)
   assert.equal(featureSupportsToolType('skewvoir', 'provision'), false)
   assert.equal(featureSupportsToolType('device-statistics', 'provision'), false)
   assert.equal(featureSupportsToolType('not-a-feature', 'cd-sem'), false)

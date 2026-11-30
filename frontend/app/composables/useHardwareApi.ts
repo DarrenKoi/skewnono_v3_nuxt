@@ -1,9 +1,9 @@
 import { joinApiPath } from '~/utils/apiPath'
 import type { SEM_TOOL_TYPES } from '~/utils/toolType'
 
-// hardware is Hitachi-only (backend/ebeam/hardware) — no AMAT
-// adapter exists or is planned, so this stays narrower than the full
-// ToolType registry on purpose. @deprecated name kept for call sites.
+// The hardware SERVICES (fdc, bsm, ...) are Hitachi-only, so this stays
+// narrower than the full ToolType registry on purpose. AMAT tools get the
+// separate hw-monitor endpoint below. @deprecated name kept for call sites.
 export type HardwareToolType = (typeof SEM_TOOL_TYPES)[number]
 export type HardwareServiceKey = 'bsm' | 'reso-center' | 'fdc' | 'fdc-fleet' | 'mdc' | 'sce' | 'bm-pm' | 'sharpness'
 export type HardwareMetricTone = 'neutral' | 'ok' | 'warning' | 'bad'
@@ -77,6 +77,55 @@ export interface HardwareQuery {
   end?: string
 }
 
+// AMAT H/W monitor — GET /api/<slug>/hardware/<eqp_id>/hw-monitor.
+// One call returns the family/param catalog plus one param's series.
+export type HwMonitorToolType = 'veritysem' | 'provision'
+
+export interface HwMonitorParam {
+  name: string
+  kind: 'numeric' | 'state'
+}
+
+export interface HwMonitorFamily {
+  family: string
+  params: HwMonitorParam[]
+}
+
+export interface HwMonitorPoint {
+  ts: string
+  avg: number | null
+  min: number | null
+  max: number | null
+  last: string | null
+  changes: number | null
+  n_lines: number | null
+  n_bad: number | null
+}
+
+export interface HwMonitorPayload {
+  tool_slug: HwMonitorToolType
+  eqp_id: string | null
+  fab_name: string | null
+  available: boolean
+  fetched_at: string
+  summary: string
+  families: HwMonitorFamily[]
+  // What was served; an unknown request falls back to the first.
+  family: string | null
+  param: string | null
+  points: HwMonitorPoint[]
+  truncated: boolean
+}
+
+export interface HwMonitorQuery {
+  toolType: HwMonitorToolType
+  eqpId?: string
+  family?: string | null
+  param?: string | null
+  start: string
+  end: string
+}
+
 // toolSlug now comes from ~/utils/toolType via Nuxt auto-import.
 
 export const useHardwareApi = () => {
@@ -96,5 +145,15 @@ export const useHardwareApi = () => {
     )
   }
 
-  return { fetchService }
+  const fetchHwMonitor = async (params: HwMonitorQuery): Promise<HwMonitorPayload> => {
+    const query: Record<string, string> = { start: params.start, end: params.end }
+    if (params.family) query.family = params.family
+    if (params.param) query.param = params.param
+    return await $fetch<HwMonitorPayload>(
+      joinApiPath(base, `/${toolSlug(params.toolType)}/hardware/${params.eqpId || '_'}/hw-monitor`),
+      { query }
+    )
+  }
+
+  return { fetchService, fetchHwMonitor }
 }

@@ -405,6 +405,13 @@
     "comment": "Same slug as the cd-sem pm-planning rows, different family: one feature, two identities"
   },
   {
+    "path": "/ebeam/provision/R3/hardware",
+    "query": {},
+    "slug": "hardware",
+    "family": "provision",
+    "comment": "AMAT H/W 관리 (hw-monitor) shares the hardware slug with CD/HV"
+  },
+  {
     "path": "/ebeam/veritysem/M14/storage",
     "query": {},
     "slug": "storage",

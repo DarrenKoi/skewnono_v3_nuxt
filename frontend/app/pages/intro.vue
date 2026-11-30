@@ -602,7 +602,10 @@ const pageGuides: PageGuide[] = [
     purpose: '장비별 hardware 보조 서비스 상태를 확인합니다.',
     description: '왼쪽 레일에서 장비를 고르고 오른쪽에서 FDC·Sharpness 두 데일리 서비스와 BM/PM·BSM·Reso Center·MDC·SCE 다섯 분기 서비스를 탭으로 오갑니다. 서비스마다 전용 패널이 있어 추세와 비교 차트를 보고 BM/PM 표시를 켜면 정비 이벤트가 차트 위 마커로 겹쳐 보입니다. 비교 장비를 붙이면 같은 축에서 두 장비를 나란히 놓을 수 있습니다.',
     users: '장비 hardware 담당자',
-    notes: ['같은 화면 컴포넌트를 CD-SEM과 HV-SEM에서 공유합니다.']
+    notes: [
+      '같은 화면 컴포넌트를 CD-SEM과 HV-SEM에서 공유합니다.',
+      'VeritySEM·Provision 은 장비 → family → 항목을 골라 10분 단위 H/W 모니터 추세를 봅니다.'
+    ]
   },
   {
     id: 'recipe-search',

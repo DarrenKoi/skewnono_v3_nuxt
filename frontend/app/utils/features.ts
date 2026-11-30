@@ -66,7 +66,8 @@ export const FEATURE_TOOL_TYPES: Record<FeatureSlug, readonly ToolType[]> = {
   // the Hitachi recipe_search / recipe_tat / fail_issue features.
   'recipe-search': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
   'recipe-status': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
-  'hardware': ['cd-sem', 'hv-sem'],
+  // CD/HV: HardwareView. VeritySEM/Provision: HwMonitorView ({verity,provision}_hw_monitor).
+  'hardware': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
   'live-alarm': ['cd-sem', 'hv-sem'],
   'device-statistics': ['cd-sem'],
   'skewvoir': ['cd-sem', 'hv-sem'],
