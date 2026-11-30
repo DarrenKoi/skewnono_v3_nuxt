@@ -86,3 +86,16 @@ def test_amat_default_matches_the_office_all_not_found(client, family):
     rows = client.get(f"/api/{family}/device-statistics/recipe-status").get_json()
     assert rows and {row["status"] for row in rows} == {"not_found"}
     assert mock.get_family_params(family) == []
+
+
+def test_a_catalog_outage_degrades_to_unknown(client, monkeypatch):
+    from backend.ebeam.device_statistics import routes
+
+    def broken():
+        raise RuntimeError("Redis unreachable")
+    monkeypatch.setattr(routes, "get_catalog_lot_cds", broken)
+    for table in ("steps", "activity"):
+        response = client.get(f"/api/hvsem/device-statistics/{table}")
+        assert response.status_code == 200
+        rows = response.get_json()
+        assert rows and {row["in_catalog"] for row in rows} == {None}

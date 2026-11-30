@@ -16,7 +16,7 @@
       class="dashboard-surface rounded-(--sk-r-card) px-4 py-6 text-center"
       role="alert"
     >
-      <p class="sk-body text-rose-600 dark:text-rose-400">
+      <p class="sk-body text-(--sk-bad)">
         디바이스 통계를 불러오지 못했습니다. ({{ loadError }})
       </p>
       <UButton
@@ -60,7 +60,7 @@
               :class="row.original.lot_cd === selectedLot ? 'text-(--sk-brand-ink)' : ''"
             >{{ row.original.lot_cd }}</span>
             <span
-              v-if="!row.original.in_catalog"
+              v-if="row.original.in_catalog === false"
               class="ml-2 sk-meta"
             >카탈로그 없음</span>
           </template>
@@ -97,11 +97,11 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-(--sk-border-soft) px-4 py-3">
             <h2 class="sk-panel-title">
               <span v-if="selectedLot"><span class="font-mono">{{ selectedLot }}</span> step</span>
+              <span v-else>step</span>
               <span
-                v-if="selectedDevice && !selectedDevice.in_catalog"
+                v-if="selectedDevice?.in_catalog === false"
                 class="ml-2 sk-meta"
               >카탈로그 없음</span>
-              <span v-else>step</span>
             </h2>
             <div class="flex items-center gap-1">
               <SkChip
@@ -220,24 +220,17 @@
 import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { MetaBarStat } from '~/components/ebeam/MetaBar.vue'
 import {
-  otherFabs,
+  missingParamsMessage,
   paramsForStep,
+  STATUS_LABELS,
   summarizeFamilyDevices,
   type FamilyDeviceRow,
   type FamilyParam,
-  type FamilyRecipeStatusValue,
   type FamilyStep,
   type FamilyToolType
 } from '~/utils/familyStatistics'
 
 const props = defineProps<{ toolType: FamilyToolType, label: string }>()
-
-const STATUS_LABELS: Record<FamilyRecipeStatusValue, string> = {
-  ok: '파라미터 확보',
-  empty: '파라미터 0개',
-  not_found: '파라미터 원천 없음',
-  failed: '읽기 실패'
-}
 
 const api = useFamilyStatisticsApi(props.toolType)
 const [stepsReq, statusReq, activityReq] = await Promise.all([
@@ -307,11 +300,7 @@ const selectedStatus = computed(() => statusByRecipe.value.get(selectedRecipe.va
 const emptyParamsMessage = computed(() => {
   if (paramsError.value) return `파라미터를 불러오지 못했습니다. (${paramsError.value})`
   if (!selectedRecipe.value) return 'step 을 고르면 그 recipe 의 파라미터를 보여 줍니다.'
-  const status = selectedStatus.value?.status
-  if (status && status !== 'ok') return `${STATUS_LABELS[status]} — 표시할 파라미터가 없습니다.`
-  const others = otherFabs(recipeParams.value, selectedFab.value)
-  if (others.length) return `${selectedFab.value} 의 원천 문서가 없습니다. 문서가 있는 fab: ${others.join(', ')}`
-  return '표시할 파라미터가 없습니다.'
+  return missingParamsMessage(selectedStatus.value, selectedFab.value)
 })
 
 // Only the latest request may write results or clear the spinner: A → B must

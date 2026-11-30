@@ -31,6 +31,7 @@ __all__ = [
     "FamilyToolType",
     "FamilyStepRow",
     "FamilyParamRow",
+    "FamilyFabStatus",
     "FamilyRecipeStatusRow",
     "FamilyActivityRow",
 ]
@@ -309,8 +310,20 @@ class FamilyParamRow(TypedDict):
     source_tm: str
 
 
+class FamilyFabStatus(TypedDict):
+    """표 C 안의 fab 하나 — 그 fab 의 최신 문서를 따로 판정한 결과."""
+
+    fab_name: str
+    status: Literal["ok", "empty", "failed"]
+    note: str              # failed 면 필수, 그 외 ""
+
+
 class FamilyRecipeStatusRow(TypedDict):
-    """표 C — 표 A 의 distinct (tool_type, recipe_id) 마다 정확히 한 행."""
+    """표 C — 표 A 의 distinct (tool_type, recipe_id) 마다 정확히 한 행.
+
+    ``status`` 는 fab 들을 합친 값(하나라도 ok 면 ok)이고, ``fabs`` 가 fab 마다의 판정입니다.
+    화면은 고른 step 의 fab 을 여기서 찾아 "빈 문서" / "읽기 실패" 를 "문서 없음" 과 가릅니다.
+    """
 
     tool_type: FamilyToolType
     recipe_id: str
@@ -318,7 +331,9 @@ class FamilyRecipeStatusRow(TypedDict):
     source_kind: Literal["idp", "measurement"]
     source_ref: str        # ok/empty 면 필수, 그 외 ""
     source_tm: str         # ok/empty 면 필수, 그 외 ""
-    note: str              # failed 면 필수, 그 외 ""
+    # failed 면 필수. ok/empty 여도 실패한 fab 이 있으면 그 fab 들의 사유를 담습니다.
+    note: str
+    fabs: list[FamilyFabStatus]   # 문서가 있는 fab 만, fab_name 순. not_found 면 []
 
 
 class FamilyActivityRow(TypedDict):

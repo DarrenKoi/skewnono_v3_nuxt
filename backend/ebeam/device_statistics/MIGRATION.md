@@ -534,7 +534,9 @@ OFFICE-VERIFY 는 다음과 같습니다.
 fab 의 행이 없고, 화면이 (recipe_id, fab_name) 으로 이어 "원천 문서 없음" 을 보입니다. fab
 마다 최신 문서를 따로 판정하고(raw_data 행 위치 보존, parameters 만 있으면 failed, modified
 없으면 failed), 하나라도 ok 면 표 C 가 ok 입니다. 표 B·C 는 표 A 와 캐시가 달라 idp 장애가
-`/steps` 를 막지 않습니다. 사무실 `/steps`·`/activity` 행에는 `in_catalog` 가 붙습니다.
+`/steps` 를 막지 않습니다. 표 C 의 `fabs` 가 fab 마다의 판정(ok / empty / failed)이고,
+다른 fab 이 ok 여도 실패한 fab 의 사유는 `note` 에 남습니다. `/steps`·`/activity` 행에는
+`in_catalog` 가 붙고, 카탈로그(Redis)를 읽지 못하면 `null`(모름)로 두고 표는 그대로 나갑니다.
 - M fab step 에서 R fab(`fab_id` 가 R 로 시작)을 빼는 것입니다. R step 은 planstep 이
   원천이라 두 번 세지 않으려는 것입니다.
 - VeritySEM·Provision 은 파라미터 원천이 없어 표 B 가 비고 표 C 가 전부 `not_found`

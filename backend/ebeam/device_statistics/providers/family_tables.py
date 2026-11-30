@@ -431,6 +431,12 @@ def _recipe_tables(
             "source_ref": ref if has_source else "",
             "source_tm": _kst(when) if has_source else "",
             "note": "parse error: unexpected parameter block" if status == "failed" else "",
+            # 문서가 있는 fab 마다 같은 판정 — mock 은 recipe 단위로 상태를 정합니다.
+            "fabs": [] if status == "not_found" else [
+                {"fab_name": fab, "status": status,
+                 "note": "parse error: unexpected parameter block" if status == "failed" else ""}
+                for fab in sorted(fabs[recipe_id])
+            ],
         })
         if status != "ok":
             continue

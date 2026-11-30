@@ -1,3 +1,5 @@
+import logging
+
 from flask import Blueprint, abort, jsonify, request
 
 from backend.ebeam._tool_specs import resolve_tool_type_from_slug
@@ -22,6 +24,7 @@ from backend.ebeam.device_statistics.family_rules import (
 from backend.ebeam.device_statistics.providers.recipe_population import is_image_step
 
 bp = Blueprint("device_statistics", __name__)
+_LOG = logging.getLogger(__name__)
 
 # Rule 없는 계열만 아래 /<tool_slug>/device-statistics/* 를 씁니다. CD-SEM 은
 # Rule 판정이 있는 /cdsem/device-statistics/* 가 따로 있습니다.
@@ -120,6 +123,19 @@ def recipe_trend():
 # ── Rule 없는 계열 표 A~D (contracts.py 의 Family*Row) ─────────────────────
 
 
+def _catalog_or_none() -> set[str] | None:
+    """카탈로그 lot_cd. 읽지 못하면 None — in_catalog 는 "모름" 이 되고 표 A·D 는 그대로 나갑니다."""
+    try:
+        return get_catalog_lot_cds()
+    except Exception:
+        _LOG.exception("device_statistics: catalog read failed; in_catalog is unknown")
+        return None
+
+
+def _in_catalog(catalog: set[str] | None, lot_cd: str) -> bool | None:
+    return None if catalog is None else lot_cd in catalog
+
+
 def _family_tool_type(tool_slug: str):
     tool_type = resolve_tool_type_from_slug(tool_slug)
     if tool_slug.strip().lower() not in _FAMILY_SLUGS or tool_type is None:
@@ -133,12 +149,12 @@ def family_steps(tool_slug: str):
     # 프론트에 한 벌 더 두지 않기 위해서입니다. AVIS/ICANS 이미지 step 은 all 에만
     # 듭니다 (planstep_r3.txt) — normal 은 마지막 토큰 규칙이 이미 거릅니다.
     tool_type = _family_tool_type(tool_slug)
-    catalog = get_catalog_lot_cds()
+    catalog = _catalog_or_none()
     return jsonify([
         {
             **row,
             # 카탈로그 밖 device 도 목록에 남깁니다 — 화면이 "카탈로그 없음" 으로 표시합니다.
-            "in_catalog": row["lot_cd"] in catalog,
+            "in_catalog": _in_catalog(catalog, row["lot_cd"]),
             "normal": is_family_normal_step(tool_type, row["oper_desc"], row["skip_yn"]),
             "sample": is_family_sample_recipe(row["recipe_id"]) and not is_image_step(row["oper_desc"]),
         }
@@ -163,8 +179,8 @@ def family_recipe_status(tool_slug: str):
 
 @bp.get("/<tool_slug>/device-statistics/activity")
 def family_activity(tool_slug: str):
-    catalog = get_catalog_lot_cds()
+    catalog = _catalog_or_none()
     return jsonify([
-        {**row, "in_catalog": row["lot_cd"] in catalog}
+        {**row, "in_catalog": _in_catalog(catalog, row["lot_cd"])}
         for row in get_family_activity(_family_tool_type(tool_slug))
     ])

@@ -1,7 +1,7 @@
 // Pure-logic tests for the rule-less family tables. Run: node --test app/utils/familyStatistics.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { otherFabs, paramsForStep, summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
+import { missingParamsMessage, otherFabs, paramsForStep, summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
 
 const step = (over: Partial<FamilyStep>): FamilyStep => ({
   tool_type: 'hv-sem',
@@ -23,7 +23,7 @@ const step = (over: Partial<FamilyStep>): FamilyStep => ({
 })
 
 const status = (recipe_id: string, s: FamilyRecipeStatus['status']): FamilyRecipeStatus => ({
-  tool_type: 'hv-sem', recipe_id, status: s, source_kind: 'idp', source_ref: '', source_tm: '', note: ''
+  tool_type: 'hv-sem', recipe_id, status: s, source_kind: 'idp', source_ref: '', source_tm: '', note: '', fabs: []
 })
 
 const activity = (fac_id: string, lot_cd: string, meas_count: number): FamilyActivity => ({
@@ -75,4 +75,24 @@ test('paramsForStep joins table B on recipe AND fab', () => {
   assert.deepEqual(paramsForStep(rows, 'R3').map(r => r.source_ref), ['v6'])
   assert.deepEqual(paramsForStep(rows, 'R4'), [])
   assert.deepEqual(otherFabs(rows, 'R4'), ['M16A', 'R3'])
+})
+
+test('an unknown catalog (null) is neither in nor out', () => {
+  const rows = summarizeFamilyDevices([step({ in_catalog: null })], [], [])
+  assert.equal(rows[0]!.in_catalog, null)
+})
+
+test('missingParamsMessage tells a failed or empty fab apart from a missing one', () => {
+  const row: FamilyRecipeStatus = {
+    ...status('RCP_A', 'ok'),
+    fabs: [
+      { fab_name: 'M16A', status: 'empty', note: '' },
+      { fab_name: 'M16B', status: 'failed', note: 'raw_data 형태를 읽지 못했습니다 (str)' },
+      { fab_name: 'R3', status: 'ok', note: '' }
+    ]
+  }
+  assert.match(missingParamsMessage(row, 'M16B'), /M16B.*읽기 실패.*raw_data/)
+  assert.match(missingParamsMessage(row, 'M16A'), /M16A.*파라미터 0개/)
+  assert.match(missingParamsMessage(row, 'R4'), /R4.*원천 문서가 없습니다.*M16A, M16B, R3/)
+  assert.match(missingParamsMessage(status('RCP_X', 'not_found'), 'R3'), /원천 없음/)
 })

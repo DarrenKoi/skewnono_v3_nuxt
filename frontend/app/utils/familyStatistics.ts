@@ -21,7 +21,8 @@ export interface FamilyStep {
   normal: boolean
   sample: boolean
   /** Route-added: lot_cd is in r3_device_grp ∪ device_desc (Q11 — some are not). */
-  in_catalog: boolean
+  /** Route-added; null = the catalog could not be read (unknown, not "missing"). */
+  in_catalog: boolean | null
 }
 
 /** 표 B — one parameter of one recipe in one fab, in measurement order. */
@@ -52,6 +53,8 @@ export interface FamilyRecipeStatus {
   source_ref: string
   source_tm: string
   note: string
+  /** One verdict per fab that HAS a document — lets the screen tell empty / failed from missing. */
+  fabs: { fab_name: string, status: 'ok' | 'empty' | 'failed', note: string }[]
 }
 
 /** 표 D — recent measurement count of one device in one fab. */
@@ -76,7 +79,18 @@ export interface FamilyDeviceRow {
   /** Sum over 표 D fabs; null = no measurement in the window. */
   meas_count: number | null
   has_steps: boolean
-  in_catalog: boolean
+  /** true if any row says so; null when every row is unknown. */
+  in_catalog: boolean | null
+}
+
+const mergeCatalog = (a: boolean | null, b: boolean | null): boolean | null =>
+  a === true || b === true ? true : a === null ? b : a
+
+export const STATUS_LABELS: Record<FamilyRecipeStatusValue, string> = {
+  ok: '파라미터 확보',
+  empty: '파라미터 0개',
+  not_found: '파라미터 원천 없음',
+  failed: '읽기 실패'
 }
 
 /**
@@ -91,18 +105,18 @@ export const summarizeFamilyDevices = (
   activity: FamilyActivity[]
 ): FamilyDeviceRow[] => {
   const ok = new Set(statuses.filter(s => s.status === 'ok').map(s => s.recipe_id))
-  const byLot = new Map<string, { fabs: Set<string>, recipes: Set<string>, steps: number, normal: number, sample: number, meas: number | null, catalog: boolean }>()
+  const byLot = new Map<string, { fabs: Set<string>, recipes: Set<string>, steps: number, normal: number, sample: number, meas: number | null, catalog: boolean | null }>()
   const entry = (lot: string) => {
     let found = byLot.get(lot)
     if (!found) {
-      found = { fabs: new Set(), recipes: new Set(), steps: 0, normal: 0, sample: 0, meas: null, catalog: false }
+      found = { fabs: new Set(), recipes: new Set(), steps: 0, normal: 0, sample: 0, meas: null, catalog: null }
       byLot.set(lot, found)
     }
     return found
   }
   for (const s of steps) {
     const e = entry(s.lot_cd)
-    e.catalog ||= s.in_catalog
+    e.catalog = mergeCatalog(e.catalog, s.in_catalog)
     e.steps += 1
     if (s.normal) e.normal += 1
     if (s.sample) e.sample += 1
@@ -111,7 +125,7 @@ export const summarizeFamilyDevices = (
   }
   for (const a of activity) {
     const e = entry(a.lot_cd)
-    e.catalog ||= a.in_catalog
+    e.catalog = mergeCatalog(e.catalog, a.in_catalog)
     e.meas = (e.meas ?? 0) + a.meas_count
   }
   return [...byLot.entries()]
@@ -141,3 +155,21 @@ export const paramsForStep = (params: FamilyParam[], fabName: string): FamilyPar
 /** Fabs that DO have a document for the recipe, for the "이 fab 문서 없음" note. */
 export const otherFabs = (params: FamilyParam[], fabName: string): string[] =>
   [...new Set(params.map(p => p.fab_name).filter(f => f !== fabName))].sort()
+
+/**
+ * Why a step's (recipe, fab) shows no 표 B rows. The recipe-level status can be
+ * ok while THIS fab's document is empty or failed — those must not read as
+ * "no document".
+ */
+export const missingParamsMessage = (status: FamilyRecipeStatus | null, fabName: string): string => {
+  if (!status || status.status === 'not_found') return `${STATUS_LABELS.not_found} — 표시할 파라미터가 없습니다.`
+  const fab = status.fabs.find(f => f.fab_name === fabName)
+  if (fab && fab.status !== 'ok') {
+    return `${fabName}: ${STATUS_LABELS[fab.status]}${fab.note ? ` — ${fab.note}` : ''}`
+  }
+  if (!fab) {
+    const others = status.fabs.map(f => f.fab_name).sort()
+    return `${fabName} 의 원천 문서가 없습니다.${others.length ? ` 문서가 있는 fab: ${others.join(', ')}` : ''}`
+  }
+  return '표시할 파라미터가 없습니다.'
+}

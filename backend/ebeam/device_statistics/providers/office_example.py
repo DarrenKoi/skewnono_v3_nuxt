@@ -1947,13 +1947,13 @@ def _family_recipe_tables(
     없으면 그 fab 의 행이 없을 뿐, 다른 fab 문서를 그 fab 이름으로 꾸미지 않습니다 —
     화면이 (recipe_id, fab_name) 으로 이어 "이 fab 문서 없음" 을 보여 줍니다.
     표 C 는 fab 마다 판정한 뒤 합칩니다: 하나라도 ok 면 ok(출처는 가장 최근 ok 문서),
-    아니면 failed > empty > not_found 순입니다.
+    아니면 failed > empty > not_found 순입니다. fab 마다의 판정은 ``fabs`` 에 남깁니다.
     """
     recipes = sorted({step["recipe_id"] for step in steps if step["recipe_id"]})
     if tool_type not in FAMILY_IDP_INDEX:
         not_found: list[FamilyRecipeStatusRow] = [
             {"tool_type": tool_type, "recipe_id": rid, "status": "not_found",
-             "source_kind": "measurement", "source_ref": "", "source_tm": "", "note": ""}
+             "source_kind": "measurement", "source_ref": "", "source_tm": "", "note": "", "fabs": []}
             for rid in recipes
         ]
         return [], not_found
@@ -1974,8 +1974,9 @@ def _family_recipe_tables(
             "source_kind": "idp",
             "source_ref": f"v{_as_int(source.get('version'))}" if source else "",
             "source_tm": _text(source.get("modified")) if source else "",
-            "note": "; ".join(f"{fab or '(fab 없음)'}: {j[1]}" for fab, j in judged.items() if j[0] == "failed")
-            if status == "failed" else "",
+            # 다른 fab 이 ok 여도 실패한 fab 은 note 에 남깁니다.
+            "note": "; ".join(f"{fab or '(fab 없음)'}: {j[1]}" for fab, j in judged.items() if j[0] == "failed"),
+            "fabs": [{"fab_name": fab, "status": j[0], "note": j[1]} for fab, j in judged.items()],  # type: ignore[misc]
         })
     return params, statuses
 

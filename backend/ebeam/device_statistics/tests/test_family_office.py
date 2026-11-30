@@ -57,6 +57,7 @@ IDP_AGG = {"by_recipe": {"buckets": [
              parameters={"Dummy": 1, "L_ED": 5, "P_WF": 9}, raw_data=RAW_A),
         # 더 최근인 M16A 문서가 비어도 R3 의 파라미터는 살아 있어야 합니다.
         _fab("M16A", version=7, modified="2026-10-30T10:00:00", parameters={}, raw_data=[]),
+        _fab("M16B", version=3, modified="2026-10-02T10:00:00", raw_data="garbled"),
     ]}},
     # 표 A 는 R4 인데 idp 에는 R3 문서만 — R4 로 꾸미지 않습니다.
     {"key": "RCP_B_S", "by_fab": {"sum_other_doc_count": 0, "buckets": [
@@ -162,6 +163,12 @@ def test_hv_table_c_judges_each_fab(fake):
     assert set(status) == {"RCP_A", "RCP_B_S", "RCP_C"}
     assert status["RCP_A"]["status"] == "ok"          # M16A 가 비어도 R3 가 확보
     assert status["RCP_A"]["source_ref"] == "v6"
+    # fab 마다 판정이 남아, 화면이 빈 fab·실패한 fab 을 "문서 없음" 과 구분합니다.
+    assert [(f["fab_name"], f["status"]) for f in status["RCP_A"]["fabs"]] == [
+        ("M16A", "empty"), ("M16B", "failed"), ("R3", "ok")]
+    # 다른 fab 이 ok 여도 실패한 fab 은 note 에 남습니다.
+    assert "M16B" in status["RCP_A"]["note"]
+    assert status["RCP_C"]["fabs"][0]["note"]
     assert status["RCP_B_S"]["status"] == "ok"
     assert status["RCP_C"]["status"] == "failed" and "M16B" in status["RCP_C"]["note"]
     assert status["RCP_C"]["source_ref"] == ""
