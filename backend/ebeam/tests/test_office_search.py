@@ -290,6 +290,8 @@ def test_queries_outside_a_request_are_not_counted_and_do_not_fail(monkeypatch):
 @pytest.mark.parametrize("break_it", [
     pytest.param(lambda r: r.update(timed_out=True), id="timed-out"),
     pytest.param(lambda r: r["_shards"].update(failed=1), id="failed-shard"),
+    # 메타데이터가 없으면 닫힌 쪽으로 실패합니다 (aggregate 와 같은 규칙).
+    pytest.param(lambda r: r.pop("_shards"), id="missing-shards"),
 ])
 def test_fetch_hits_can_refuse_a_partial_response(monkeypatch, break_it):
     """A partial hit list under the cap passes every caller-side length check."""

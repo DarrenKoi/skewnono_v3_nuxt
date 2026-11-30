@@ -2016,7 +2016,7 @@ def _family_steps(tool_type: FamilyToolType) -> list[FamilyStepRow]:
 
 
 def _family_recipes(tool_type: FamilyToolType):
-    # 표 B·C 는 표 A 캐시 위에 따로 둡니다 — idp 장애가 /steps 를 502 로 만들지 않게.
+    # 표 B·C 는 표 A 캐시 위에 따로 둡니다 — idp 장애(502/503)가 /steps 를 막지 않게.
     return _family_recipe_tables(tool_type, _FAMILY_STEPS[tool_type]())
 
 
