@@ -29,7 +29,13 @@ python -m scripts.probes.probe_amat_raw_layout
 | Provision | data | 명부의 `spreadsheet_path` | `v3_df_provision_hosts` |
 | Provision | data, tool | `/I_Drive`, `/D_drive` | 2026-10-14 회신 |
 
-`FAIL 550` 은 그 host 에 경로가 없다는 뜻이며 그 자체가 답입니다.
+시작 경로마다 명부에서 그 경로에 맞는 상태가 `On` 인 장비(Output · Provision data 는
+`data_available`, Veridity 는 `veridity`, Provision tool 은 `tool_available`)를 최대 3대 시도하고,
+열리는 첫 장비에서 멈춥니다. 출력은 시작 경로 기준 상대 경로이며 숫자가 든 조각은 `<n>` 으로
+가립니다.
+
+`FAIL 550` 은 경로가 없을 때와 **권한이 없을 때 모두** 나옵니다. 550 만으로 "없음" 으로 확정하지
+말고, FTP 접속 화면에서 상위 폴더를 열어 그 이름이 보이는지 확인합니다.
 
 ### 작업 2. 표본 파일 내려받기
 
@@ -39,8 +45,8 @@ python -m scripts.probes.probe_amat_raw_layout
 python -m scripts.probes.probe_amat_raw_layout --save 3
 ```
 
-폴더마다 최신 파일 3개(20 MB 이하)를 `var/amat_skewvoir_samples/<계열>_<host>_<eqp_id>/` 에
-저장합니다. `var/` 는 gitignore 대상입니다. **이 파일은 사내 데이터이므로 커밋하지 않습니다.**
+폴더마다 20 MB 이하 파일 중 최신 3개를 `var/amat_skewvoir_samples/<계열>_<host>_<eqp_id>/<시작
+경로 아래 상대 경로>` 에 저장합니다(폴더가 달라도 같은 이름의 파일이 덮이지 않습니다). `var/` 는 gitignore 대상입니다. **이 파일은 사내 데이터이므로 커밋하지 않습니다.**
 더 깊이 봐야 하면 `--depth 5 --width 3` 처럼 늘립니다.
 
 ### 작업 3. 표본 파일 읽기
@@ -52,8 +58,11 @@ python -m scripts.probes.probe_amat_raw_layout --save 3
 2. **형식** — CSV / 탭 구분 텍스트 / XML / `key=value` / 바이너리 중 무엇인지, 머리말(header)
    블록과 표(table) 블록이 나뉘는지.
 3. **측정값 표** — 1행이 무엇인지(point 1개, point × 항목 1개, die 1개), 열 이름 목록.
-4. **위치** — die index(열 · 행)와 stage 좌표가 있는지, 좌표 단위(nm / µm / mm).
+4. **위치** — die index(열 · 행)와 stage 좌표가 있는지, 좌표 단위(nm / µm / mm). 좌표 원점이
+   wafer 중심인지 모서리인지, Y 축이 위로 증가하는지. die index 가 배열의 절대 index 인지 원점
+   die 기준 상대값(원점 = `0,0`, 음수 있음)인지.
 5. **wafer 배치** — die pitch, die 배열 크기, wafer 지름, 원점 die 가 머리말에 있는지.
+   die index 가 없다면 stage 좌표와 pitch · 원점으로 계산할 수 있는지.
 6. **식별 · 시각** — lot_id, wafer_id, slot, recipe 문자열, 시작 · 종료 시각과 그 형식.
    recipe 문자열이 recipe key(`v3_df_verity_recipes` / `v3_df_provision_recipes`)의
    `recipe_id` 와 **글자 그대로** 같은지.
@@ -67,8 +76,9 @@ python -m scripts.probes.probe_amat_raw_layout --save 3
     측정의 다른 형태인지, 이미지는 어느 host 에 있는지.
 
 VeritySEM 은 확인한 측정 1회의 lot · 시각을 `v3_df_verity_tool_meas` 의 행과 맞춰 봅니다
-(같은 `eqp_id` · `lot_id` 에 `start_tm` ~ `end_tm` 이 겹치는 행이 있는지). 맞으면 그 key 가
-적재 누락 점검의 기준이 됩니다.
+(같은 `eqp_id` · `lot_id` 에 `start_tm` ~ `end_tm` 이 겹치는 행이 있는지). lot 작업 1건에 측정이
+몇 건 대응하는지(예: wafer 마다 1건)도 적습니다. 맞으면 그 key 가 lot 작업 단위 누락 점검의
+기준이 됩니다.
 
 ## 3. 답안지
 
@@ -101,7 +111,8 @@ VeritySEM 은 확인한 측정 1회의 lot · 시각을 `v3_df_verity_tool_meas`
 2. stage 좌표만
 3. die index 만
 4. 없음
-→ 좌표 단위 한 단어(nm / um / mm)
+→ 좌표 단위 한 단어(nm / um / mm), 원점 한 단어(center / corner / 모름),
+die index 기준 한 단어(abs / rel / 모름)
 
 **E. wafer 배치(die pitch · 배열 · wafer 지름 · 원점)가 있습니까.**
 1. 전부 있음
@@ -149,7 +160,7 @@ VeritySEM 은 확인한 측정 1회의 lot · 시각을 `v3_df_verity_tool_meas`
 4. 모름
 
 **M. (V 만) 측정 1회가 `v3_df_verity_tool_meas` 의 행과 맞습니까.**
-1. 맞음 (lot · 장비 · 시각이 겹침)
+1. 맞음 (lot · 장비 · 시각이 겹침) → lot 작업 1건당 측정 수
 2. 일부만 맞음 → 짐작 한 줄
 3. 맞지 않음
 
@@ -178,10 +189,13 @@ P 표:     <열>, <열>, ...
 
 ### 회신 양식
 
+작업 1 출력은 `<n>` 으로 가린 그대로 옮기되, 숫자가 없는 조각에 recipe · lot · 장비 이름이
+남아 있으면 `<recipe>` · `<lot>` · `<eqp>` 로 바꿉니다.
+
 ```text
-작업 1 출력 (== 줄과 그 아래 들여쓴 줄)
-V: A B C D(단위) E F G H I J K L M
-P: A B C D(단위) E F G H I J K N
+작업 1 출력 (== 줄과 그 아래 들여쓴 줄, 가린 상태)
+V: A B C D(단위 원점 기준) E F G H I J K L M
+P: A B C D(단위 원점 기준) E F G H I J K N
 O
 열 이름 목록
 ```

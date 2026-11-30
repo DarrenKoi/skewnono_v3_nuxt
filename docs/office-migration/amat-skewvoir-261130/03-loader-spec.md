@@ -9,10 +9,16 @@
 | 층 | 제안 | CD/HV 대응 |
 | --- | --- | --- |
 | A 측정 이력 | OpenSearch index `meas_hist_veritysem`, `meas_hist_provision` | `meas_hist_cdsem`, `meas_hist_hvsem` |
-| B 측정 파일 | MinIO `user` bucket, `2067928/amat_sem/{veritysem,provision}/dict_pkl/YYYY/MM/DD/<msr>.pkl` | `hitachi_sem/{cdsem,hvsem}/dict_pkl/...` |
-| B' 원본 | `2067928/amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<원본 파일명>` (폴더 단위면 zip 1개) | `hitachi_sem/.../raw_msr/...` |
+| B 측정 파일 | key `amat_sem/{veritysem,provision}/dict_pkl/YYYY/MM/DD/<msr>.pkl` | `hitachi_sem/{cdsem,hvsem}/dict_pkl/...` |
+| B' 원본 | key `amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<원본 파일명>` (폴더 단위면 `<msr>.zip` 1개) | `hitachi_sem/.../raw_msr/...` |
 | 적재 checkpoint | Redis `v3_<verity\|provision>_meas_hist_cursor` | `v3_verity_tool_meas_cursor` 와 같은 용도 |
 
+- **A 의 `minio_pkl` · `minio_msr` 에는 위 key 를 그대로(`amat_sem/...`) 저장합니다.** 실제 위치는
+  `user` bucket 의 `2067928/` prefix 아래(`user/2067928/amat_sem/...`)이지만, 읽는 쪽이 설정된
+  prefix 를 붙이므로 문서에 `2067928/` 을 넣으면 `2067928/2067928/...` 을 찾습니다. Hitachi 의
+  `hitachi_sem/...` 과 같은 규칙입니다.
+- 원본 key 에 `<msr>` 을 넣는 이유: 같은 날 두 측정의 원본 파일명이 같으면(`result.csv`) 뒤의 것이
+  앞의 것을 덮습니다.
 - `YYYY/MM/DD` 는 그 측정 `timestamp` 의 KST 날짜입니다.
 - MinIO 자격 증명은 `user/2067928/` 아래만 씁니다. 그 밖은 AccessDenied 입니다.
 - 보존: Hitachi 와 같이 `dict_pkl` 을 61일 기준으로 지운다면 정리 작업(`minio_purge_old_pickles`)에
@@ -30,12 +36,15 @@ SKEWNONO 의 측정 이력 조회가 `eqp_id.keyword` · `full_name.keyword` 같
 
 - `_id` = `msr`, 그리고 **`msr` 필드도 저장합니다.** `_id` 에 쓰려고 원본에서 pop 하지 않습니다
   (Hitachi 적재기의 2026-08-20 결함).
-- `search_all` 은 `backend/meas_hist/opensearch_query.py` 의 `build_search_all_value` 로 만들며,
-  `msr` 이 들어 있는 상태에서 만듭니다.
+- `search_all` 은 지금 SKEWNONO 가 읽지 않습니다(01 의 A 표). mapping 을 Hitachi 와 맞추려고
+  넣는다면 `backend/meas_hist/opensearch_query.py` 의 `build_search_all_value` 로, `msr` 이 들어
+  있는 상태에서 만듭니다.
 - 필드 목록과 형식은 01 의 A 표입니다. `id` · `tool_type` · `vendor_nm` · `lot_cd` 는 넣지 않습니다.
 - 시각은 offset 없는 KST 문자열(`2026-11-30T09:10:00`)입니다. `Z` 나 `+09:00` 을 붙이지 않습니다.
 - `fail_ratio` 는 0~100 백분율입니다.
-- 결측은 필드를 빼지 말고 `""` / `0` / `"NA"` 로 채웁니다. NaN 을 넣지 않습니다.
+- 결측: 문자열 필드는 `""`, `align_fail` 은 `"NA"`, 이미지 개수는 `0` 으로 채웁니다. 단
+  `start_time` · `end_time` · `meastime` 은 **모르면 필드를 뺍니다**(빈 문자열은 date mapping 이
+  거절하고, `0` 은 평균 측정 시간을 낮춥니다). `timestamp` 는 항상 채웁니다. NaN 을 넣지 않습니다.
 
 ## 3. B — pickle
 
@@ -46,7 +55,10 @@ SKEWNONO 의 측정 이력 조회가 `eqp_id.keyword` · `full_name.keyword` 같
 - `df_result_data` 의 열 이름은 Hitachi 와 같게 씁니다. 공백이 든 이름(`meas_condition mag`,
   `mp_image_name 01`)도 Hitachi 원문 그대로입니다.
 - `cd_value` 는 float 또는 `None` 입니다. `mp_number < 0` 인 행만 `None` 입니다.
-- 좌표 · pitch · wafer 지름은 nm 정수 문자열입니다. 단위 변환은 적재기에서 끝냅니다.
+- 좌표 · pitch · wafer 지름은 nm 정수 문자열입니다. `stage_coordinate` 는 wafer 모서리 원점,
+  `chip_number` 는 원점 die 기준 상대 index 입니다(01 의 B-1). 단위 · 원점 변환은 적재기에서
+  끝냅니다.
+- `exe_detail_info.recipe_name` 은 A 의 `recipe_name` 과 같은 `recipe_id` 원문입니다.
 - `exe_detail_info` 의 값은 전부 문자열입니다.
 - FDC 이름은 AMAT 원문 그대로 적습니다. 없으면 `{}` 입니다.
 - pandas 3 에서 문자열 열은 `str` dtype 이 됩니다. 읽는 쪽이 `object` 로 가정하지 않으므로
@@ -61,13 +73,15 @@ SKEWNONO 의 측정 이력 조회가 `eqp_id.keyword` · `full_name.keyword` 같
    `ip_note == "data-ip confirmed"` 인 행의 `data_ip` 와 02 에서 확정한 경로.
 2. **장비 식별:** host 행의 `eqp_id` → `v3_df_sem_list` 행에서 `fab_name` · `fac_id` ·
    `eqp_model_cd` · `eqp_ip` 를 복사합니다. 명부에 없는 장비는 건너뜁니다.
-3. **새 측정 찾기:** checkpoint 이후에 생긴 측정 단위(파일 또는 폴더)만 고릅니다. 같은 `msr` 은
-   덮어쓰므로 다시 적재해도 안전합니다.
+3. **새 측정 찾기:** checkpoint 보다 **조금 앞(예: 1시간)부터** 다시 훑고, 이미 적재한 `msr` 은
+   건너뜁니다. checkpoint 시각 "이후" 만 읽으면 같은 시각에 늦게 생긴 파일(두 번째 wafer)이
+   영영 빠집니다. 같은 `msr` 은 덮어쓰므로 다시 적재해도 안전합니다.
 4. **변환:** 원시 파일 → pickle dict → A 문서. A 의 요약값(`total_images`, `fail_images`,
    `fail_ratio`, `align_fail`, `meastime`)은 pickle 에서 계산합니다. 두 값이 어긋나지 않게 합니다.
 5. **올리기:** 원본 → pickle → A 문서 순서입니다. 문서가 없는 pickle 은 무해하지만, pickle 이 없는
    문서는 스큐보아에서 깨진 행이 됩니다.
-6. **checkpoint 갱신:** 그 host 의 마지막 측정 시각을 Redis 에 씁니다.
+6. **checkpoint 갱신:** 그 host 에서 끝까지 성공한 훑기의 마지막 측정 시각을 Redis 에 씁니다.
+   중간에 실패한 host 는 갱신하지 않습니다.
 
 읽기 실패한 host 는 건너뛰고 다음 실행에서 다시 시도합니다. 한 host 의 실패로 전체를 멈추지
 않습니다.
@@ -75,8 +89,12 @@ SKEWNONO 의 측정 이력 조회가 `eqp_id.keyword` · `full_name.keyword` 같
 ## 5. 첫 slice
 
 - VeritySEM 장비 1대, 하루치, A + B 만 적재합니다. 이미지(C)는 다음 회차입니다.
-- 확인: 적재 건수가 같은 날 · 같은 장비의 `v3_df_verity_tool_meas` 행 수와 비슷한지, 아무 측정
-  하나의 pickle 을 열어 01 의 P0 열이 모두 채워졌는지.
+- 확인 1: 적재한 MSR 수 = 그날 그 장비 FTP 의 측정 단위(파일 또는 폴더) 수.
+- 확인 2: 같은 날 · 같은 장비의 `v3_df_verity_tool_meas` 행마다 lot · 시각이 겹치는 MSR 이 1건
+  이상 있는지(작업 단위 커버리지). 행 수끼리는 비교하지 않습니다 — lot 작업 1건이 wafer 측정 여러
+  건을 만들 수 있습니다.
+- 확인 3: 아무 측정 하나의 pickle 을 열어 01 의 P0 열이 모두 채워졌는지, `chip_number` 원점
+  die 가 `0,0` 이고 `stage_coordinate` 가 0 ~ `wafer_size` 범위인지.
 - 그 다음 Provision 장비 1대로 같은 확인을 합니다.
 
 ## 6. Home 이 할 일 (Office agent 는 하지 않습니다)
@@ -85,8 +103,11 @@ SKEWNONO 의 측정 이력 조회가 `eqp_id.keyword` · `full_name.keyword` 같
 갱신된 `office_example.py` 를 사용자가 복사합니다.
 
 - `ebeam/_office_meas_hist.py` 의 tool_type → index 표에 두 index 추가, 응답의 tool_type 판별.
-- `msr_file` 의 MinIO 경로를 계열별 폴더(`amat_sem/...`)로 분기.
+- `msr_file` 은 문서의 `minio_pkl` 을 그대로 읽으므로 경로 분기가 필요 없습니다. MSR → 부모
+  문서 조회가 새 index 도 보도록만 넓힙니다.
 - `msr_image` 의 AMAT 이미지 경로 규칙과 Provision data host 사용. AMAT `class_name` 에는 `/` 가
-  들어가므로 경로 조립 방식을 따로 둡니다.
+  들어가므로 화면의 class 이름과 이미지 요청 · 캐시의 식별자를 분리합니다(라우트가 provider 전에
+  `/` 를 400 으로 거부합니다).
+- `msr_file` 의 parameter → 단위 규칙에 AMAT 전용 각도 · 비율 항목을 더합니다.
 - mock 과 `docs/datatables/{veritysem,provision}/` 에 확정 사실을 기록합니다.
 - 스큐보아 화면의 계열 선택에 VeritySEM · Provision 을 엽니다.

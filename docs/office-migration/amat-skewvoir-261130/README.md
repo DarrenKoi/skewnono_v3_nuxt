@@ -35,11 +35,11 @@ A 가 목록과 검색, B 가 wafer map · 통계 · 교차 MSR 비교 · FDC, C
 | 확보한 것 | 출처 | 스큐보아에서의 쓰임 |
 | --- | --- | --- |
 | 장비 명부와 계열 판정 | `v3_df_sem_list` 의 `eqp_model_cd` 접두사 `VERITY*` / `PROVISION*` | `eqp_id` · `fab_name` · `fac_id` · `eqp_model_cd` 는 원시 파일에서 파싱하지 않고 명부에서 붙입니다 |
-| VeritySEM host | `v3_df_verity_hosts` — tool IP = data IP, `output_path` = `/D_Drive/Output`, `veridity_path` = `/C_Drive/Veridity/Reports` | 측정 결과 파일 위치 |
+| VeritySEM host | `v3_df_verity_hosts` — tool IP = data IP, `output_path` = `/D_Drive/Output`, `veridity_path` = `/C_Drive/Veridity/Reports`(45대, 9대는 Veridity 없음 `""`) | 측정 결과 파일 위치 |
 | Provision data host | `v3_df_provision_hosts` — `data_ip`, `spreadsheet_path`(wafer 단위 측정 CSV), `ip_note` | 측정 CSV 위치. `ip_note == "data-ip confirmed"` 인 행만 씁니다 |
 | FTP 계정 | 계열별(VeritySEM `rtauser`, Provision `wf…`), `SKEWNONO_TOOL_FTP_ACCOUNTS` | 적재기와 SKEWNONO 가 같은 계정 조회를 씁니다 |
 | recipe 이름 형식 | `v3_df_verity_recipes` `<TYPE>/<DEVICE>/<LAYER>/<JOB>`, `v3_df_provision_recipes` `<ProductID>/<LayerID>/<RecipeName>` | 측정 이력의 `full_name` 을 이 `recipe_id` 와 **같은 문자열**로 적재하면 recipe 현황 화면과 바로 이어집니다 |
-| lot 단위 작업 | `v3_df_verity_tool_meas` (`eqp_id`, `recipe_id`, `lot_id`, `start_tm`, `end_tm`, `dur_min`) | 적재한 측정 이력의 lot · 시각을 대조하는 기준. Provision 에는 없습니다 |
+| lot 단위 작업 | `v3_df_verity_tool_meas` (`eqp_id`, `recipe_id`, `lot_id`, `start_tm`, `end_tm`, `dur_min`) | 적재한 측정이 lot 작업을 빠짐없이 덮는지(작업 단위 커버리지) 대조하는 기준. lot 작업 1건이 wafer 측정 여러 건을 만들 수 있으므로 행 수끼리 비교하지 않습니다. 이 key 의 시각 기준 · `lot_id` 형식도 아직 `OFFICE-VERIFY` 입니다. Provision 에는 없습니다 |
 | 시각 규약 | `*_hw_monitor`, recipe key 모두 offset 없는 KST | 측정 이력의 시각도 offset 없는 KST 로 적재합니다 |
 | H/W 로그 | OpenSearch `verity_hw_monitor` / `provision_hw_monitor` | 스큐보아 FDC 와는 별개입니다. 측정 파일에 FDC 가 없으면 FDC 칸은 비워 둡니다 |
 
