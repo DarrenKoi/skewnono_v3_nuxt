@@ -1,6 +1,11 @@
 from flask import Blueprint, abort, jsonify, request
 
+from backend.ebeam._tool_specs import resolve_tool_type_from_slug
 from backend.ebeam.device_statistics.data import (
+    get_family_activity,
+    get_family_params,
+    get_family_recipe_status,
+    get_family_steps,
     get_device_desc,
     get_meas_activity,
     get_r3_device_grp,
@@ -9,7 +14,17 @@ from backend.ebeam.device_statistics.data import (
     get_weekly_trend_data,
 )
 
+from backend.ebeam.device_statistics.family_rules import (
+    is_family_normal_step,
+    is_family_sample_recipe,
+)
+from backend.ebeam.device_statistics.providers.recipe_population import is_image_step
+
 bp = Blueprint("device_statistics", __name__)
+
+# Rule 없는 계열만 아래 /<tool_slug>/device-statistics/* 를 씁니다. CD-SEM 은
+# Rule 판정이 있는 /cdsem/device-statistics/* 가 따로 있습니다.
+_FAMILY_SLUGS = ("hvsem", "veritysem", "provision")
 
 
 @bp.get("/cdsem/device-statistics/r3-device-grp")
@@ -99,3 +114,49 @@ def recipe_trend():
     ]
     trend = {d: full[d] for d in dates}
     return jsonify({"dates": dates, "trend": trend})
+
+
+# ── Rule 없는 계열 표 A~D (contracts.py 의 Family*Row) ─────────────────────
+
+
+def _family_tool_type(tool_slug: str):
+    tool_type = resolve_tool_type_from_slug(tool_slug)
+    if tool_slug.strip().lower() not in _FAMILY_SLUGS or tool_type is None:
+        abort(400, description=f"tool_slug must be one of {', '.join(_FAMILY_SLUGS)}")
+    return tool_type
+
+
+@bp.get("/<tool_slug>/device-statistics/steps")
+def family_steps(tool_slug: str):
+    # 표 A + 화면 묶음 판정 두 개. 판정을 여기서 붙이는 것은 규칙(family_rules.py)을
+    # 프론트에 한 벌 더 두지 않기 위해서입니다. AVIS/ICANS 이미지 step 은 all 에만
+    # 듭니다 (planstep_r3.txt) — normal 은 마지막 토큰 규칙이 이미 거릅니다.
+    tool_type = _family_tool_type(tool_slug)
+    return jsonify([
+        {
+            **row,
+            "normal": is_family_normal_step(tool_type, row["oper_desc"], row["skip_yn"]),
+            "sample": is_family_sample_recipe(row["recipe_id"]) and not is_image_step(row["oper_desc"]),
+        }
+        for row in get_family_steps(tool_type)
+    ])
+
+
+@bp.get("/<tool_slug>/device-statistics/params")
+def family_params(tool_slug: str):
+    # 표 B 전체는 수만 행이라 recipe 하나씩만 내립니다.
+    tool_type = _family_tool_type(tool_slug)
+    recipe_id = request.args.get("recipe_id", "").strip()
+    if not recipe_id:
+        abort(400, description="recipe_id query parameter is required")
+    return jsonify([row for row in get_family_params(tool_type) if row["recipe_id"] == recipe_id])
+
+
+@bp.get("/<tool_slug>/device-statistics/recipe-status")
+def family_recipe_status(tool_slug: str):
+    return jsonify(get_family_recipe_status(_family_tool_type(tool_slug)))
+
+
+@bp.get("/<tool_slug>/device-statistics/activity")
+def family_activity(tool_slug: str):
+    return jsonify(get_family_activity(_family_tool_type(tool_slug)))

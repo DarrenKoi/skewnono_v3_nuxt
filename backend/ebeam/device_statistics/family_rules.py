@@ -1,6 +1,6 @@
 """Rule 없는 계열(HV-SEM / VeritySEM / Provision)의 화면 묶음 규칙과 키 정규화.
 
-mock(``providers/family_tables.py``)과 앞으로 쓸 office 어댑터가 **같이** 부르는
+mock(``providers/family_tables.py``)과 office 어댑터(``office_example.py``), 라우트가 **같이** 부르는
 판정입니다. CD-SEM 규칙(``providers/recipe_population.py``)은 건드리지 않습니다 —
 사무실이 확인한 차이는 이 계열들에만 해당합니다.
 

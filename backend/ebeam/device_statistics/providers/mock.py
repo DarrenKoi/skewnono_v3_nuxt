@@ -38,12 +38,13 @@ office 어댑터가 두 이름을 모두 받아 줍니다.
   없는 device 가 있습니다 (RX1R, office 확인 2026-10-13). 이 mock 은 R009 한
   lot 으로 대역합니다 (recipe_population.NO_STEP_LOTS).
 - 장비 계열: 실물의 R3 스텝 원천은 계열별 index 넷으로 갈라졌습니다 —
-  sknn-planstep-r3-{cd,hv,verify,provision}, column 동일, 옛 sknn-planstep-r3 는
+  sknn-planstep-r3-{cd,hv,verity,provision}, column 동일, 옛 sknn-planstep-r3 는
   업데이트 중단 (user-confirmed 2026-10-27, docs/datatables/hitachi/planstep_r3.txt).
   이 모듈의 화면 경로는 **CD-SEM(-cd) 하나만** 대역합니다. HV-SEM /
   VeritySEM / Provision 은 Rule 없는 별도 표 A~D 로 `family_tables.py` 가
-  만들고 여기서 재노출합니다(get_family_*, 화면·라우트는 아직 없음 —
-  docs/office-migration/to-office-device-statistics-families-261102.md).
+  만들고 여기서 재노출합니다(get_family_* — 라우트 /api/<tool_slug>/device-statistics/*,
+  화면 /ebeam/<tool_type>/device-statistics). 계열 index 문서는 -cd 와 같은 planstep
+  문서입니다(det_fac_id, prod_id, oper_id, … — user-confirmed 2026-11-30).
   CD-SEM 경로의 AVIS/ICANS(이미지 처리 기반
   측정, all 에만 들어가고 only_normal·only_sample 에서는 빠짐 —
   user-confirmed 2026-10-27)

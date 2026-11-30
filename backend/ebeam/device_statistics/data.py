@@ -22,6 +22,10 @@ __all__ = [
     "get_rules",
     "write_weekly_snapshot",
     "sweep_weekly_snapshots",
+    "get_family_steps",
+    "get_family_params",
+    "get_family_recipe_status",
+    "get_family_activity",
 ]
 
 
@@ -60,6 +64,26 @@ def get_weekly_trend_data(
 
 def get_rules(fac_id: str):
     return _provider().get_rules(fac_id)
+
+
+# ── Rule 없는 계열(HV-SEM / VeritySEM / Provision) 표 A~D ─────────────────
+# 모양은 contracts.py 의 Family*Row 입니다. mock 은 providers/family_tables.py.
+
+
+def get_family_steps(tool_type):
+    return _provider().get_family_steps(tool_type)
+
+
+def get_family_params(tool_type):
+    return _provider().get_family_params(tool_type)
+
+
+def get_family_recipe_status(tool_type):
+    return _provider().get_family_recipe_status(tool_type)
+
+
+def get_family_activity(tool_type):
+    return _provider().get_family_activity(tool_type)
 
 
 # ── 스케줄러 진입점 ──────────────────────────────────────────────

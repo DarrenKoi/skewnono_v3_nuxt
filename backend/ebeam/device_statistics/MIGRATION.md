@@ -494,6 +494,45 @@ image 의 주인이고 나머지는 son 입니다.
 bool 이 확인되었지만(`docs/datatables/hitachi/recipe_idp.txt`) 적재를 거치며 문자열이
 되었을 수 있고, 그 경우 위 4번의 두 번째 경고가 뜹니다.
 
+## Endpoints: GET /api/{hvsem,veritysem,provision}/device-statistics/* — Rule 없는 계열
+
+HV-SEM, VeritySEM, Provision 의 표 A~D 입니다. 계약은 `contracts.py` 의 `Family*Row`,
+mock 은 `providers/family_tables.py`, office 는 `office_example.py` 의 "Rule 없는 계열"
+절입니다. 화면은 `/ebeam/<tool_type>/device-statistics` 입니다. `cdsem` 슬러그는 400 입니다 —
+CD-SEM 은 위의 Rule 화면을 씁니다.
+
+| 경로 | 반환 | 원천 (office) |
+| --- | --- | --- |
+| `steps` | 표 A + `normal` / `sample` 판정 | R3: `sknn-planstep-r3-{hv,verity,provision}`, M fab: `ebeam_tas_lot_hist` |
+| `params?recipe_id=` | 표 B, recipe 하나 (`recipe_id` 필수) | HV-SEM 만 `hvsem_idp_ver` |
+| `recipe-status` | 표 C | 표 A 의 recipe + idp 조회 결과 |
+| `activity` | 표 D | `ebeam_tas_lot_hist` 90일, 그 계열 장비 |
+
+계열 planstep index 의 문서는 `-cd` 와 같은 planstep 문서입니다(user-confirmed
+2026-11-30). 그래서 R3 step 은 CD-SEM 과 같은 `_planstep_hits` 로 읽고, index 이름만
+`FAMILY_PLANSTEP_INDEX` 에서 고릅니다. prod_id 는 index 에서 terms 집계로 모으고 20개씩
+나눠 읽습니다 — 카탈로그로 고르면 카탈로그 밖 device(33 / 19 / 47)가 빠집니다.
+
+사무실에서 필요한 것은 다음과 같습니다.
+
+1. `cp office_example.py office.py` 입니다. 이 기능의 다른 엔드포인트와 같은 스위치입니다.
+2. `sem_list` 가 office 로 풀려 있어야 합니다. 계열 판정은 lot_hist `eqp_id` → sem_list
+   `eqp_model_cd` 이고(U5), sem_list 가 mock 이면 M fab step 과 표 D 가 오류 없이 0건이 됩니다.
+3. 스모크: `.venv/bin/python -m backend.ebeam.device_statistics.providers.office all` 입니다.
+   계열마다 한 줄을 찍으며, 회신 숫자(planstep lots 193 / 216 / 294, C ok 575 / 0 / 0)와
+   자릿수가 맞는지 봅니다. 적재가 이어지므로 숫자는 조금씩 늘어납니다.
+
+OFFICE-VERIFY 는 다음과 같습니다.
+
+- lot_hist `eqp_id.keyword` 가 있는지입니다. 없으면 M fab step 과 표 D 가 조용히 0건입니다.
+- 표 B 의 point 수입니다. raw_data 행에 point 수 column 이 확인되지 않아 `parameters`
+  blob 을 이름으로 찾습니다. 이름이 겹치는 행은 같은 값을, 빈 이름은 0 을 받습니다.
+- 표 A 의 fab 에 idp 문서가 없을 때 recipe 의 최신 문서로 물러서는 규칙입니다.
+- M fab step 에서 R fab(`fab_id` 가 R 로 시작)을 빼는 것입니다. R step 은 planstep 이
+  원천이라 두 번 세지 않으려는 것입니다.
+- VeritySEM·Provision 은 파라미터 원천이 없어 표 B 가 비고 표 C 가 전부 `not_found`
+  입니다(U1 / U7). AMAT 측정 결과 파서가 생기면 `FAMILY_IDP_INDEX` 옆에 원천을 더합니다.
+
 ## Verify
 
     SKEWNONO_DEVICE_STATISTICS_PROVIDER=office .venv/bin/pytest backend/ebeam/device_statistics

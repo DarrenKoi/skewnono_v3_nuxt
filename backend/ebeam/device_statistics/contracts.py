@@ -245,7 +245,8 @@ class RuleVersion(TypedDict):
 # ── Rule 없는 장비 계열(HV-SEM / VeritySEM / Provision) ─────────────────────
 # 사무실 요청서 docs/office-migration/to-office-device-statistics-families-261102.md
 # 의 표 A~D 를 그대로 옮긴 것입니다. 사무실 어댑터는 이 모양으로 정규화하고, mock
-# (providers/family_tables.py)이 같은 모양을 냅니다. 화면·라우트는 아직 없습니다.
+# (providers/family_tables.py)이 같은 모양을 냅니다. 라우트는 routes.py 의
+# /<tool_slug>/device-statistics/* 이고, steps 는 화면 묶음 판정(normal, sample)을 덧붙입니다.
 #
 # 조인 키는 recipe_id 하나가 아니라 **(tool_type, recipe_id)** 입니다 — 계열이
 # 다르면 같은 이름이 다른 recipe 일 수 있습니다.

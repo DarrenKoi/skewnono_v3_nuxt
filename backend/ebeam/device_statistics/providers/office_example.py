@@ -138,6 +138,11 @@ from backend._runtime.office_redis import (
 )
 from backend.ebeam.device_statistics.contracts import (
     DeviceDescRow,
+    FamilyActivityRow,
+    FamilyParamRow,
+    FamilyRecipeStatusRow,
+    FamilyStepRow,
+    FamilyToolType,
     MeasActivityRow,
     ParameterRow,
     R3DeviceGrpRow,
@@ -148,6 +153,10 @@ from backend.ebeam.device_statistics.contracts import (
     TrendBucket,
 )
 from backend.ebeam.device_statistics.desc_format import parse_device_desc
+from backend.ebeam.device_statistics.family_rules import (
+    hv_param_type,
+    lot_cd_from_prod_id,
+)
 from backend.ebeam.device_statistics.para_buckets import (
     PARA_BUCKETS,
     count_points,
@@ -165,6 +174,7 @@ from backend.ebeam._office_search import (
     fetch_hits as _fetch_hits,
     query as _query,
     text as _text,
+    top_hits as _top_hits,
     ttl_cache,
 )
 
@@ -176,6 +186,11 @@ __all__ = [
     "get_recipe_params",
     "get_weekly_trend_data",
     "get_rules",
+    # Rule 없는 계열(HV-SEM / VeritySEM / Provision) 표 A~D
+    "get_family_steps",
+    "get_family_params",
+    "get_family_recipe_status",
+    "get_family_activity",
     # 스케줄러/운영 진입점 — route 는 호출하지 않습니다.
     "build_weekly_snapshot",
     "write_weekly_snapshot",
@@ -191,8 +206,19 @@ RND_KEY = "r3_device_grp"   # R3/R&D 카탈로그 (parquet DataFrame)
 HVM_KEY = "device_desc"     # M 계열 양산 카탈로그 (parquet DataFrame)
 
 # CD-SEM 전용 index. 옛 "sknn-planstep-r3" 는 업데이트가 끊겼습니다 — 계열별
-# index 넷(-cd/-hv/-verify/-provision)은 planstep_r3.txt (user-confirmed 2026-10-27).
+# index 넷(-cd/-hv/-verity/-provision)은 planstep_r3.txt (user-confirmed 2026-10-27).
 PLANSTEP_INDEX = "sknn-planstep-r3-cd"
+# Rule 없는 계열의 planstep index. 문서는 -cd 와 같은 planstep 문서(det_fac_id,
+# prod_id, oper_id, …)입니다 (user-confirmed 2026-11-30). 이름은 T1 (office 확인 2026-11-04).
+FAMILY_PLANSTEP_INDEX: dict[FamilyToolType, str] = {
+    "hv-sem": "sknn-planstep-r3-hv",
+    "veritysem": "sknn-planstep-r3-verity",
+    "provision": "sknn-planstep-r3-provision",
+}
+# 계열 표 B 의 파라미터 원천. VeritySEM·Provision recipe 는 hvsem_idp_ver 에 하나도
+# 없고 AMAT 측정 결과 파서도 아직 없습니다 (U1 / U7, office 확인 2026-11-05) — 그래서
+# 두 계열은 표 B 가 비고 표 C 가 전부 not_found 입니다. 사무실 추출과 같은 숫자입니다.
+FAMILY_IDP_INDEX: dict[FamilyToolType, str] = {"hv-sem": "hvsem_idp_ver"}
 LOT_HIST_INDEX = "ebeam_tas_lot_hist"
 IDP_INDEX = "cdsem_idp_ver"
 
@@ -226,6 +252,12 @@ LOT_HIST_TIME_F = "event_tm"
 # upstream field 이름은 fab_id 입니다 — 우리 코드의 fab_name 규칙은 우리 필드
 # 이름에 대한 것이고, index 가 저장한 이름으로 질의합니다 (ebeam_tas_lot_hist.txt).
 FAB_ID_KW = "fab_id.keyword"
+# 계열 판정은 lot_hist eqp_id -> sem_list eqp_model_cd 입니다 (U5, office 확인
+# 2026-11-05). OFFICE-VERIFY: lot_hist 의 eqp_id 에 .keyword 가 있는지 — 없으면 계열 M fab
+# step 과 표 D 가 오류 없이 0건이 됩니다 (OFFICE-VERIFY #2 와 같은 함정).
+EQP_ID_KW = "eqp_id.keyword"
+# hvsem_idp_ver 의 fab 축. 대문자로 저장된 text 라 .keyword 로 묶습니다 (idp_ver.txt).
+FAB_NAME_KW = "fab_name.keyword"
 
 # device code -> prod_id. "_BASE" 만이 아니라 "_CAP_BASE" 가 있습니다 — -cd 에 3 device,
 # 665행 (R7, office 확인 2026-11-04). "_BASE" 만 질의하면 그 device 는 스텝 0건의
@@ -577,35 +609,48 @@ def _window_floor() -> str:
 # ────────────────────────── 스텝 조회 ──────────────────────────
 
 
-def _r3_steps(lot_cd: str) -> list[dict[str, Any]]:
-    """R3 device 의 공정 스텝, oper_seq -> samp_seq 순.
+# planstep 문서에서 내려받을 field. CD-SEM 경로는 prod_id / det_fac_id 를 쓰지 않지만
+# 계열 표 A 가 쓰므로 한 목록을 같이 씁니다 — 두 목록이 갈라지면 한쪽만 field 를 잃습니다.
+_PLANSTEP_SOURCE = [
+    "prod_id", "det_fac_id", "oper_id", "oper_desc", "oper_seq", "samp_seq",
+    "eqp_id", "recipe_id", "skip_yn", "chg_tm",
+]
 
-    문서 반환 순서에 의존하면 안 되므로 정렬은 질의에서 겁니다
+
+def _planstep_hits(index: str, prod_ids: list[str], label: str) -> list[dict[str, Any]]:
+    """planstep index 에서 ``prod_ids`` 의 스텝 문서, prod_id -> oper_seq -> samp_seq 순.
+
+    CD-SEM(-cd, device 하나)과 계열 표 A(-hv/-verity/-provision, prod_id 묶음)가 같이
+    씁니다. 문서 반환 순서에 의존하면 안 되므로 정렬은 질의에서 겁니다
     (planstep_r3.txt 조회 방법 2번).
     """
     hits = _fetch_hits(
-        PLANSTEP_INDEX,
-        _query([{"terms": {PROD_ID_KW: [f"{lot_cd}{suffix}" for suffix in PROD_ID_SUFFIXES]}}]),
+        index,
+        _query([{"terms": {PROD_ID_KW: prod_ids}}]),
         size=MAX_STEPS_PER_DEVICE,
         # prod_id 를 정렬 키의 맨 앞에 둡니다 (user-confirmed 2026-07-31).
-        # 한 device 만 조회하는 지금은 무해하지만, 여러 prod_id 를 한 번에
-        # 질의하도록 넓힐 때 device 별 스텝이 뒤섞이지 않게 하는 것은 이
-        # 첫 번째 키뿐입니다.
+        # 여러 prod_id 를 한 번에 질의할 때 device 별 스텝이 뒤섞이지 않게 하는 것은
+        # 이 첫 번째 키뿐입니다.
         sort=[{PROD_ID_KW: "asc"}, {"oper_seq": "asc"}, {"samp_seq": "asc"}],
-        source=[
-            "oper_id", "oper_desc", "oper_seq", "samp_seq",
-            "eqp_id", "recipe_id", "skip_yn", "chg_tm",
-        ],
+        source=_PLANSTEP_SOURCE,
     )
     if len(hits) == MAX_STEPS_PER_DEVICE:
         raise LookupError(
-            f"Device {lot_cd!r} hit the {MAX_STEPS_PER_DEVICE}-step cap in "
-            f"{PLANSTEP_INDEX!r}. A truncated step list understates every "
+            f"{label!r} hit the {MAX_STEPS_PER_DEVICE}-step cap in "
+            f"{index!r}. A truncated step list understates every "
             "para_* total. This cap is already OpenSearch's max_result_window, "
             "so raising it alone will make the query fail outright — page with "
             "search_after, or check ingestion for duplicate step documents "
             "(scripts/probes/probe_planstep_r3 stage [4] prints the real count)."
         )
+    return hits
+
+
+def _r3_steps(lot_cd: str) -> list[dict[str, Any]]:
+    """R3 device 의 공정 스텝, oper_seq -> samp_seq 순."""
+    hits = _planstep_hits(
+        PLANSTEP_INDEX, [f"{lot_cd}{suffix}" for suffix in PROD_ID_SUFFIXES], f"Device {lot_cd}",
+    )
     return [
         {
             "oper_id": _text(hit.get("oper_id")),
@@ -1650,10 +1695,382 @@ def get_rules(fac_id: str) -> RuleVersion | None:
     return _seed_rules(fac_id)
 
 
+# ───────────── Rule 없는 계열(HV-SEM / VeritySEM / Provision) 표 A~D ─────────────
+# 계약: contracts.py 의 Family*Row. mock: providers/family_tables.py. 규칙: family_rules.py.
+# 근거: docs/office-migration/reply-device-statistics-families-2611*.md.
+#
+#   표 A  R3   FAMILY_PLANSTEP_INDEX[tool_type] 전체 (prod_id 로 device 를 가립니다)
+#         M fab ebeam_tas_lot_hist 90일 창, 그 계열 장비로 잰 것, R fab 제외
+#   표 B  HV-SEM 만 hvsem_idp_ver, (recipe_id, fab_name) 마다 modified 가 가장 최근인 문서
+#   표 C  표 A 의 distinct recipe 마다 한 행
+#   표 D  ebeam_tas_lot_hist 90일 창, 그 계열 장비로 잰 측정 건수 (fab_id, lot_cd)
+#
+# 표 B·C·D 는 사무실에 저장된 곳이 없어 이 어댑터가 원천에서 계산합니다 (T5 A).
+
+FAMILY_TOOL_TYPES: tuple[FamilyToolType, ...] = ("hv-sem", "veritysem", "provision")
+
+# 한 번의 planstep 질의에 넣을 prod_id 수. 계열 index 는 device 당 평균 17~28 step 이라
+# (planstep_r3.txt) 20개면 수백 건으로, 10,000 창과 거리가 멉니다 — 넘으면 _planstep_hits
+# 가 실패시킵니다. index 전체를 한 번에 받으면 provision(8,156건, 2026-11-04)이 곧 창에 닿습니다.
+_FAMILY_PROD_CHUNK = 20
+# 한 번의 idp 집계에 넣을 recipe 수. recipe 마다 fab 버킷 수 + 1 개의 문서를 내립니다.
+_FAMILY_IDP_CHUNK = 200
+_MAX_FAMILY_FABS = 100
+_FAMILY_IDP_SOURCE = ["version", "modified", "fab_name", *_IDP_SOURCE]
+
+
+def _family_eqp_ids(tool_type: FamilyToolType) -> list[str]:
+    """sem_list 에서 그 계열 장비의 eqp_id (U5 — eqp_id 를 파싱하지 않고 eqp_model_cd).
+
+    sem_list 가 office 로 풀려야 사무실 장비 목록입니다 — sem_list 가 mock 이면 mock
+    eqp_id 로 질의해 M fab step 과 표 D 가 오류 없이 0건이 됩니다 (MIGRATION.md).
+    """
+    from backend.ebeam._tool_specs import model_to_tool_type
+    from backend.sem_list.data import get_sem_list
+
+    return sorted({
+        _text(row.get("eqp_id"))
+        for row in get_sem_list()
+        if model_to_tool_type(_text(row.get("eqp_model_cd"))) == tool_type and _text(row.get("eqp_id"))
+    })
+
+
+def _family_lot_hist_query(eqp_ids: list[str], *, skip_r_fabs: bool) -> dict[str, Any]:
+    """그 계열 장비로 잰 최근 90일 lot_hist 문서 (dt.keyword 창 — _window_floor)."""
+    body: dict[str, Any] = _query([
+        {"terms": {EQP_ID_KW: eqp_ids}},
+        {"range": {LOT_HIST_WINDOW_F: {"gte": _window_floor()}}},
+    ])
+    if skip_r_fabs:
+        # R fab step 은 planstep 계열 index 가 원천입니다. 여기서도 세면 같은 step 이 두 번
+        # 나옵니다. R 판정은 CD-SEM 의 _is_r3 와 같은 "R 로 시작".
+        body["bool"]["must_not"] = [{"prefix": {FAB_ID_KW: "R"}}]
+    return body
+
+
+def _require_whole(agg: dict[str, Any], what: str) -> list[dict[str, Any]]:
+    """terms 버킷 — 잘렸으면(sum_other_doc_count) 조용히 줄이지 않고 실패시킵니다."""
+    dropped = _as_int(agg.get("sum_other_doc_count"))
+    if dropped:
+        raise LookupError(
+            f"device_statistics families: {what} terms agg dropped {dropped:,} doc(s); "
+            "a truncated table silently loses devices or steps — raise the agg size."
+        )
+    return agg.get("buckets", [])
+
+
+def _family_r3_steps(tool_type: FamilyToolType) -> list[FamilyStepRow]:
+    """표 A 의 R3 부분 — 계열 planstep index 의 모든 prod_id.
+
+    카탈로그로 device 를 고르지 않습니다. 계열이 재는 device 중에는 카탈로그에 없는 것이
+    있습니다 (Q11 BBB, 33 / 19 / 47). R4 device(R7QA / R7QC)도 det_fac_id "R4" 로 섞여
+    있어, fab 으로 R3 만 고르면 둘이 사라집니다 (S8) — planstep 경로인지는 prod_id 가 정합니다.
+    """
+    index = FAMILY_PLANSTEP_INDEX[tool_type]
+    result = _aggregate(index, {"prod_ids": {"terms": {"field": PROD_ID_KW, "size": _RESULT_WINDOW}}}, None)
+    prod_ids = sorted(
+        key for key in (_text(b.get("key")) for b in _require_whole(result.get("prod_ids", {}), f"{index} prod_id"))
+        if key
+    )
+    rows: list[FamilyStepRow] = []
+    for start in range(0, len(prod_ids), _FAMILY_PROD_CHUNK):
+        chunk = prod_ids[start:start + _FAMILY_PROD_CHUNK]
+        for hit in _planstep_hits(index, chunk, f"prod_id {chunk[0]}..{chunk[-1]}"):
+            prod_id = _text(hit.get("prod_id"))
+            rows.append({
+                "tool_type": tool_type,
+                # det_fac_id 가 곧 툴 위치 fab_name 입니다 (office 확인 2026-11-05).
+                "fab_name": _text(hit.get("det_fac_id")),
+                "prod_id": prod_id,
+                "lot_cd": lot_cd_from_prod_id(prod_id),
+                "oper_id": _text(hit.get("oper_id")),
+                "oper_desc": _text(hit.get("oper_desc")),
+                "oper_seq": _as_int(hit.get("oper_seq")),
+                "samp_seq": _as_int(hit.get("samp_seq")),
+                "recipe_id": _text(hit.get("recipe_id")),
+                "eqp_id": _text(hit.get("eqp_id")),
+                # Y / N / D 그대로 (D ≈ N, 빈 값 0건 — office 확인 2026-11-04).
+                "skip_yn": _text(hit.get("skip_yn")).upper(),
+                "chg_tm": _text(hit.get("chg_tm")),   # offset 없는 KST wall-clock
+            })
+    return rows
+
+
+def _family_mfab_steps(tool_type: FamilyToolType, eqp_ids: list[str]) -> list[FamilyStepRow]:
+    """표 A 의 M fab 부분 — device 마다 90일 창의 unique oper_det_desc (CD-SEM 과 같은 규칙).
+
+    step 마다 가장 최근 event_tm 문서의 recipe_id / eqp_id / fab_name 을 씁니다. 순서 field
+    가 없어 oper_seq / samp_seq 는 None 이고(계약), 행 순서만 공정 접두사(oper_order.py)로
+    맞춥니다. M fab 장비는 어느 planstep 계열 index 에도 없습니다 (office 확인 2026-11-05).
+    """
+    if not eqp_ids:
+        return []
+    aggs = {"lots": {
+        "terms": {"field": LOT_CD_KW, "size": MAX_MFAB_STEP_NAMES},
+        "aggs": {"steps": {
+            "terms": {"field": OPER_DET_DESC_KW, "size": MAX_MFAB_STEP_NAMES},
+            "aggs": {"latest": _top_hits(
+                1, sort=[{LOT_HIST_TIME_F: "desc"}],
+                source=["recipe_id", "eqp_id", "oper_id", "fab_name", LOT_HIST_TIME_F],
+            )},
+        }},
+    }}
+    result = _aggregate(LOT_HIST_INDEX, aggs, _family_lot_hist_query(eqp_ids, skip_r_fabs=True))
+    rows: list[FamilyStepRow] = []
+    for lot in _require_whole(result.get("lots", {}), "M fab lot_cd"):
+        lot_cd = _text(lot.get("key"))
+        steps: list[FamilyStepRow] = []
+        for bucket in _require_whole(lot.get("steps", {}), f"M fab step of {lot_cd}"):
+            hits = bucket.get("latest", {}).get("hits", {}).get("hits", [])
+            source = hits[0].get("_source", {}) if hits else {}
+            steps.append({
+                "tool_type": tool_type,
+                "fab_name": _text(source.get("fab_name")),
+                "prod_id": "",
+                "lot_cd": lot_cd,
+                "oper_id": _text(source.get("oper_id")),
+                "oper_desc": _text(bucket.get("key")),
+                "oper_seq": None,
+                "samp_seq": None,
+                "recipe_id": _text(source.get("recipe_id")),
+                "eqp_id": _text(source.get("eqp_id")),
+                "skip_yn": "",   # 이 경로에는 skip_yn 이 없습니다 — 꾸며 넣지 않습니다
+                "chg_tm": "",
+            })
+        steps.sort(key=lambda step: _oper_sort_key(step["oper_desc"]))
+        rows += steps
+    return rows
+
+
+def _family_idp_docs(
+    recipe_ids: list[str],
+) -> tuple[dict[str, dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
+    """hvsem_idp_ver -> (recipe 마다 최신 문서, (recipe, fab_name) 마다 최신 문서).
+
+    "최신" 은 version 이 아니라 **modified** 입니다 (T4 B, office 확인 2026-11-04). modified
+    는 KST wall-clock 인데 mapping 이 date 라 range 질의는 9시간 밀립니다 — 여기서는 정렬만
+    하므로 영향이 없습니다 (U3). fab 은 idp 의 fab_name 이고 fac_id 는 쓰지 않습니다 (U4).
+    """
+    by_recipe: dict[str, dict[str, Any]] = {}
+    by_fab: dict[tuple[str, str], dict[str, Any]] = {}
+    latest = _top_hits(1, sort=[{"modified": "desc"}, {"version": "desc"}], source=_FAMILY_IDP_SOURCE)
+    unique = [rid for rid in dict.fromkeys(recipe_ids) if rid]
+    for start in range(0, len(unique), _FAMILY_IDP_CHUNK):
+        chunk = unique[start:start + _FAMILY_IDP_CHUNK]
+        aggs = {"by_recipe": {
+            "terms": {"field": FULL_NAME_KW, "size": len(chunk)},
+            "aggs": {
+                "latest": latest,
+                "by_fab": {"terms": {"field": FAB_NAME_KW, "size": _MAX_FAMILY_FABS}, "aggs": {"latest": latest}},
+            },
+        }}
+        result = _aggregate(FAMILY_IDP_INDEX["hv-sem"], aggs, _query([{"terms": {FULL_NAME_KW: chunk}}]))
+        for bucket in result.get("by_recipe", {}).get("buckets", []):
+            recipe_id = _text(bucket.get("key"))
+            hits = bucket.get("latest", {}).get("hits", {}).get("hits", [])
+            if not recipe_id or not hits:
+                continue
+            by_recipe[recipe_id] = hits[0].get("_source", {})
+            for fab in bucket.get("by_fab", {}).get("buckets", []):
+                fab_hits = fab.get("latest", {}).get("hits", {}).get("hits", [])
+                if fab_hits:
+                    by_fab[(recipe_id, _text(fab.get("key")).upper())] = fab_hits[0].get("_source", {})
+    return by_recipe, by_fab
+
+
+def _hv_param_rows(recipe_id: str, fab_name: str, doc: dict[str, Any]) -> list[FamilyParamRow]:
+    """idp 문서 하나 -> 표 B 행. param_seq 는 raw_data 행 순서입니다 (office 확인 2026-11-04).
+
+    빈 Parameter 행도 빼지 않고(R3 A), 이름이 겹쳐도 접지 않습니다 — 정체성은 param_seq.
+    OFFICE-VERIFY: point 수 — raw_data 행에 point 수 column 이 확인되지 않아 ``parameters``
+    blob 을 이름으로 찾습니다. 이름이 겹치는 두 행은 같은 값을, 빈 이름은 0 을 받습니다.
+    """
+    rows = _raw_data_rows(doc.get("raw_data")) or []
+    counts, _ = _normalize_parameters(doc.get("parameters"))
+    out: list[FamilyParamRow] = []
+    for seq, row in enumerate(rows, start=1):
+        name = next((n for n in (_text(row.get(key)) for key in _PARAM_NAME_KEYS) if n), "")
+        mother_key = next((key for key in _MOTHER_KEYS if key in row), "")
+        raw_region = next((row[key] for key in _REGION_KEYS if key in row), None)
+        try:
+            region: int | None = int(str(raw_region).strip()) if raw_region is not None else None
+        except ValueError:
+            region = None
+        out.append({
+            "tool_type": "hv-sem",
+            "recipe_id": recipe_id,
+            "fab_name": fab_name,
+            "param_seq": seq,
+            "param_name": name,
+            "param_type": hv_param_type(name),   # 원천에 종류 column 이 없습니다 (Q4 B / R4)
+            "point_count": counts.get(name, 0),
+            "mother": _flag(row[mother_key]) if mother_key else None,
+            "region": region,
+        })
+    return out
+
+
+def _idp_status(doc: dict[str, Any] | None) -> tuple[str, str]:
+    """(status, note). raw_data 가 비었으면 empty, 알아볼 수 없는 모양이면 failed."""
+    if doc is None:
+        return "not_found", ""
+    raw = doc.get("raw_data")
+    if raw in (None, [], {}):
+        return "empty", ""
+    if _raw_data_rows(raw) is None:
+        return "failed", f"raw_data 형태를 읽지 못했습니다 ({type(raw).__name__})"
+    return "ok", ""
+
+
+def _family_recipe_tables(
+    tool_type: FamilyToolType, steps: list[FamilyStepRow],
+) -> tuple[list[FamilyParamRow], list[FamilyRecipeStatusRow]]:
+    """표 B 와 표 C. 둘 다 표 A 의 recipe(·fab) 에서 출발합니다."""
+    fabs: dict[str, list[str]] = {}
+    for step in steps:
+        if step["recipe_id"]:
+            entry = fabs.setdefault(step["recipe_id"], [])
+            if step["fab_name"] not in entry:
+                entry.append(step["fab_name"])
+    recipes = sorted(fabs)
+
+    if tool_type not in FAMILY_IDP_INDEX:
+        not_found: list[FamilyRecipeStatusRow] = [
+            {"tool_type": tool_type, "recipe_id": rid, "status": "not_found",
+             "source_kind": "measurement", "source_ref": "", "source_tm": "", "note": ""}
+            for rid in recipes
+        ]
+        return [], not_found
+
+    by_recipe, by_fab = _family_idp_docs(recipes)
+    params: list[FamilyParamRow] = []
+    statuses: list[FamilyRecipeStatusRow] = []
+    for recipe_id in recipes:
+        doc = by_recipe.get(recipe_id)
+        status, note = _idp_status(doc)
+        has_source = status in ("ok", "empty")
+        statuses.append({
+            "tool_type": tool_type, "recipe_id": recipe_id, "status": status,  # type: ignore[typeddict-item]
+            "source_kind": "idp",
+            "source_ref": f"v{_as_int(doc.get('version'))}" if has_source and doc else "",
+            "source_tm": _text(doc.get("modified")) if has_source and doc else "",
+            "note": note,
+        })
+        if status != "ok" or doc is None:
+            continue
+        for fab_name in sorted(fabs[recipe_id]):
+            # 표 B 한 벌은 (recipe, fab_name) 입니다 (U4). OFFICE-VERIFY: 그 fab 의 문서가
+            # 없으면 recipe 의 최신 문서로 물러섭니다 — 표 A 의 fab 과 idp 의 fab 이 다른
+            # 경우의 규칙은 회신에 없습니다.
+            params += _hv_param_rows(recipe_id, fab_name, by_fab.get((recipe_id, fab_name.upper()), doc))
+    return params, statuses
+
+
+def _family_activity_rows(tool_type: FamilyToolType) -> list[FamilyActivityRow]:
+    """표 D — fab_id 마다 lot_cd 별 그 계열 장비 측정 건수 (90일, R fab 포함).
+
+    fac_id 는 lot_hist 의 fab_id(fac 단위)입니다. R4 device R7QA / R7QC 는 여기서 "R3",
+    표 A 에서는 "R4" 라 두 표는 lot_cd 로만 잇습니다 (office 확인 2026-11-04).
+    """
+    eqp_ids = _family_eqp_ids(tool_type)
+    if not eqp_ids:
+        _LOG.warning("device_statistics: sem_list has no %s tools — activity is empty", tool_type)
+        return []
+    aggs = {"fabs": {
+        "terms": {"field": FAB_ID_KW, "size": _MAX_FAMILY_FABS},
+        "aggs": {"lots": {"terms": {"field": LOT_CD_KW, "size": _MAX_ACTIVE_LOTS}}},
+    }}
+    result = _aggregate(LOT_HIST_INDEX, aggs, _family_lot_hist_query(eqp_ids, skip_r_fabs=False))
+    as_of = datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S")   # offset 없는 KST wall-clock
+    rows: list[FamilyActivityRow] = []
+    for fab in sorted(_require_whole(result.get("fabs", {}), "activity fab_id"), key=lambda b: _text(b.get("key"))):
+        fac_id = _text(fab.get("key"))
+        ranked: list[FamilyActivityRow] = [
+            {"tool_type": tool_type, "fac_id": fac_id, "lot_cd": _text(lot.get("key")),
+             "meas_count": _as_int(lot.get("doc_count")), "window_days": MFAB_WINDOW_DAYS, "as_of": as_of}
+            for lot in _require_whole(fab.get("lots", {}), f"activity lot_cd of {fac_id}")
+            if _text(lot.get("key"))
+        ]
+        ranked.sort(key=lambda row: (-row["meas_count"], row["lot_cd"]))
+        rows += ranked
+    return rows
+
+
+def _family_tables(tool_type: FamilyToolType):
+    steps = _family_r3_steps(tool_type) + _family_mfab_steps(tool_type, _family_eqp_ids(tool_type))
+    params, statuses = _family_recipe_tables(tool_type, steps)
+    return steps, params, statuses
+
+
+def _per_family(build):
+    """계열마다 하나씩 ttl_cache (ttl_cache 는 인자 없는 함수만 감쌉니다)."""
+    caches = {}
+    for tool_type in FAMILY_TOOL_TYPES:
+        def one(tool_type=tool_type):
+            return build(tool_type)
+        one.__name__ = f"{build.__name__}[{tool_type}]"
+        caches[tool_type] = ttl_cache(one)
+    return caches
+
+
+_FAMILY_TABLES = _per_family(_family_tables)
+_FAMILY_ACTIVITY = _per_family(_family_activity_rows)
+
+
+def clear_family_caches() -> None:
+    for cache in (*_FAMILY_TABLES.values(), *_FAMILY_ACTIVITY.values()):
+        cache.cache_clear()
+
+
+def get_family_steps(tool_type: FamilyToolType) -> list[FamilyStepRow]:
+    """표 A — R3 는 planstep 순서, M fab 은 device 마다 공정 접두사 순."""
+    return list(_FAMILY_TABLES[tool_type]()[0])
+
+
+def get_family_params(tool_type: FamilyToolType) -> list[FamilyParamRow]:
+    """표 B — status == "ok" 인 recipe 만 행이 있습니다."""
+    return list(_FAMILY_TABLES[tool_type]()[1])
+
+
+def get_family_recipe_status(tool_type: FamilyToolType) -> list[FamilyRecipeStatusRow]:
+    """표 C — 표 A 의 distinct recipe 마다 한 행."""
+    return list(_FAMILY_TABLES[tool_type]()[2])
+
+
+def get_family_activity(tool_type: FamilyToolType) -> list[FamilyActivityRow]:
+    """표 D — fab 별로 meas_count 내림차순."""
+    return list(_FAMILY_ACTIVITY[tool_type]())
+
+
+def _family_smoke(tool_type: FamilyToolType) -> None:
+    """사무실 스모크 — 회신 숫자(5절 모양)와 대조할 한 줄을 찍습니다."""
+    steps = get_family_steps(tool_type)
+    r3 = [s for s in steps if s["prod_id"]]
+    status = get_family_recipe_status(tool_type)
+    counts = {name: sum(1 for row in status if row["status"] == name)
+              for name in ("ok", "empty", "not_found", "failed")}
+    activity = get_family_activity(tool_type)
+    print(
+        f"{tool_type:<10} A: lots={len({s['lot_cd'] for s in r3})} steps={len(r3)} "
+        f"m_lots={len({s['lot_cd'] for s in steps if not s['prod_id']})} "
+        f"m_steps={len(steps) - len(r3)} recipes={len(status)}  "
+        + "C: " + " ".join(f"{k}={v}" for k, v in counts.items())
+        + f"  B: rows={len(get_family_params(tool_type))}  D: lots={len({a['lot_cd'] for a in activity})}"
+    )
+    skip = {value: sum(1 for s in r3 if s["skip_yn"] == value) for value in sorted({s["skip_yn"] for s in r3})}
+    print(f"           skip_yn {skip}  fab_name {sorted({s['fab_name'] for s in steps})}")
+
+
 if __name__ == "__main__":
     # 사무실 스모크 테스트 — 반드시 저장소 루트에서:
     #   .venv/bin/python -m backend.ebeam.device_statistics.providers.office
+    #   ... office hv-sem       (계열 표 A~D 한 줄 요약; veritysem / provision / all)
     import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] in (*FAMILY_TOOL_TYPES, "all"):
+        for family_type in FAMILY_TOOL_TYPES if sys.argv[1] == "all" else (sys.argv[1],):
+            _family_smoke(family_type)  # type: ignore[arg-type]
+        raise SystemExit(0)
 
     r3 = get_r3_device_grp()
     hvm = get_device_desc()

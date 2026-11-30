@@ -6,8 +6,13 @@
 사무실 회신: docs/office-migration/reply-device-statistics-families-261104.md
 규칙:        family_rules.py (only_normal 표식, Sample 꼬리, prod_id -> lot_cd)
 
-화면·라우트는 아직 없습니다. 사무실 데이터가 오기 전에 집에서 같은 모양의 데이터를
-먼저 갖춰 두려는 모듈입니다.
+라우트: /api/<hvsem|veritysem|provision>/device-statistics/{steps,params,recipe-status,activity}
+화면:   /ebeam/<tool_type>/device-statistics (components/ebeam/devstat/FamilyStatisticsView.vue)
+office: providers/office_example.py 의 "Rule 없는 계열" 절 — 같은 계약을 원천에서 계산합니다.
+
+계열 planstep index(-hv / -verity / -provision)의 문서는 -cd 와 **같은** planstep 문서입니다
+(det_fac_id, prod_id, oper_id, … — user-confirmed 2026-11-30). 그래서 표 A 의 R3 행은 -cd
+어댑터와 같은 질의(office_example._planstep_hits)로 읽고, mock 도 같은 field 를 냅니다.
 
 사무실에서 확인된 것 (office 확인 2026-11-04 — 회신 기록)
 
