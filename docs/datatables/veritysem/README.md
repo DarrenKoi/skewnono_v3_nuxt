@@ -20,8 +20,8 @@ adapter 를 도입하며, 이 폴더에 스키마 문서를 추가하는 작업�
 | tool version | 장비의 `/D_drive/Qrelease/current_version.ini` 원문 문자열이며 형식은 `Ver_<maj>_<min>_<pat>_<build>_Win7` 입니다. Provision(`16.10.33.40755`)과 정규화하지 않습니다 (user-confirmed 2026-10-23). key 는 `v3_df_verity_version` 이며 `eqp_id` 가 없어 `eqp_ip` 로 join 합니다 (`verity_hosts.txt`, user-confirmed 2026-10-23) |
 | 측정 단위 | 측정 1회가 파일 또는 폴더 1개입니다 (user-confirmed 2026-10-14) |
 | Redis · OpenSearch 소스 | 측정 데이터 소스는 **없습니다.** 적재(loader)부터 만들어야 합니다. 단, 장비별 host 명부 Redis `v3_df_verity_hosts` 와 tool version `v3_df_verity_version` 이 있으며, `sem_list` 가 이 둘로 VeritySEM 의 장비 리스트·미연결을 판정합니다 — tool IP 가 곧 data IP 입니다 (`verity_hosts.txt`, user-confirmed 2026-10-23) |
-| recipe 목록 · 사용량 | 있습니다. Redis `v3_df_verity_recipes`(장비별 recipe 목록), `v3_df_verity_recipe_usage`(일별 사용량), `v3_verity_unique_rcp_list`(장비 상주 recipe)이며 `ebeam/recipe_usage` 가 읽습니다. MES 작업 이력의 집계이고 측정값은 아닙니다 (`recipe_usage.txt`, user-confirmed 2026-11-12) |
-| 측정 이력 | **없습니다.** `meas_hist` 에 이 계열 문서가 없으며 적재부터 만들어야 합니다. 위 recipe 사용량 key 는 작업 횟수 · wafer 수 · 소요 시간만 담습니다 |
+| recipe 목록 · 사용량 | 있습니다. Redis `v3_df_verity_recipes`(장비별 recipe 목록, `in_mes` · `in_snapshot` 포함), `v3_df_verity_recipe_usage`(일별 사용량), `v3_df_verity_tool_meas`(lot 단위 작업 시각)이며 `ebeam/recipe_usage` 가 읽습니다. 장비 상주 hash `v3_verity_unique_rcp_list` 는 `in_snapshot` 으로 대체되어 읽지 않습니다. MES 작업 이력의 집계이고 측정값은 아닙니다 (`recipe_usage.txt`, user-confirmed 2026-11-12, 2026-11-30 갱신) |
+| 측정 이력 | **없습니다.** `meas_hist` 에 이 계열 문서가 없으며 적재부터 만들어야 합니다. 위 recipe 사용량 key 는 작업 횟수 · wafer 수 · 소요 시간만, `v3_df_verity_tool_meas` 는 lot 별 작업 시각만 담습니다 |
 | 알람 ALID | Hitachi(9006 / 9007 / 9035)와 다릅니다. 실제 코드는 `OFFICE-VERIFY` (추후 확인 예정) |
 
 따라서 이 계열의 **측정 데이터** feature 는 "기존 소스에 어댑터를 붙이는" 작업이

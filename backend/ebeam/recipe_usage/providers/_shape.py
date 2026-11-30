@@ -1,7 +1,8 @@
 """Redis 키 레지스트리와 mock·office 공용 집계.
 
-provider 는 세 가지 raw 로더만 제공합니다 -- `load_list_rows`,
-`load_usage_rows`, `load_resident`. 값은 Redis 키의 컬럼 모양 그대로이고,
+provider 는 raw 로더만 제공합니다 -- `load_list_rows`, `load_usage_rows`,
+`load_resident`, 그리고 VeritySEM 전용 `load_tool_meas_rows`. 값은 Redis 키의
+컬럼 모양 그대로이고,
 여기서 계약(`contracts.py`) 모양으로 접습니다. 집계가 한 곳에 있으므로 office
 어댑터는 "Redis 를 읽고 타입을 맞추는" 일만 합니다(`office.py` 는 gitignore 된
 사본이라, 거기 든 규칙은 한 대의 기계에만 배포됩니다).
@@ -22,6 +23,9 @@ provider 는 세 가지 raw 로더만 제공합니다 -- `load_list_rows`,
   전용 recipe 만 "/" 로 정확히 3조각일 때 잘라 채웁니다 (user-confirmed 2026-11-16,
   나눠서 정렬하기 위해). 3조각이 아니면 비워 둡니다.
 * usage 의 기간은 행의 dt 로만 셉니다. 90일 창을 가정하지 않습니다.
+* 장비 상주는 VeritySEM 이 목록 key 의 in_snapshot, Provision 이 resident
+  hash 입니다. VeritySEM 의 in_mes=False 행은 n_uses / 날짜를 세지 않습니다
+  (user-confirmed 2026-11-30 스키마, 규칙은 이 저장소의 결정).
 """
 
 from __future__ import annotations

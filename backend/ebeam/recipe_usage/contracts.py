@@ -44,7 +44,8 @@ __all__ = [
 AmatToolType = Literal["veritysem", "provision"]
 
 # "mes"  = seen in the MES list key only (a job started, file not on the tool now)
-# "tool" = resident on a tool (unique_rcp_list hash) but never started via MES
+# "tool" = resident on a tool but never started via MES. VeritySEM: the list
+#          key's in_snapshot (in_mes=False rows); Provision: unique_rcp_list hash
 # "both" = in both
 RecipeSource = Literal["mes", "tool", "both"]
 
@@ -76,7 +77,7 @@ class RecipeToolRow(TypedDict):
     n_uses: int
     first_used: str | None
     last_used: str | None
-    on_tool: bool               # resident per the unique_rcp_list hash
+    on_tool: bool               # VeritySEM in_snapshot / Provision unique_rcp_list hash
 
 
 class DailyPoint(TypedDict):

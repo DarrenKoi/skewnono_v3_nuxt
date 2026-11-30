@@ -4,7 +4,8 @@
 """Phase 2/3 adapter for the AMAT recipe keys (Redis). NEVER RUN AT THE OFFICE YET.
 
 Written at home from `docs/datatables/veritysem/recipe_usage.txt`
-(user-confirmed 2026-11-12); nothing here has touched the real keys.
+(user-confirmed 2026-11-12, schema refreshed 2026-11-30); nothing here has
+touched the real keys.
 
 This adapter only READS and NORMALIZES. It returns each key in its own column
 shape and `data.py` + `providers/_shape.py` do every aggregation, the roster
@@ -12,22 +13,32 @@ join (`sem_list`) and the fab scoping -- so do not filter or sum here.
 
 Sources per family (names in `_shape.FAMILY_KEYS`):
 
-* list key   -- DataFrame, one row per (eqp_id, recipe_id, fab_id).
-* usage key  -- DataFrame, one row per (dt, eqp_id, recipe_id).
-* resident   -- hash, field = eqp_id, value = JSON array of recipe full names.
-  Its refresh is not guaranteed, so a missing or empty hash is an empty
-  mapping (the catalog then shows MES recipes only), not an error.
+* list key   -- DataFrame, one row per (eqp_id, recipe_id, fab_id). VeritySEM
+  adds bool `in_mes` / `in_snapshot`, normalized from numpy bool, 0/1,
+  "True"/"False" text or null (null -> False).
+* usage key  -- DataFrame, one row per (dt, eqp_id, recipe_id), incl. float
+  `meas_min_active`.
+* resident   -- Provision only: hash, field = eqp_id, value = JSON array of
+  recipe full names. Its refresh is not guaranteed, so a missing or empty hash
+  is an empty mapping, not an error. VeritySEM's hash is superseded by
+  `in_snapshot` and not read (`FAMILY_KEYS` has None for it).
+* tool_meas  -- VeritySEM only: DataFrame `v3_df_verity_tool_meas`, one row
+  per lot job. Provision has none.
 * `tools_in_rcp_{fab}` is documented and deliberately not read: it is the
-  resident hash inverted.
+  residency inverted. `v3_verity_tool_meas_cursor` (a collector checkpoint)
+  and `v3_df_verity_avail` (legacy) are not read either.
 
 OFFICE-VERIFY, in the order worth checking on the first run (`python -m
 backend.ebeam.recipe_usage.providers.office` prints all of it):
 
 1. The two DataFrame keys are parquet like `v3_df_sem_list`
    (`read_dataframe` also accepts JSON / pickle, so this fails soft).
-2. The Provision hash is named `v3_provision_unique_rcp_list`. If the smoke
-   run prints 0 tools for it, fix the name in `_shape.FAMILY_KEYS`.
-3. The time columns are text. A datetime column is handled too and comes out
+2. VeritySEM in_mes=False rows: the smoke run prints their n_uses / dates.
+   `_shape` ignores both on such rows; confirm they are 0 / empty.
+3. `meas_min_active <= meas_min` on every usage row (printed as a count).
+4. tool_meas rows per (dt, eqp_id, recipe_id) vs the usage key's `runs`, and
+   how many lots have no end_tm (both printed).
+5. The time columns are text. A datetime column is handled too and comes out
    as `YYYY-MM-DD HH:MM:SS`, the format the mock uses.
 
 Null handling: the office note says the usage keys are null-free. This adapter
@@ -240,8 +251,29 @@ if __name__ == "__main__":
               f"{len({r['eqp_id'] for r in listed})} tools, "
               f"{len({r['recipe_id'] for r in listed})} recipes")
         print(f"    slashes per recipe_id: {dict(Counter(r['recipe_id'].count('/') for r in listed))}")
+        if "in_mes" in family_keys.list_columns:
+            flags = Counter((r["in_mes"], r["in_snapshot"]) for r in listed)
+            print(f"    (in_mes, in_snapshot): {dict(flags)}")
+            snapshot_only = [r for r in listed if not r["in_mes"]]
+            print(f"    in_mes=False n_uses: {dict(Counter(r['n_uses'] for r in snapshot_only).most_common(5))}, "
+                  f"first_used set on {sum(1 for r in snapshot_only if r['first_used'])}")
         print(f"    sample: {listed[:1]}")
         print(f"  {family_keys.usage_key}: {len(used)} rows, dt {days[:1]} .. {days[-1:]}")
+        print(f"    meas_min_active > meas_min on "
+              f"{sum(1 for r in used if r['meas_min_active'] > r['meas_min'])} rows; "
+              f"sum {sum(r['meas_min_active'] for r in used):.0f} / {sum(r['meas_min'] for r in used):.0f} min")
         print(f"    sample: {used[:1]}")
-        print(f"  {family_keys.resident_hash}: {len(on_tool)} tools, "
-              f"{len({r for ids in on_tool.values() for r in ids})} recipes")
+        if family_keys.resident_hash:
+            print(f"  {family_keys.resident_hash}: {len(on_tool)} tools, "
+                  f"{len({r for ids in on_tool.values() for r in ids})} recipes")
+        if family_keys.tool_meas_key:
+            lots = load_tool_meas_rows(family)
+            per_key = Counter((r["dt"], r["eqp_id"], r["recipe_id"]) for r in lots)
+            runs = {(r["dt"], r["eqp_id"], r["recipe_id"]): r["runs"] for r in used}
+            print(f"  {family_keys.tool_meas_key}: {len(lots)} rows, "
+                  f"{len({r['eqp_id'] for r in lots})} tools, "
+                  f"dt {min((r['dt'] for r in lots), default=None)} .. {max((r['dt'] for r in lots), default=None)}")
+            print(f"    lots == runs on {sum(1 for k, n in per_key.items() if runs.get(k) == n)} "
+                  f"of {len(per_key)} (dt, eqp_id, recipe_id); no end_tm on "
+                  f"{sum(1 for r in lots if not r['end_tm'])}")
+            print(f"    sample: {lots[:1]}")

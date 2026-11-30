@@ -1,23 +1,31 @@
 """Deterministic Phase 1 adapter for recipe_usage (VeritySEM / Provision).
 
 Office counterpart -- schema of record:
-`docs/datatables/veritysem/recipe_usage.txt`. The three loaders return rows in
-the Redis keys' OWN column shape; `_shape.py` folds them into the contract for
+`docs/datatables/veritysem/recipe_usage.txt`. The loaders return rows in the
+Redis keys' OWN column shape; `_shape.py` folds them into the contract for
 both providers.
 
 What this stands in for (user-confirmed 2026-11-12 unless marked):
 
     v3_df_verity_recipes / v3_df_provision_recipes            list keys
-        one row per (eqp_id, recipe_id, fab_id) -- every recipe a tool ever
-        started a job for. Real scale: 24,352 rows / 55 tools / 9,451 recipes
-        (VeritySEM), 27,386 / 54 / 11,040 (Provision).
+        one row per (eqp_id, recipe_id, fab_id). Real scale: 24,352 rows /
+        55 tools / 9,451 recipes (VeritySEM), 27,386 / 54 / 11,040 (Provision).
+        VeritySEM adds bool `in_mes` / `in_snapshot` (user-confirmed
+        2026-11-30): residency rides on the list key, and a snapshot-only
+        recipe is a row with in_mes=False. Provision has neither flag.
     v3_df_verity_recipe_usage / v3_df_provision_recipe_usage  usage keys
         one row per (dt, eqp_id, recipe_id). Real scale: 76,995 rows / 54
         tools / 2,220 recipes (VeritySEM), 27,358 / 53 / 1,708 (Provision).
-    v3_verity_unique_rcp_list / v3_provision_unique_rcp_list  resident hashes
-        field = eqp_id, value = JSON array of recipe full names found on the
-        tool. Real VeritySEM overlap: 630 recipes only here, 8,421 only in the
-        list key.
+        12 columns incl. float `meas_min_active` (user-confirmed 2026-11-30).
+    v3_provision_unique_rcp_list                              resident hash
+        Provision only now (name user-confirmed 2026-11-30): field = eqp_id,
+        value = JSON array of recipe full names found on the tool. VeritySEM's
+        `v3_verity_unique_rcp_list` is superseded by `in_snapshot`, so the
+        VeritySEM mock answers {} for it.
+    v3_df_verity_tool_meas                                    per-lot key
+        VeritySEM only (user-confirmed 2026-11-30): one row per lot job,
+        [dt, eqp_id, fac_id, fab_name, recipe_id, lot_id, start_tm, end_tm,
+        dur_min]. Provision has no such key; its mock answers ().
 
 Properties copied from the office, each of which a tidier mock would hide:
 
@@ -36,20 +44,28 @@ Properties copied from the office, each of which a tidier mock would hide:
   `n_uses` is never below the runs in the usage key, and a recipe absent from
   the usage key was last used before the partitions start.
 * One roster tool has no usage row at all: it must still appear, with zeros.
+* VeritySEM list rows come in all three flag states: MES only, MES + on the
+  tool, and snapshot only (in_mes=False).
 
 Where this deliberately differs or guesses:
 
 * Scale is a few hundred recipes per family, not ~10k.
-* OFFICE-VERIFY: the two Provision resident/tools_in_rcp key NAMES (see
-  `FAMILY_KEYS`); only their existence and shape are confirmed.
+* OFFICE-VERIFY: an in_mes=False row carries n_uses 0 and empty
+  first_used / last_used, and its fab_id is the tool's fab_name. `_shape`
+  ignores those three columns on such rows whatever they hold.
+* OFFICE-VERIFY: `meas_min_active` is 60-92% of each run's minutes. Only the
+  column name and its float type are confirmed; the share is invented.
+* OFFICE-VERIFY: tool_meas has exactly one row per usage `runs`, placed between
+  that day's first_start and last_start; dt is the start date; a run without
+  JobEnd has end_tm "" and dur_min 0.0; about 12% of runs re-measure the
+  previous lot; lot ids look like "M04194.3". All of this is guessed.
 * OFFICE-VERIFY: `first_used` / `last_used` / `first_start` / `last_start`
   are written `YYYY-MM-DD HH:MM:SS`. The office note says "HH:MMSS".
 * OFFICE-VERIFY: a row's `fab_id` usually equals the tool's `fab_name`. Only
   "C2 and X1 exist and are not fab_names" is confirmed.
-* OFFICE-VERIFY: VeritySEM tools whose roster `veridity` is not "On" are
-  absent from the resident hash. The hash is parsed from
-  `Veridity/Reports/*.KLA` and its refresh is not guaranteed; which tools it
-  actually misses is unknown.
+* OFFICE-VERIFY: VeritySEM tools whose roster `veridity` is not "On" never
+  have in_snapshot=True. The snapshot is parsed from `Veridity/Reports/*.KLA`;
+  which tools it actually misses is unknown.
 * The recipe vocabulary and every number are fabricated.
 
 Like recipe_tat's ANCHOR_TIME, the anchor is the wall clock at module load, so

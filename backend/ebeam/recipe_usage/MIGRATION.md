@@ -9,10 +9,10 @@ VeritySEM / Provision 전용입니다. `cdsem` · `hvsem` 슬러그는 400 으�
   office `cp office_example.py office.py` (office.py is gitignored) and run.
   Never touch `routes.py`, `data.py`, `providers/mock.py`, `providers/_shape.py`,
   `contracts.py`, or `tests/`.
-- **The swap surface is three raw loaders, not the endpoints.** Both providers
-  expose `load_list_rows(tool_type)`, `load_usage_rows(tool_type)` and
-  `load_resident(tool_type)`, returning rows in the Redis keys' own column
-  shape. `data.py` joins them with the `sem_list` roster and
+- **The swap surface is raw loaders, not the endpoints.** Both providers
+  expose `load_list_rows(tool_type)`, `load_usage_rows(tool_type)`,
+  `load_resident(tool_type)` and `load_tool_meas_rows(tool_type)`, returning
+  rows in the Redis keys' own column shape. `data.py` joins them with the `sem_list` roster and
   `providers/_shape.py` builds every response. The office adapter therefore
   only reads and normalizes types: no filtering, no summing, no fab logic.
 - Key names live in one table, `FAMILY_KEYS` in `providers/_shape.py`. A wrong
@@ -28,15 +28,25 @@ VeritySEM / Provision 전용입니다. `cdsem` · `hvsem` 슬러그는 400 으�
 
 | Loader | Office source | Row shape |
 | --- | --- | --- |
-| `load_list_rows` | DataFrame `v3_df_verity_recipes` / `v3_df_provision_recipes` | `ListRow` — grain `(eqp_id, recipe_id, fab_id)`; Provision adds `product_id` / `layer_id` / `recipe_name` |
-| `load_usage_rows` | DataFrame `v3_df_verity_recipe_usage` / `v3_df_provision_recipe_usage` | `UsageRow` — grain `(dt, eqp_id, recipe_id)` |
-| `load_resident` | hash `v3_verity_unique_rcp_list` / `v3_provision_unique_rcp_list` (`OFFICE-VERIFY` name) | `{eqp_id: [recipe_id, ...]}` |
+| `load_list_rows` | DataFrame `v3_df_verity_recipes` / `v3_df_provision_recipes` | `ListRow` — grain `(eqp_id, recipe_id, fab_id)`; VeritySEM adds bool `in_mes` / `in_snapshot`, Provision adds `product_id` / `layer_id` / `recipe_name` |
+| `load_usage_rows` | DataFrame `v3_df_verity_recipe_usage` / `v3_df_provision_recipe_usage` | `UsageRow` — grain `(dt, eqp_id, recipe_id)`, 12 columns incl. `meas_min_active` |
+| `load_resident` | Provision: hash `v3_provision_unique_rcp_list`. VeritySEM: not read, always `{}` | `{eqp_id: [recipe_id, ...]}` |
+| `load_tool_meas_rows` | VeritySEM: DataFrame `v3_df_verity_tool_meas`. Provision: none, always `[]` | `ToolMeasRow` — one lot job |
 
-`v3_{verity,provision}_tools_in_rcp_{fab}` is documented and **not read**: it is
-the resident hash inverted.
+Schema as of user-confirmed 2026-11-30. VeritySEM residency comes from the list
+key's `in_snapshot`, which superseded `v3_verity_unique_rcp_list`. A VeritySEM
+row with `in_mes=False` is a snapshot-only recipe: `_shape` counts it as
+"on the tool" and **ignores its `n_uses` / `first_used` / `last_used`**,
+because they are no MES JobStart. Flags are OR-ed across `fab_id` rows, and a
+row with both flags false is dropped. The adapter accepts numpy bool, 0/1,
+`"True"`/`"False"` text and null (null → `False`). Anything else → 502.
 
-Failure convention (same as `storage`): a missing DataFrame key or a missing
-column raises bare `LookupError` → JSON 502; unset `REDIS_HOST` raises bare
+Not read, and documented only: `v3_{verity,provision}_tools_in_rcp_{fab}` (the
+residency inverted), `v3_verity_tool_meas_cursor` (the tool_meas collector's
+checkpoint) and `v3_df_verity_avail` (legacy, unused).
+
+Failure convention (same as `storage`): a missing DataFrame key, a missing
+column or an unreadable count / flag raises bare `LookupError` → JSON 502; unset `REDIS_HOST` raises bare
 `RuntimeError` → 503. A missing or empty resident hash is **not** an error —
 its refresh is not guaranteed — and yields `{}`.
 
@@ -46,7 +56,9 @@ the office properties the shaping rules exist for — the same `(eqp_id,
 recipe_id)` under two `fab_id`s, `fab_id` values `C2` / `X1`, VeritySEM ids
 that are not four parts, `fac_id=R3` with `fab_name=R4`, a sparse first two
 weeks, `fail_runs == runs` rows at 0 minutes, resident-only and MES-only
-recipes, and one roster tool with no usage. The latest `dt` is yesterday at
+recipes (VeritySEM as `in_mes` / `in_snapshot` flags), and one roster tool
+with no usage. `meas_min_active` stays at or below `meas_min`, and VeritySEM
+tool_meas has one lot row per usage run, some without an end. The latest `dt` is yesterday at
 module load. See the docstring of `providers/mock.py` for what is guessed.
 
 ## Endpoint: GET /api/<tool_slug>/recipe-usage/recipes
@@ -88,14 +100,31 @@ module load. See the docstring of `providers/mock.py` for what is guessed.
   per roster tool in scope, zeros when it did not run (user-confirmed
   2026-11-12). `avg_meas_min = meas_min / runs` and reads low where
   `fail_runs` is high, because a run without JobEnd counts 0 minutes.
+  `meas_min_active` is summed beside `meas_min` in every total (shown as
+  실측정 시간).
+
+## Endpoint: GET /api/veritysem/recipe-usage/lots?eqp_id=&recipe_id=&start_date=&end_date=
+
+- Handler: `routes.py` → `data.get_lots(tool_type, fab_names, eqp_id, recipe_id, start, end)`.
+  At least one of `eqp_id` / `recipe_id` is required (400 otherwise). Provision
+  → 400: `FAMILY_KEYS` has no `tool_meas_key` for it. Dates as for `status`.
+- Contract: `LotsResponse`.
+- Built from: `load_tool_meas_rows` and the roster. The default window is the
+  14 days ending at the latest `dt` among the family's roster tools. Rows are
+  `start_tm` descending, cut at `LOTS_LIMIT` (2000); `total` counts every
+  match. The UI opens it from the 장비별 tab's `eqp_id` on /recipe-status.
 
 ## Office steps
 
 1. `cp backend/ebeam/recipe_usage/providers/office_example.py
    backend/ebeam/recipe_usage/providers/office.py` (and make sure `sem_list`'s
    `office.py` exists).
-2. Smoke run, which prints row counts, the slash-count distribution of
-   `recipe_id`, one sample row per key and the resident hash size per family:
+2. Smoke run. Per family it prints row counts, the slash-count distribution of
+   `recipe_id`, one sample row per key, the VeritySEM `(in_mes, in_snapshot)`
+   mix and the `n_uses` of `in_mes=False` rows, the number of usage rows where
+   `meas_min_active > meas_min`, the Provision resident hash size, and the
+   tool_meas row count, how many `(dt, eqp_id, recipe_id)` have as many lots
+   as `runs`, and how many lots have no `end_tm`:
 
    ```bash
    python -m backend.ebeam.recipe_usage.providers.office
@@ -113,12 +142,14 @@ module load. See the docstring of `providers/mock.py` for what is guessed.
 
 ## OFFICE-VERIFY
 
-- The Provision hash names `v3_provision_unique_rcp_list` /
-  `v3_provision_tools_in_rcp_{fab}`. If the smoke run prints 0 tools for the
-  hash, correct `FAMILY_KEYS`.
+- VeritySEM `in_mes=False` rows carry `n_uses` 0 and empty dates (ignored
+  either way), and what their `fab_id` is.
+- What `meas_min_active` means, and that it never exceeds `meas_min`.
+- tool_meas: `dt` is the start date, lots per key equal `runs`, an unfinished
+  job has a null `end_tm`, the `lot_id` format, and the refresh cadence.
 - The DataFrame keys are parquet (JSON and pickle are read too).
 - Time columns are text shaped `YYYY-MM-DD HH:MM:SS`.
 - A row's `fab_id` usually equals the tool's `fab_name` (mock assumption only;
   no code depends on it).
-- VeritySEM tools without Veridity are absent from the resident hash (mock
-  assumption only).
+- VeritySEM tools without Veridity never have `in_snapshot` (mock assumption
+  only).

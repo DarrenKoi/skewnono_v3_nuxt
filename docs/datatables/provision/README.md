@@ -20,7 +20,7 @@ adapter 를 도입하며, 이 폴더에 스키마 문서를 추가하는 작업�
 | 측정 단위 | 측정 1회가 파일 또는 폴더 1개입니다 (user-confirmed 2026-10-14) |
 | Redis · OpenSearch 소스 | 측정 데이터 소스는 **없습니다.** 읽을 대상이 아니라 적재(loader)부터 만들어 나가야 합니다. 단, 장비별 data host 명부 Redis `v3_df_provision_hosts` 와 tool version `v3_df_provision_version` 이 있으며, `sem_list` 가 이 둘로 Provision 의 장비 리스트·미연결을 판정합니다 (`provision_hosts.txt`, user-confirmed 2026-10-23) |
 | data host | 이 계열은 데이터를 장비 IP 가 아닌 **별도 data host IP** 에서 꺼냅니다. `sem_list` 의 `eqp_ip` 는 장비 IP 이므로 데이터 추출에 쓰지 않습니다. 측정 CSV export 는 data host FTP 의 P-drive(`spreadsheet_path`)에 있습니다 (user-confirmed 2026-10-23) |
-| recipe 목록 · 사용량 | 있습니다. Redis `v3_df_provision_recipes`(장비별 recipe 목록)와 `v3_df_provision_recipe_usage`(일별 사용량)이며 `ebeam/recipe_usage` 가 읽습니다. MES 작업 이력의 집계이고 측정값은 아닙니다. 스키마는 VeritySEM 과 한 문서에 있습니다 (`../veritysem/recipe_usage.txt`, user-confirmed 2026-11-12) |
+| recipe 목록 · 사용량 | 있습니다. Redis `v3_df_provision_recipes`(장비별 recipe 목록), `v3_df_provision_recipe_usage`(일별 사용량), `v3_provision_unique_rcp_list`(장비 상주 recipe, 이름 user-confirmed 2026-11-30)이며 `ebeam/recipe_usage` 가 읽습니다. VeritySEM 과 달리 목록 key 에 `in_mes` · `in_snapshot` 이 없고, lot 단위 측정 key 도 없습니다 (user-confirmed 2026-11-30). MES 작업 이력의 집계이고 측정값은 아닙니다. 스키마는 VeritySEM 과 한 문서에 있습니다 (`../veritysem/recipe_usage.txt`, user-confirmed 2026-11-12) |
 | 측정 이력 | **없습니다.** `meas_hist` 에 이 계열 문서가 없으며 적재부터 만들어야 합니다. 위 recipe 사용량 key 는 작업 횟수 · wafer 수 · 소요 시간만 담습니다 |
 | 알람 ALID | Hitachi(9006 / 9007 / 9035)와 다릅니다. 실제 코드는 `OFFICE-VERIFY` (추후 확인 예정) |
 
