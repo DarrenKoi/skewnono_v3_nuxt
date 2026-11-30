@@ -43,7 +43,7 @@
 | `chat/chat_office_adapter_handoff.txt` | RAG 측 agent 의 handoff 편지(2026-08-27) — 공개 API 셋과 seam 채우기 지시 | `chat` | 참고 문서(원문 보존, 오탈자 포함) |
 | `provision/provision_hosts.txt` | Redis `v3_df_provision_hosts`(30분 주기) + `v3_df_provision_version`(하루 1회), 읽기 전용 | `sem_list` (Provision 장비 리스트·미연결 장비) | 구현완료(사무실 검증 대기) |
 | `veritysem/verity_hosts.txt` | Redis `v3_df_verity_hosts` + `v3_df_verity_version`, 읽기 전용 | `sem_list` (VeritySEM 장비 리스트·미연결 장비) | 구현완료(사무실 검증 대기) |
-| `veritysem/recipe_usage.txt` | Redis `v3_df_{verity,provision}_recipes`(recipe 목록) + `v3_df_{verity,provision}_recipe_usage`(일별 사용량) + hash `v3_{verity,provision}_unique_rcp_list`(장비 상주 recipe), 읽기 전용. 두 계열을 한 문서에 적습니다 | `ebeam/recipe_usage` (VeritySEM · Provision 의 recipe 검색 · recipe 현황) | 구현완료(명세 user-confirmed 2026-11-12, Provision hash 이름 `OFFICE-VERIFY`, 사무실 검증 대기) |
+| `veritysem/recipe_usage.txt` | Redis `v3_df_{verity,provision}_recipes`(recipe 목록, VeritySEM 은 `in_mes` · `in_snapshot` 포함) + `v3_df_{verity,provision}_recipe_usage`(일별 사용량) + hash `v3_provision_unique_rcp_list`(Provision 장비 상주 recipe) + `v3_df_verity_tool_meas`(VeritySEM lot 단위 작업), 읽기 전용. 두 계열을 한 문서에 적습니다 | `ebeam/recipe_usage` (VeritySEM · Provision 의 recipe 검색 · recipe 현황) | 구현완료(명세 user-confirmed 2026-11-12, 2026-11-30 갱신, 사무실 검증 대기) |
 | `afm/afm_redis.txt` | Redis hash `afm_d1_tools` + `afm_d2_measurements`, MinIO `2067928/afm/<TOOL>/<측정키>/` | `afm` | 구현완료(명세 user-confirmed 2026-10-06, 사무실 검증 대기) |
 | `afm/afm_raw_files.txt` | AFM 장비 raw 파일(csv·profile txt·webp) — ETL 이전. 위 적재물의 원천 | `afm` | raw 사실 office 확인 2026-10-02 |
 | `hitachi/recipe_idp.txt` | 장비 FTP `/HITACHI/DEVICE/HD/{class}/data/{idw}/{idp}.idp` → `office_utils.read_idp_info` | `recipe_search` 자세히 보기 | 연결 |
