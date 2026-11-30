@@ -42,7 +42,7 @@ def _parquet(rows: list[dict]) -> bytes:
 USAGE = {
     "dt": "2026-11-10", "eqp_id": "VCD1", "fac_id": "M14", "fab_name": "M14A",
     "recipe_id": "FI/S2/POM/S2_POM", "runs": 3, "wafers": 30, "meas_min": 45.5,
-    "fail_runs": 1, "first_start": "2026-11-10 01:00:00",
+    "meas_min_active": 40.0, "fail_runs": 1, "first_start": "2026-11-10 01:00:00",
     "last_start": "2026-11-10 22:15:00",
 }
 
@@ -54,9 +54,9 @@ def test_usage_key_round_trips_through_parquet_into_plain_python(monkeypatch):
     rows = office.load_usage_rows("veritysem")
 
     assert rows == [USAGE]
-    assert [type(rows[0][c]) for c in ("runs", "wafers", "fail_runs", "meas_min")] == [
-        int, int, int, float,
-    ]
+    assert [
+        type(rows[0][c]) for c in ("runs", "wafers", "fail_runs", "meas_min", "meas_min_active")
+    ] == [int, int, int, float, float]
 
 
 def test_list_key_reads_the_family_columns(monkeypatch):
@@ -78,6 +78,7 @@ def test_list_key_reads_the_family_columns(monkeypatch):
 def test_nulls_and_datetime_columns_are_normalized_at_the_boundary():
     df = pd.DataFrame([
         {**USAGE, "dt": dt.date(2026, 11, 10), "runs": 3.0, "meas_min": None,
+         "meas_min_active": float("nan"),
          "last_start": pd.Timestamp("2026-11-10 22:15:00"), "first_start": pd.NaT},
         {**USAGE, "eqp_id": None},
         {**USAGE, "recipe_id": float("nan")},
@@ -87,7 +88,8 @@ def test_nulls_and_datetime_columns_are_normalized_at_the_boundary():
     rows = office._normalize(df, "some_key", USAGE_COLUMNS)
 
     assert rows == [
-        {**USAGE, "meas_min": 0.0, "first_start": "", "last_start": "2026-11-10 22:15:00"},
+        {**USAGE, "meas_min": 0.0, "meas_min_active": 0.0, "first_start": "",
+         "last_start": "2026-11-10 22:15:00"},
         {**USAGE, "eqp_id": "VCD2", "wafers": 0},
     ]
     assert type(rows[0]["runs"]) is int

@@ -97,7 +97,7 @@
         download-label="Excel 다운로드"
         :rows="data.recipes"
         :columns="tatColumns"
-        :sortable-ids="['runs', 'wafers', 'meas_min', 'avg_meas_min']"
+        :sortable-ids="['runs', 'wafers', 'meas_min', 'meas_min_active', 'avg_meas_min']"
         default-sort-id="meas_min"
         :reset-key="cacheKey"
         :search-predicate="recipeSearchPredicate"
@@ -154,7 +154,7 @@
         download-label="Excel 다운로드"
         :rows="data.equipments"
         :columns="equipmentColumns"
-        :sortable-ids="['runs', 'wafers', 'meas_min', 'avg_meas_min', 'fail_runs', 'fail_rate', 'recipe_count']"
+        :sortable-ids="['runs', 'wafers', 'meas_min', 'meas_min_active', 'avg_meas_min', 'fail_runs', 'fail_rate', 'recipe_count']"
         default-sort-id="meas_min"
         :reset-key="cacheKey"
         :search-predicate="equipmentSearchPredicate"
@@ -308,6 +308,11 @@ const kpis = computed(() => {
     { label: '작업 수', value: summary.runs.toLocaleString() },
     { label: 'Wafer', value: summary.wafers.toLocaleString() },
     { label: '총 측정 시간', value: minutes(summary.meas_min) },
+    {
+      label: '실측정 시간',
+      value: minutes(summary.meas_min_active),
+      sub: summary.meas_min ? `측정 시간의 ${formatRate(summary.meas_min_active / summary.meas_min, 0)}` : undefined
+    },
     { label: '평균 측정 시간', value: minutes(summary.avg_meas_min), sub: '작업당' },
     {
       label: 'Fail',
@@ -357,6 +362,7 @@ const tatColumns = computed<TableColumn<RecipeUsageRankingRow>[]>(() => [
   { accessorKey: 'runs', header: '작업 수', cell: ({ row }) => row.original.runs.toLocaleString() },
   { accessorKey: 'wafers', header: 'Wafer', cell: ({ row }) => row.original.wafers.toLocaleString() },
   { accessorKey: 'meas_min', header: '총 측정 시간', cell: ({ row }) => minutes(row.original.meas_min) },
+  { accessorKey: 'meas_min_active', header: '실측정 시간', cell: ({ row }) => minutes(row.original.meas_min_active) },
   { accessorKey: 'avg_meas_min', header: '평균 측정 시간', cell: ({ row }) => minutes(row.original.avg_meas_min) },
   ...recipeTailColumns.value
 ])
@@ -376,6 +382,7 @@ const equipmentColumns = computed<TableColumn<RecipeUsageEquipmentRow>[]>(() => 
   { accessorKey: 'runs', header: '작업 수', cell: ({ row }) => row.original.runs.toLocaleString() },
   { accessorKey: 'wafers', header: 'Wafer', cell: ({ row }) => row.original.wafers.toLocaleString() },
   { accessorKey: 'meas_min', header: '총 측정 시간', cell: ({ row }) => minutes(row.original.meas_min) },
+  { accessorKey: 'meas_min_active', header: '실측정 시간', cell: ({ row }) => minutes(row.original.meas_min_active) },
   { accessorKey: 'avg_meas_min', header: '평균 측정 시간', cell: ({ row }) => minutes(row.original.avg_meas_min) },
   { accessorKey: 'fail_runs', header: 'Fail', cell: ({ row }) => row.original.fail_runs.toLocaleString() },
   { accessorKey: 'fail_rate', header: 'Fail 비율', cell: ({ row }) => formatRate(row.original.fail_rate, 1) },
@@ -390,6 +397,7 @@ const recipeExport = (row: RecipeUsageRankingRow) => ({
   runs: row.runs,
   wafers: row.wafers,
   meas_min: row.meas_min,
+  meas_min_active: row.meas_min_active,
   avg_meas_min: row.avg_meas_min,
   fail_runs: row.fail_runs,
   fail_rate: row.fail_rate,

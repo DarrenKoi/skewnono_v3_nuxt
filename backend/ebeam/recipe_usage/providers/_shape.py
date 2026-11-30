@@ -48,7 +48,8 @@ _LIST_COLUMNS = (
 )
 USAGE_COLUMNS = (
     "dt", "eqp_id", "fac_id", "fab_name", "recipe_id",
-    "runs", "wafers", "meas_min", "fail_runs", "first_start", "last_start",
+    "runs", "wafers", "meas_min", "meas_min_active", "fail_runs",
+    "first_start", "last_start",
 )
 
 DEFAULT_WINDOW_DAYS = 14
@@ -116,6 +117,7 @@ class UsageRow(TypedDict):
     runs: int
     wafers: int
     meas_min: float
+    meas_min_active: float
     fail_runs: int
     first_start: str
     last_start: str
@@ -268,6 +270,7 @@ class _Totals:
         self.runs = 0
         self.wafers = 0
         self.meas_min = 0.0
+        self.meas_min_active = 0.0
         self.fail_runs = 0
         self.last_start: str | None = None
 
@@ -275,6 +278,7 @@ class _Totals:
         self.runs += row["runs"]
         self.wafers += row["wafers"]
         self.meas_min += row["meas_min"]
+        self.meas_min_active += row["meas_min_active"]
         self.fail_runs += row["fail_runs"]
         self.last_start = _latest(self.last_start, row["last_start"])
 
@@ -283,6 +287,7 @@ class _Totals:
             "runs": self.runs,
             "wafers": self.wafers,
             "meas_min": round(self.meas_min, 2),
+            "meas_min_active": round(self.meas_min_active, 2),
             "fail_runs": self.fail_runs,
         }
 

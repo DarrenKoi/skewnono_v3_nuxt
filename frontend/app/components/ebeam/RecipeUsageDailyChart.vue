@@ -31,7 +31,8 @@ const tooltip = (params: unknown) => {
     `작업 수: ${point.runs.toLocaleString()}`,
     `Fail: ${point.fail_runs.toLocaleString()}`,
     `Wafer: ${point.wafers.toLocaleString()}`,
-    `측정 시간: ${formatSecondsAsDuration(point.meas_min * 60)}`
+    `측정 시간: ${formatSecondsAsDuration(point.meas_min * 60)}`,
+    `실측정 시간: ${formatSecondsAsDuration(point.meas_min_active * 60)}`
   ].join('<br/>')
 }
 

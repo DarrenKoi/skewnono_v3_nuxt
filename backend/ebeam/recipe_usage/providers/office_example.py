@@ -133,6 +133,7 @@ _COERCE: dict[str, Callable] = {
     "wafers": _int,
     "fail_runs": _int,
     "meas_min": _float,
+    "meas_min_active": _float,
     "in_mes": _bool,
     "in_snapshot": _bool,
     "dt": _day,

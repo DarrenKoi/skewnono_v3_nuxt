@@ -82,6 +82,7 @@ class DailyPoint(TypedDict):
     runs: int
     wafers: int
     meas_min: float
+    meas_min_active: float      # the actively-measuring part of meas_min; <= meas_min
     fail_runs: int
 
 
@@ -97,6 +98,7 @@ class StatusSummary(TypedDict):
     runs: int
     wafers: int
     meas_min: float
+    meas_min_active: float
     fail_runs: int
     fail_rate: float            # fail_runs / runs, 0..1; 0.0 when runs == 0
     avg_meas_min: float         # meas_min / runs; reads LOW when fail_runs is high (no_jobend => 0 min)
@@ -110,6 +112,7 @@ class RecipeRankingRow(TypedDict):
     runs: int
     wafers: int
     meas_min: float
+    meas_min_active: float
     avg_meas_min: float
     fail_runs: int
     fail_rate: float
@@ -127,6 +130,7 @@ class EquipmentRow(TypedDict):
     runs: int
     wafers: int
     meas_min: float
+    meas_min_active: float
     avg_meas_min: float
     fail_runs: int
     fail_rate: float

@@ -146,7 +146,11 @@ def _usage_row(tool: dict, recipe_id: str, day: date, rng: random.Random) -> Usa
         no_jobend = runs
     else:
         no_jobend = sum(1 for _ in range(fail_runs) if rng.random() < 0.8)
-    meas_min = round(sum((rng.uniform(3, 45) for _ in range(runs - no_jobend)), 0.0), 2)
+    minutes = [rng.uniform(3, 45) for _ in range(runs - no_jobend)]
+    # A side stream, so adding columns never re-rolls the rows after this one.
+    side = random.Random(f"{day}:{tool['eqp_id']}:{recipe_id}")
+    # OFFICE-VERIFY: the active share of a job's minutes is fabricated.
+    active = [m * side.uniform(0.6, 0.92) for m in minutes]
     midnight = datetime.combine(day, datetime.min.time())
     first, last = sorted(rng.randrange(86400) for _ in range(2))
     if runs == 1:
@@ -159,7 +163,8 @@ def _usage_row(tool: dict, recipe_id: str, day: date, rng: random.Random) -> Usa
         recipe_id=recipe_id,
         runs=runs,
         wafers=sum(rng.randint(1, 25) for _ in range(runs)),
-        meas_min=meas_min,
+        meas_min=round(sum(minutes, 0.0), 2),
+        meas_min_active=round(sum(active, 0.0), 2),
         fail_runs=fail_runs,
         first_start=_stamp(midnight + timedelta(seconds=first)),
         last_start=_stamp(midnight + timedelta(seconds=last)),

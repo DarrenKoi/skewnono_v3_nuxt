@@ -131,6 +131,12 @@ def test_mock_carries_the_office_facts(tool_type):
     assert all(
         type(row["meas_min"]) is float and type(row["runs"]) is int for row in used
     )
+    # 실측정 시간은 측정 시간의 일부입니다.
+    assert all(
+        type(row["meas_min_active"]) is float
+        and 0.0 <= row["meas_min_active"] <= row["meas_min"] for row in used
+    )
+    assert any(0.0 < row["meas_min_active"] < row["meas_min"] for row in used)
 
     idle = set(roster) - {row["eqp_id"] for row in used}
     assert idle, "one roster tool must have no usage row"

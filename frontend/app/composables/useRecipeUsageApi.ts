@@ -46,6 +46,8 @@ export interface RecipeUsageDailyPoint {
   runs: number
   wafers: number
   meas_min: number
+  // The actively-measuring part of meas_min; never above it.
+  meas_min_active: number
   fail_runs: number
 }
 
@@ -63,6 +65,7 @@ export interface RecipeUsageStatusSummary {
   runs: number
   wafers: number
   meas_min: number
+  meas_min_active: number
   fail_runs: number
   fail_rate: number
   // meas_min / runs. A run that never ended counts 0 minutes, so this reads
@@ -78,6 +81,7 @@ export interface RecipeUsageRankingRow {
   runs: number
   wafers: number
   meas_min: number
+  meas_min_active: number
   avg_meas_min: number
   fail_runs: number
   fail_rate: number
@@ -94,6 +98,7 @@ export interface RecipeUsageEquipmentRow {
   runs: number
   wafers: number
   meas_min: number
+  meas_min_active: number
   avg_meas_min: number
   fail_runs: number
   fail_rate: number

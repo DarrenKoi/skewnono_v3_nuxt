@@ -37,11 +37,11 @@ def _listed(eqp_id, recipe_id, fab_id, n_uses, first_used, last_used, **extra):
     }
 
 
-def _used(dt, eqp_id, recipe_id, runs, wafers, meas_min, fail_runs, last_start=None):
+def _used(dt, eqp_id, recipe_id, runs, wafers, meas_min, active, fail_runs, last_start=None):
     return {
         "dt": dt, "eqp_id": eqp_id, "fac_id": "ignored", "fab_name": "ignored",
         "recipe_id": recipe_id, "runs": runs, "wafers": wafers,
-        "meas_min": meas_min, "fail_runs": fail_runs,
+        "meas_min": meas_min, "meas_min_active": active, "fail_runs": fail_runs,
         "first_start": f"{dt} 00:00:01",
         "last_start": last_start or f"{dt} 12:00:00",
     }
@@ -139,12 +139,12 @@ def test_catalog_carries_the_provision_split_columns_from_the_key():
 
 
 USAGE_ROWS = [
-    _used("2026-11-08", "VCD1", RCP, 4, 40, 60.0, 1, "2026-11-08 20:00:00"),
-    _used("2026-11-10", "VCD1", RCP, 2, 10, 0.0, 2, "2026-11-10 07:30:00"),  # 전부 no_jobend
-    _used("2026-11-10", "VCD2", RCP, 3, 30, 45.5, 0, "2026-11-10 22:15:00"),
-    _used("2026-11-10", "VCD1", ODD, 1, 5, 12.25, 0, "2026-11-10 03:00:00"),
-    _used("2026-09-01", "VCD1", RCP, 1, 1, 9.0, 0),      # 희박한 초반부
-    _used("2026-11-11", "GHOST", RCP, 50, 500, 900.0, 0),  # 명부에 없는 장비
+    _used("2026-11-08", "VCD1", RCP, 4, 40, 60.0, 48.0, 1, "2026-11-08 20:00:00"),
+    _used("2026-11-10", "VCD1", RCP, 2, 10, 0.0, 0.0, 2, "2026-11-10 07:30:00"),  # 전부 no_jobend
+    _used("2026-11-10", "VCD2", RCP, 3, 30, 45.5, 40.25, 0, "2026-11-10 22:15:00"),
+    _used("2026-11-10", "VCD1", ODD, 1, 5, 12.25, 10.0, 0, "2026-11-10 03:00:00"),
+    _used("2026-09-01", "VCD1", RCP, 1, 1, 9.0, 7.5, 0),      # 희박한 초반부
+    _used("2026-11-11", "GHOST", RCP, 50, 500, 900.0, 800.0, 0),  # 명부에 없는 장비
 ]
 
 
@@ -172,9 +172,12 @@ def test_recipe_detail_lists_each_roster_tool_once_and_every_loaded_day():
         },
     ]
     assert detail["daily"] == [
-        {"date": "2026-09-01", "runs": 1, "wafers": 1, "meas_min": 9.0, "fail_runs": 0},
-        {"date": "2026-11-08", "runs": 4, "wafers": 40, "meas_min": 60.0, "fail_runs": 1},
-        {"date": "2026-11-10", "runs": 5, "wafers": 40, "meas_min": 45.5, "fail_runs": 2},
+        {"date": "2026-09-01", "runs": 1, "wafers": 1, "meas_min": 9.0,
+         "meas_min_active": 7.5, "fail_runs": 0},
+        {"date": "2026-11-08", "runs": 4, "wafers": 40, "meas_min": 60.0,
+         "meas_min_active": 48.0, "fail_runs": 1},
+        {"date": "2026-11-10", "runs": 5, "wafers": 40, "meas_min": 45.5,
+         "meas_min_active": 40.25, "fail_runs": 2},
     ]
 
 
@@ -204,7 +207,7 @@ def test_status_default_window_is_14_days_ending_at_the_latest_dt_with_rows():
     assert status["data_start"] == "2026-09-01"
     assert (status["start_date"], status["end_date"]) == ("2026-10-28", "2026-11-10")
     assert status["summary"] == {
-        "runs": 10, "wafers": 85, "meas_min": 117.75, "fail_runs": 3,
+        "runs": 10, "wafers": 85, "meas_min": 117.75, "meas_min_active": 98.25, "fail_runs": 3,
         "fail_rate": 0.3, "avg_meas_min": 11.78,
         "recipe_count": 2, "active_tool_count": 2, "tool_count": 3,
     }
@@ -217,10 +220,14 @@ def test_status_daily_is_zero_filled_over_the_requested_window():
     )
 
     assert status["daily"] == [
-        {"date": "2026-11-08", "runs": 4, "wafers": 40, "meas_min": 60.0, "fail_runs": 1},
-        {"date": "2026-11-09", "runs": 0, "wafers": 0, "meas_min": 0.0, "fail_runs": 0},
-        {"date": "2026-11-10", "runs": 6, "wafers": 45, "meas_min": 57.75, "fail_runs": 2},
-        {"date": "2026-11-11", "runs": 0, "wafers": 0, "meas_min": 0.0, "fail_runs": 0},
+        {"date": "2026-11-08", "runs": 4, "wafers": 40, "meas_min": 60.0,
+         "meas_min_active": 48.0, "fail_runs": 1},
+        {"date": "2026-11-09", "runs": 0, "wafers": 0, "meas_min": 0.0,
+         "meas_min_active": 0.0, "fail_runs": 0},
+        {"date": "2026-11-10", "runs": 6, "wafers": 45, "meas_min": 57.75,
+         "meas_min_active": 50.25, "fail_runs": 2},
+        {"date": "2026-11-11", "runs": 0, "wafers": 0, "meas_min": 0.0,
+         "meas_min_active": 0.0, "fail_runs": 0},
     ]
 
 
@@ -231,13 +238,13 @@ def test_status_ranks_recipes_and_keeps_the_idle_roster_tool_with_zeros():
 
     assert status["recipes"] == [
         {
-            "recipe_id": RCP, "runs": 9, "wafers": 80, "meas_min": 105.5,
+            "recipe_id": RCP, "runs": 9, "wafers": 80, "meas_min": 105.5, "meas_min_active": 88.25,
             "fail_runs": 3, "fail_rate": 0.3333, "avg_meas_min": 11.72,
             "eqp_ids": ["VCD1", "VCD2"], "fab_names": ["M14A", "R4"],
             "last_start": "2026-11-10 22:15:00",
         },
         {
-            "recipe_id": ODD, "runs": 1, "wafers": 5, "meas_min": 12.25,
+            "recipe_id": ODD, "runs": 1, "wafers": 5, "meas_min": 12.25, "meas_min_active": 10.0,
             "fail_runs": 0, "fail_rate": 0.0, "avg_meas_min": 12.25,
             "eqp_ids": ["VCD1"], "fab_names": ["M14A"],
             "last_start": "2026-11-10 03:00:00",
@@ -246,21 +253,21 @@ def test_status_ranks_recipes_and_keeps_the_idle_roster_tool_with_zeros():
     assert status["equipments"] == [
         {
             "eqp_id": "VCD1", "fab_name": "M14A", "eqp_model_cd": "VERITYSEM_4",
-            "runs": 7, "wafers": 55, "meas_min": 72.25,
+            "runs": 7, "wafers": 55, "meas_min": 72.25, "meas_min_active": 58.0,
             "fail_runs": 3, "fail_rate": 0.4286, "avg_meas_min": 10.32,
             "recipe_count": 2, "top_recipe": RCP,
             "last_start": "2026-11-10 07:30:00",
         },
         {
             "eqp_id": "VCD2", "fab_name": "R4", "eqp_model_cd": "VERITYSEM_5",
-            "runs": 3, "wafers": 30, "meas_min": 45.5,
+            "runs": 3, "wafers": 30, "meas_min": 45.5, "meas_min_active": 40.25,
             "fail_runs": 0, "fail_rate": 0.0, "avg_meas_min": 15.17,
             "recipe_count": 1, "top_recipe": RCP,
             "last_start": "2026-11-10 22:15:00",
         },
         {
             "eqp_id": "VCD3", "fab_name": "M14A", "eqp_model_cd": "veritysem_4",
-            "runs": 0, "wafers": 0, "meas_min": 0.0,
+            "runs": 0, "wafers": 0, "meas_min": 0.0, "meas_min_active": 0.0,
             "fail_runs": 0, "fail_rate": 0.0, "avg_meas_min": 0.0,
             "recipe_count": 0, "top_recipe": None, "last_start": None,
         },

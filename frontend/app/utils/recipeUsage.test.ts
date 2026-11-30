@@ -79,6 +79,7 @@ const rankingRow = (recipe_id: string, runs: number, fail_runs: number): RecipeU
   runs,
   wafers: runs,
   meas_min: runs * 10,
+  meas_min_active: runs * 8,
   avg_meas_min: 10,
   fail_runs,
   fail_rate: runs ? fail_runs / runs : 0,
