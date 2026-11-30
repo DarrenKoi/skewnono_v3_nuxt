@@ -123,6 +123,30 @@ export interface RecipeUsageStatusResponse {
   equipments: RecipeUsageEquipmentRow[]
 }
 
+// One lot job from the VeritySEM-only per-lot key. Provision has none.
+export interface RecipeUsageLotRow {
+  dt: string
+  eqp_id: string
+  recipe_id: string
+  lot_id: string
+  start_tm: string
+  // '' when the tool recorded no end; dur_min is then 0.
+  end_tm: string
+  dur_min: number
+}
+
+export interface RecipeUsageLotsResponse {
+  tool_type: RecipeUsageToolType
+  fab_names: string[]
+  eqp_id: string | null
+  recipe_id: string | null
+  start_date: string
+  end_date: string
+  // Every match; `rows` is capped server-side, newest start first.
+  total: number
+  rows: RecipeUsageLotRow[]
+}
+
 export const useRecipeUsageApi = () => {
   const base = useRuntimeConfig().public.apiBase
 
@@ -156,6 +180,18 @@ export const useRecipeUsageApi = () => {
     ) => get<RecipeUsageStatusResponse>(toolType, 'status', fabNames, {
       start_date: range.start,
       end_date: range.end
+    }),
+
+    // VeritySEM only; the backend answers 400 for Provision.
+    fetchRecipeUsageLots: (
+      toolType: RecipeUsageToolType,
+      fabNames: readonly string[],
+      filter: { eqpId?: string, recipeId?: string, start?: string, end?: string }
+    ) => get<RecipeUsageLotsResponse>(toolType, 'lots', fabNames, {
+      eqp_id: filter.eqpId,
+      recipe_id: filter.recipeId,
+      start_date: filter.start,
+      end_date: filter.end
     })
   }
 }

@@ -168,6 +168,20 @@
             class="sk-meta"
           >이 기간에 작업이 없는 장비 {{ idleToolCount.toLocaleString() }}대는 흐리게 표시합니다.</span>
         </template>
+        <template #eqp_id-cell="{ row }">
+          <button
+            v-if="hasLots"
+            type="button"
+            class="font-mono font-semibold text-(--sk-ink) underline decoration-(--sk-border) underline-offset-2 hover:decoration-(--sk-ink) focus-visible:decoration-(--sk-ink)"
+            :title="`${row.original.eqp_id} lot 목록 보기`"
+            @click="lotsEqp = row.original.eqp_id"
+          >
+            {{ row.original.eqp_id }}
+          </button>
+          <template v-else>
+            {{ row.original.eqp_id }}
+          </template>
+        </template>
         <template #top_recipe-cell="{ row }">
           <EbeamRecipeUsageRecipeLink
             v-if="row.original.top_recipe"
@@ -191,6 +205,16 @@
       :fabs="fabs"
       :tool-label="toolLabel"
       :tool-type="toolType"
+    />
+    <EbeamRecipeUsageLots
+      v-if="hasLots && data"
+      :eqp-id="lotsEqp"
+      :fabs="fabs"
+      :tool-label="toolLabel"
+      :tool-type="toolType"
+      :start="data.start_date"
+      :end="data.end_date"
+      @close="lotsEqp = null"
     />
   </div>
 </template>
@@ -328,6 +352,10 @@ const kpis = computed(() => {
     }
   ]
 })
+
+// Only VeritySEM has a per-lot key; for Provision the eqp_id stays plain text.
+const hasLots = computed(() => props.toolType === 'veritysem')
+const lotsEqp = ref<string | null>(null)
 
 const failRows = computed(() => rankRecipeFails(data.value?.recipes ?? []))
 const idleToolCount = computed(() => (data.value?.equipments ?? []).filter(row => row.runs === 0).length)
