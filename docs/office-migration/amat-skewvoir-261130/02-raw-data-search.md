@@ -45,7 +45,7 @@ python -m scripts.probes.probe_amat_raw_layout
 python -m scripts.probes.probe_amat_raw_layout --save 3
 ```
 
-폴더마다 20 MB 이하 파일 중 최신 3개를 `var/amat_skewvoir_samples/<계열>_<host>_<eqp_id>/<시작
+폴더마다 20 MB 이하 파일 중 최신 3개를 `var/amat_skewvoir_samples/<계열>_<host>_<eqp_id>/<시작 경로 이름>/<시작
 경로 아래 상대 경로>` 에 저장합니다(폴더가 달라도 같은 이름의 파일이 덮이지 않습니다). `var/` 는 gitignore 대상입니다. **이 파일은 사내 데이터이므로 커밋하지 않습니다.**
 더 깊이 봐야 하면 `--depth 5 --width 3` 처럼 늘립니다.
 

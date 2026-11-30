@@ -75,7 +75,8 @@ def _walk(tool, path, start, depth, args, tag) -> bool:
                 print(f"{pad}  saved {_show(f.path, start, args.raw)} size={f.size}")
     except Exception as exc:  # noqa: BLE001 — 실패도 답의 일부입니다
         # 550 은 "없음" 과 "권한 없음" 을 구분하지 않습니다.
-        print(f"{pad}{_show(path, start, args.raw)} FAIL {str(exc)[:60]}")
+        msg = str(exc) if args.raw else str(exc).replace(path, "<path>")
+        print(f"{pad}{_show(path, start, args.raw)} FAIL {msg[:60]}")
         return False
     if depth > 0:
         for d in _newest(dirs, args.width):
@@ -105,7 +106,8 @@ def main() -> None:
             except Exception as exc:  # noqa: BLE001
                 print(f"  FAIL {str(exc)[:60]}")
                 continue
-            if _walk(tool, path, path, args.depth, args, f"{slug}_{role}_{row['eqp_id']}"):
+            root = (start or "spreadsheet").strip("/").replace("/", "_") or "root"
+            if _walk(tool, path, path, args.depth, args, f"{slug}_{role}_{row['eqp_id']}/{root}"):
                 break  # 시작 경로가 열렸으면 다음 후보는 보지 않습니다
 
 
