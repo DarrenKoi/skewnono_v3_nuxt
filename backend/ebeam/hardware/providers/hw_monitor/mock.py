@@ -31,7 +31,10 @@ failed to parse).
 
 Roster: a tool answers only if the sem_list mock lists it under this index's
 family, the way the office term query matches nothing for any other eqp_id.
-Values are seeded per (eqp, family, param, day), so overlapping windows agree.
+Which slots have a doc, and its n_lines / n_bad, are seeded per (eqp, family,
+day) — document identity — and the catalog lists a family only if the window
+holds one of those docs, as the office terms agg does. Param values are
+seeded per (eqp, family, param, day), so overlapping windows agree.
 """
 
 from __future__ import annotations
@@ -122,9 +125,45 @@ def _roster_has(tool_slug: str, eqp_id: str) -> bool:
     )
 
 
+def _day_docs(eqp_id: str, family: str, day: datetime) -> dict[int, tuple[int, int]]:
+    """slot index -> (n_lines, n_bad) for the docs that exist that day.
+
+    Document-level, so seeded by (eqp, family, day) only: n_lines / n_bad are
+    fields of the doc, identical whichever param the page asks for, and the
+    offline hours (no doc at all) are shared by the catalog and the series.
+    """
+    rng = random.Random(_seed(eqp_id, family, day.date(), "doc"))
+    dead_hours = {h for h in range(24) if rng.random() < 0.02}
+    lines_base = 12 if family.startswith("THM.") else 60
+    docs: dict[int, tuple[int, int]] = {}
+    for k in range(144):
+        n_lines = max(1, int(rng.gauss(lines_base, lines_base * 0.1)))
+        n_bad = rng.choice((1, 2, 3)) if rng.random() < 0.03 else 0
+        if (k // 6) not in dead_hours:
+            docs[k] = (n_lines, n_bad)
+    return docs
+
+
+def _days(start: datetime, end: datetime):
+    day = datetime(start.year, start.month, start.day)
+    while day <= end:
+        yield day
+        day += timedelta(days=1)
+
+
+def _has_doc(eqp_id: str, family: str, start: datetime, end: datetime) -> bool:
+    return any(
+        start <= day + k * SLOT <= end
+        for day in _days(start, end)
+        for k in _day_docs(eqp_id, family, day)
+    )
+
+
 def build_hw_monitor_catalog(
     tool_slug: str, eqp_id: str, start: datetime, end: datetime
 ) -> list[HwMonitorFamily]:
+    """Families with at least one doc in the window, as the office terms agg
+    over (eqp_id, ts range) would return."""
     families = FAMILIES.get(tool_slug)
     if not families or not _roster_has(tool_slug, eqp_id):
         return []
@@ -138,6 +177,7 @@ def build_hw_monitor_catalog(
             ),
         }
         for family, (numeric, states) in sorted(families.items())
+        if _has_doc(eqp_id, family, start, end)
     ]
 
 
@@ -145,40 +185,40 @@ def _day_points(tool_slug: str, eqp_id: str, family: str, param: str, day: datet
     numeric, states = FAMILIES[tool_slug][family]
     base = dict(numeric).get(param)
     state_values = dict(states).get(param)
+    docs = _day_docs(eqp_id, family, day)
     rng = random.Random(_seed(eqp_id, family, param, day.date()))
     # Tool-to-tool offset is per tool, not per day.
     offset = random.Random(_seed(eqp_id, family, param)).uniform(-0.02, 0.02)
-    offline = random.Random(_seed(eqp_id, family, day.date()))
-    dead_hours = {h for h in range(24) if offline.random() < 0.02}
-    lines_base = 12 if family.startswith("THM.") else 60
     points: list[HwMonitorPoint] = []
     state = state_values[0] if state_values else None
     for k in range(144):
         ts = day + k * SLOT
-        n_lines = max(1, int(rng.gauss(lines_base, lines_base * 0.1)))
-        n_bad = rng.choice((1, 2, 3)) if rng.random() < 0.03 else 0
-        point: HwMonitorPoint = {
-            "ts": ts.isoformat(), "avg": None, "min": None, "max": None,
-            "last": None, "changes": None, "n_lines": n_lines, "n_bad": n_bad,
-        }
         present = rng.random() >= 0.01
+        values: dict = {}
         if base is not None:
             days = (ts - datetime(2026, 1, 1)).total_seconds() / 86400
             center = base * (1 + offset + 0.004 * math.sin(2 * math.pi * days / 7))
             avg = center + rng.gauss(0, abs(base) * 0.002)
             spread = abs(rng.gauss(0, abs(base) * 0.003))
             if present:
-                point.update(
-                    avg=float(f"{avg:.6g}"),
-                    min=float(f"{avg - spread:.6g}"),
-                    max=float(f"{avg + spread:.6g}"),
-                )
-        elif state_values and present:
+                values = {
+                    "avg": float(f"{avg:.6g}"),
+                    "min": float(f"{avg - spread:.6g}"),
+                    "max": float(f"{avg + spread:.6g}"),
+                }
+        elif state_values:
             changes = 1 if rng.random() < 0.02 else 0
             if changes:
                 state = state_values[1] if state == state_values[0] else state_values[0]
-            point.update(last=state, changes=changes)
-        if ts.hour not in dead_hours:
+            if present:
+                values = {"last": state, "changes": changes}
+        if k in docs:
+            n_lines, n_bad = docs[k]
+            point: HwMonitorPoint = {
+                "ts": ts.isoformat(), "avg": None, "min": None, "max": None,
+                "last": None, "changes": None, "n_lines": n_lines, "n_bad": n_bad,
+            }
+            point.update(values)  # type: ignore[typeddict-item]
             points.append(point)
     return points
 
@@ -186,12 +226,10 @@ def _day_points(tool_slug: str, eqp_id: str, family: str, param: str, day: datet
 def build_hw_monitor_series(
     tool_slug: str, eqp_id: str, family: str, param: str, start: datetime, end: datetime
 ) -> tuple[list[HwMonitorPoint], bool]:
-    day = datetime(start.year, start.month, start.day)
-    points: list[HwMonitorPoint] = []
-    while day <= end:
-        points += [
-            p for p in _day_points(tool_slug, eqp_id, family, param, day)
-            if start <= datetime.fromisoformat(p["ts"]) <= end
-        ]
-        day += timedelta(days=1)
+    points = [
+        p
+        for day in _days(start, end)
+        for p in _day_points(tool_slug, eqp_id, family, param, day)
+        if start <= datetime.fromisoformat(p["ts"]) <= end
+    ]
     return points[:MAX_POINTS], len(points) > MAX_POINTS

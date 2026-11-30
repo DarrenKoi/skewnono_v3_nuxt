@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 
@@ -20,6 +20,8 @@ _NOW = datetime(2026, 5, 24, 9, 0)
 _DEFAULT_WINDOW_DAYS = 30
 # hw-monitor: 31 days of 10-min docs is ~4.5k points, one fetch's worth.
 _HW_MONITOR_MAX_DAYS = 31
+_HW_MONITOR_DEFAULT_DAYS = 7
+_KST = timezone(timedelta(hours=9), "KST")
 
 
 def _resolve_eqp_id(raw_segment: str) -> str | None:
@@ -66,7 +68,12 @@ def hw_monitor(tool_slug: str, eqp_id: str):
     if slug not in HW_MONITOR_TOOL_SLUGS:
         allowed = " or ".join(repr(s) for s in sorted(HW_MONITOR_TOOL_SLUGS))
         return jsonify({"error": f"tool_slug must be {allowed}"}), 400
-    start, end = _resolve_window()
+    # Its own defaults: hw-monitor is live office data, so an omitted bound
+    # anchors on the current KST wall clock, never the Hitachi mock's _NOW.
+    end = _parse_iso(request.args.get("end")) or datetime.now(_KST).replace(tzinfo=None, microsecond=0)
+    start = _parse_iso(request.args.get("start")) or (end - timedelta(days=_HW_MONITOR_DEFAULT_DAYS))
+    if start > end:
+        start, end = end, start
     if end - start > timedelta(days=_HW_MONITOR_MAX_DAYS):
         return jsonify({"error": f"window must be at most {_HW_MONITOR_MAX_DAYS} days"}), 400
     payload = get_hw_monitor(

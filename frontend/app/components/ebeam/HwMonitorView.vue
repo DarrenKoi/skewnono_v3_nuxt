@@ -5,7 +5,8 @@ import type { MetaBarStat } from '~/components/ebeam/MetaBar.vue'
 import type { HwMonitorPayload, HwMonitorPoint, HwMonitorToolType } from '~/composables/useHardwareApi'
 import { SK_STATE } from '~/utils/chartPalette'
 import { CHART_AXIS_LABEL, CHART_LEGEND_LABEL } from '~/utils/chartType'
-import { buildHwMonitorSeries } from '~/utils/hwMonitorChart'
+import { escapeHtml } from '~/utils/html'
+import { buildHwMonitorSeries, hwMonitorWindow, kstToday, kstWallMs } from '~/utils/hwMonitorChart'
 
 // AMAT H/W 관리: tool → family → param, one trend. One request per pick
 // returns the catalog and the picked param's series together, so a page
@@ -59,14 +60,13 @@ const { data: payload, pending, error } = await useAsyncData<HwMonitorPayload | 
   `hw-monitor:${props.toolType}:${props.fabs.join(',')}`,
   () => {
     if (!selectedToolId.value) return Promise.resolve(null)
-    const today = todayStamp()
+    // N calendar days ending today in Seoul, inclusive.
     return fetchHwMonitor({
       toolType: props.toolType,
       eqpId: selectedToolId.value,
       family: requestedFamily.value,
       param: requestedParam.value,
-      start: `${shiftIsoDate(today, windowDays.value)}T00:00:00`,
-      end: `${today}T23:59:59`
+      ...hwMonitorWindow(windowDays.value, kstToday())
     })
   },
   { watch: [selectedToolId, requestedFamily, requestedParam, windowDays] }
@@ -115,7 +115,7 @@ const formatValue = (value: number) => {
 
 const pointsByTime = computed(() => {
   const map = new Map<number, HwMonitorPoint>()
-  for (const p of payload.value?.points ?? []) map.set(Date.parse(p.ts), p)
+  for (const p of payload.value?.points ?? []) map.set(kstWallMs(p.ts), p)
   return map
 })
 
@@ -123,10 +123,11 @@ const tooltip = (params: unknown) => {
   const first = (Array.isArray(params) ? params[0] : params) as { value?: [number, unknown] } | undefined
   const point = first?.value ? pointsByTime.value.get(first.value[0]) : undefined
   if (!point) return ''
-  const lines = [`<b>${point.ts.replace('T', ' ').slice(0, 16)}</b>`]
+  // `last` and `ts` are index text going into HTML: escape them.
+  const lines = [`<b>${escapeHtml(point.ts.replace('T', ' ').slice(0, 16))}</b>`]
   if (point.avg !== null) lines.push(`평균: ${formatValue(point.avg)}`)
   if (point.min !== null && point.max !== null) lines.push(`최소 / 최대: ${formatValue(point.min)} / ${formatValue(point.max)}`)
-  if (point.last !== null) lines.push(`마지막 값: ${point.last}`)
+  if (point.last !== null) lines.push(`마지막 값: ${escapeHtml(point.last)}`)
   if (point.changes !== null) lines.push(`변경 횟수: ${point.changes}`)
   lines.push(`로그 줄 수: ${point.n_lines ?? '—'} · 오류 줄 수: ${point.n_bad ?? '—'}`)
   return lines.join('<br/>')
@@ -136,6 +137,9 @@ const option = computed<EChartsOption>(() => {
   const series = buildHwMonitorSeries(payload.value?.points ?? [])
   const numeric = paramKind.value === 'numeric'
   return {
+    // x values are KST wall clocks read as UTC (kstWallMs), so UTC rendering
+    // shows them back as KST in any browser timezone.
+    useUTC: true,
     tooltip: { trigger: 'axis', formatter: tooltip },
     // `최소` is the invisible band base, so it stays out of the legend.
     legend: { top: 0, textStyle: CHART_LEGEND_LABEL, data: numeric ? ['평균', '최소~최대', '오류 줄 수'] : ['변경 횟수', '오류 줄 수'] },
@@ -211,12 +215,6 @@ useEchart(chartEl, option, { exportName: `hw-monitor-${props.toolType}` })
       title="장비를 선택하세요."
       description="장비를 고르면 그 장비의 H/W 모니터 항목과 추세가 표시됩니다."
     />
-    <AppEmptyState
-      v-else-if="error"
-      icon="i-lucide-triangle-alert"
-      title="H/W 모니터 데이터를 불러오지 못했습니다."
-      :description="error.message"
-    />
     <section
       v-else
       class="dashboard-surface rounded-[var(--sk-r-card)] p-4"
@@ -247,7 +245,7 @@ useEchart(chartEl, option, { exportName: `hw-monitor-${props.toolType}` })
           class="w-64"
           aria-label="항목 선택"
         />
-        <div class="ml-auto flex overflow-hidden rounded-[10px] border border-(--sk-border)">
+        <div class="ml-auto flex overflow-hidden rounded-[var(--sk-r-nav)] border border-(--sk-border)">
           <SkNavPill
             v-for="preset in WINDOW_PRESETS"
             :key="preset.days"
@@ -277,14 +275,23 @@ useEchart(chartEl, option, { exportName: `hw-monitor-${props.toolType}` })
             class="h-5 w-5 animate-spin text-(--sk-ink-muted)"
           />
         </div>
+        <!-- The error sits inside the trend area so the period presets
+             above stay usable: a shorter window is often the way out. -->
+        <AppEmptyState
+          v-if="error"
+          icon="i-lucide-triangle-alert"
+          title="H/W 모니터 데이터를 불러오지 못했습니다."
+          :description="error.message"
+          hint="기간을 줄여 다시 시도해 보세요."
+        />
         <p
-          v-if="payload && !payload.available"
+          v-else-if="payload && !payload.available"
           class="flex h-[480px] items-center justify-center sk-body"
         >
           {{ payload.summary }}
         </p>
         <div
-          v-show="payload?.available"
+          v-show="!error && payload?.available"
           ref="chartEl"
           class="h-[480px] w-full"
         />

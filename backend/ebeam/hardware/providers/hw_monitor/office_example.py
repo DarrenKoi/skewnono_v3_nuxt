@@ -140,6 +140,7 @@ def build_hw_monitor_series(
         size=MAX_POINTS + 1,
         sort=[{TS_FIELD: {"order": "asc"}}],
         source=[TS_FIELD, "n_lines", "n_bad", *(f"{param}_{s}" for s in SUFFIXES)],
+        require_complete=True,  # a timed-out / failed-shard answer is not a chart
     )
     truncated = len(hits) > MAX_POINTS
     points: list[HwMonitorPoint] = []

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { buildHwMonitorSeries, HW_MONITOR_SLOT_MS } from './hwMonitorChart.ts'
+import { buildHwMonitorSeries, HW_MONITOR_SLOT_MS, hwMonitorWindow, kstToday, kstWallMs } from './hwMonitorChart.ts'
 
 const point = (ts: string, avg: number | null, min: number | null = avg, max: number | null = avg) => ({
   ts, avg, min, max, last: null, changes: null, n_lines: 60, n_bad: 0
@@ -36,4 +36,22 @@ test('consecutive slots insert nothing', () => {
     point('2026-05-20T08:10:00', 2)
   ])
   assert.equal(series.avg.length, 2)
+})
+
+test('KST wall clock maps to a fixed epoch, whatever the browser timezone', () => {
+  // A US browser would parse 2026-03-08T02:50/03:00 across its DST jump; the
+  // mapping must not consult the local zone at all.
+  assert.equal(kstWallMs('2026-03-08T02:50:00'), Date.UTC(2026, 2, 8, 2, 50))
+  assert.equal(kstWallMs('2026-03-08T03:00:00') - kstWallMs('2026-03-08T02:50:00'), HW_MONITOR_SLOT_MS)
+})
+
+test('today is the KST calendar day', () => {
+  // 15:30 UTC on Nov 29 is 00:30 on Nov 30 in Seoul.
+  assert.equal(kstToday(Date.UTC(2026, 10, 29, 15, 30)), '2026-11-30')
+  assert.equal(kstToday(Date.UTC(2026, 10, 29, 14, 30)), '2026-11-29')
+})
+
+test('a preset of N days covers N calendar days ending today, inclusive', () => {
+  assert.deepEqual(hwMonitorWindow(1, '2026-11-30'), { start: '2026-11-30T00:00:00', end: '2026-11-30T23:59:59' })
+  assert.deepEqual(hwMonitorWindow(7, '2026-11-30'), { start: '2026-11-24T00:00:00', end: '2026-11-30T23:59:59' })
 })

@@ -54,8 +54,9 @@ def fake_aggregate(monkeypatch):
 def fake_hits(monkeypatch):
     state = {"docs": [], "calls": []}
 
-    def fake(index, query_body, size, sort=None, source=None):
-        state["calls"].append({"index": index, "query": query_body, "size": size, "sort": sort, "source": source})
+    def fake(index, query_body, size, sort=None, source=None, require_complete=False):
+        state["calls"].append({"index": index, "query": query_body, "size": size, "sort": sort,
+                               "source": source, "require_complete": require_complete})
         return state["docs"]
 
     monkeypatch.setattr(office, "fetch_hits", fake)
@@ -106,6 +107,8 @@ def test_series_query_shape(fake_hits):
     assert {"range": {"ts": {"gte": "2026-05-13T09:00:00", "lte": "2026-05-20T09:00:00"}}} in clauses
     assert call["sort"] == [{"ts": {"order": "asc"}}]
     assert call["size"] == office.MAX_POINTS + 1
+    # A partial (timed-out / failed-shard) answer must raise, not chart.
+    assert call["require_complete"] is True
     assert set(call["source"]) == {
         "ts", "n_lines", "n_bad",
         "Vdc_P5V_avg", "Vdc_P5V_min", "Vdc_P5V_max", "Vdc_P5V_last", "Vdc_P5V_changes",
@@ -169,3 +172,21 @@ def test_template_payload_matches_contract(fake_aggregate, fake_hits):
     assert_matches(payload, HwMonitorPayload)
     assert (payload["family"], payload["param"]) == ("Mec.Hvps", "AccVoltage")
     assert len(payload["points"]) == 1
+
+
+@pytest.mark.parametrize("meta", [
+    {"timed_out": True, "_shards": {"failed": 0}},
+    {"timed_out": False, "_shards": {"failed": 1}},
+])
+def test_fetch_hits_require_complete_refuses_partial_results(monkeypatch, meta):
+    from backend.ebeam import _office_search
+
+    class FakeSearch:
+        def search_raw(self, body):
+            return {**meta, "hits": {"hits": [{"_source": {"ts": "2026-05-20T08:40:00"}}]}}
+
+    monkeypatch.setattr(_office_search, "search", lambda index: FakeSearch())
+    with pytest.raises(RuntimeError):
+        _office_search.fetch_hits("verity_hw_monitor", None, 10, require_complete=True)
+    # Default stays lenient for the existing callers.
+    assert _office_search.fetch_hits("verity_hw_monitor", None, 10) == [{"ts": "2026-05-20T08:40:00"}]

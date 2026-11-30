@@ -167,12 +167,17 @@ prefix marks that owner split: `bsm/mock.py` feeds the hardware BSM tab,
   (the dispatcher — usually needs no edits), then per tab
   `cp providers/<tab>/office_example.py providers/<tab>/office.py` and
   implement the builder(s).
-- **Copy the dispatcher once, then wire tabs one at a time.** The
+- **Copy the dispatcher, then wire tabs one at a time.** The
   dispatcher's own `office.py` is what puts hardware on office; no env var is
-  involved. A tab with no `office.py` falls back to its own `mock.py`, so the
-  page stays usable while you verify a single tab, and each tab switches to
-  real data the moment its `office.py` lands. Nothing else needs flipping.
-- The fallback is silent in the response — a mock tab is NOT marked in the
+  involved. A Hitachi tab with no `office.py` falls back to its own `mock.py`,
+  so the page stays usable while you verify a single tab, and each tab
+  switches to real data the moment its `office.py` lands.
+- **AMAT `hw_monitor/` is the exception: no fallback.** Without
+  `hw_monitor/office.py` the hw-monitor endpoint answers 501, and so does a
+  root `office.py` copied before `get_hw_monitor` existed (re-copy it). So
+  `/api/health/providers` saying `hardware=office` does NOT mean the AMAT page
+  works — check the endpoint itself (Verify below).
+- The Hitachi fallback is silent in the response — a mock tab is NOT marked in the
   payload. `ls providers/*/office.py` is the ledger of which tabs are real,
   and the dispatcher logs one INFO line per tab that fell back. Read a chart
   as 사내 data only after checking one of the two.
@@ -244,7 +249,8 @@ prefix marks that owner split: `bsm/mock.py` feeds the hardware BSM tab,
 ## Endpoint: GET /api/<tool_slug>/hardware/<eqp_id>/hw-monitor
 
 AMAT only (`tool_slug` is `veritysem` or `provision`, else 400). Query:
-`start`, `end` (KST wall clock, at most 31 days, else 400), optional
+`start`, `end` (KST wall clock, at most 31 days, else 400; an omitted `end`
+is now in KST and an omitted `start` is `end` − 7 days), optional
 `family`, `param`. One call returns `HwMonitorPayload` (`contracts.py`):
 `families` (each with `params`, kind `numeric` | `state`) for the tool in the
 window, plus the `points` series (`ts`, `avg`, `min`, `max`, `last`,
@@ -274,3 +280,8 @@ name what was served. `eqp_id` `_` gives an empty `available: false` payload.
 ## Verify
 
     SKEWNONO_HARDWARE_PROVIDER=office .venv/bin/pytest backend/ebeam/hardware
+
+AMAT hw-monitor (not covered by `/api/health/providers`): with the app running,
+`GET /api/veritysem/hardware/<eqp_id>/hw-monitor` and
+`GET /api/provision/hardware/<eqp_id>/hw-monitor` for one real tool each must
+answer 200 with non-empty `families`. A 501 body names which copy is missing.

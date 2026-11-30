@@ -335,8 +335,11 @@ def hw_monitor_payload(
         return payload
     families = build_catalog(tool_slug, eqp_id, start, end)
     payload["families"] = families
-    chosen = next((f for f in families if f["family"] == family), families[0] if families else None)
-    if chosen is None or not chosen["params"]:
+    # A family whose sampled docs held only counters has nothing to pick, so
+    # neither a request nor the default may land on it.
+    selectable = [f for f in families if f["params"]]
+    chosen = next((f for f in selectable if f["family"] == family), selectable[0] if selectable else None)
+    if chosen is None:
         payload["summary"] = "선택한 기간에 이 장비의 H/W 모니터 기록이 없습니다."
         return payload
     names = [p["name"] for p in chosen["params"]]

@@ -6,8 +6,10 @@ canonical contract in `contracts.py`.
 """
 
 from datetime import datetime
+from importlib import import_module
 
 from backend._runtime.data_provider import get_data_provider
+from backend.ebeam._adapters import AdapterNotWired
 from backend.ebeam.hardware.contracts import (
     HardwarePayload,
     HwMonitorPayload,
@@ -47,9 +49,18 @@ def get_hw_monitor(
     end: datetime,
 ) -> HwMonitorPayload:
     if get_data_provider("hardware") == "office":
-        from backend.ebeam.hardware.providers.office import (
-            get_hw_monitor as load_hw_monitor,
-        )
+        # Imported as a module, not `from ... import get_hw_monitor`: a root
+        # office.py copied before hw-monitor existed lacks the export, and that
+        # is "unwired" (501 naming the re-copy), not a 500. A real import error
+        # inside office.py still propagates from import_module.
+        office = import_module("backend.ebeam.hardware.providers.office")
+        load_hw_monitor = getattr(office, "get_hw_monitor", None)
+        if load_hw_monitor is None:
+            raise AdapterNotWired(
+                "hardware", "hw_monitor",
+                missing="providers/office.py 에 get_hw_monitor 가 없습니다 — "
+                        "office_example.py 를 다시 cp 하세요",
+            )
     else:
         from backend.ebeam.hardware.providers.mock import (
             get_hw_monitor as load_hw_monitor,
