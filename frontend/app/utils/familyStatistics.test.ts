@@ -1,7 +1,7 @@
 // Pure-logic tests for the rule-less family tables. Run: node --test app/utils/familyStatistics.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
+import { otherFabs, paramsForStep, summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
 
 const step = (over: Partial<FamilyStep>): FamilyStep => ({
   tool_type: 'hv-sem',
@@ -18,6 +18,7 @@ const step = (over: Partial<FamilyStep>): FamilyStep => ({
   chg_tm: '',
   normal: true,
   sample: false,
+  in_catalog: true,
   ...over
 })
 
@@ -26,7 +27,7 @@ const status = (recipe_id: string, s: FamilyRecipeStatus['status']): FamilyRecip
 })
 
 const activity = (fac_id: string, lot_cd: string, meas_count: number): FamilyActivity => ({
-  tool_type: 'hv-sem', fac_id, lot_cd, meas_count, window_days: 90, as_of: '2026-11-30T09:00:00'
+  tool_type: 'hv-sem', fac_id, lot_cd, meas_count, window_days: 90, as_of: '2026-11-30T09:00:00', in_catalog: lot_cd !== 'MZ99'
 })
 
 test('rolls steps up per device and joins activity by lot_cd only', () => {
@@ -53,11 +54,25 @@ test('rolls steps up per device and joins activity by lot_cd only', () => {
     recipes: 2,
     recipes_ok: 1,
     meas_count: 6,
-    has_steps: true
+    has_steps: true,
+    in_catalog: true
   })
   const onlyActivity = rows.find(r => r.lot_cd === 'MZ99')!
   assert.equal(onlyActivity.has_steps, false)
   assert.equal(onlyActivity.steps, 0)
+  // Off-catalog lots stay listed; the screen labels them 카탈로그 없음.
+  assert.equal(onlyActivity.in_catalog, false)
   const noActivity = rows.find(r => r.lot_cd === 'MZ01')!
   assert.equal(noActivity.meas_count, null)
+})
+
+test('paramsForStep joins table B on recipe AND fab', () => {
+  const param = (fab_name: string, source_ref: string) => ({
+    tool_type: 'hv-sem' as const, recipe_id: 'RCP_A', fab_name, param_seq: 1, param_name: 'A',
+    param_type: '', point_count: null, mother: null, region: null, source_ref, source_tm: 't'
+  })
+  const rows = [param('R3', 'v6'), param('M16A', 'v7')]
+  assert.deepEqual(paramsForStep(rows, 'R3').map(r => r.source_ref), ['v6'])
+  assert.deepEqual(paramsForStep(rows, 'R4'), [])
+  assert.deepEqual(otherFabs(rows, 'R4'), ['M16A', 'R3'])
 })

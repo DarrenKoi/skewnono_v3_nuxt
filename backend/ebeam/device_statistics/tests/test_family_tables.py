@@ -30,6 +30,17 @@ from backend.ebeam.device_statistics.providers.recipe_population import (
 )
 from backend.ebeam.device_statistics.providers import mock
 from backend.sem_list.providers import mock as sem_list_mock
+from backend.ebeam.device_statistics.providers import family_tables
+
+
+# VeritySEM·Provision 의 기본 표 C 는 사무실처럼 전부 not_found 입니다 (U7). 이 파일은
+# 파라미터가 있는 경로(ok/empty/failed)를 고정하므로 테스트 전용 합성 표를 씁니다.
+def _synthetic_params(family):
+    return list(family_tables._tables(family, synthetic=True)[1])
+
+
+def _synthetic_status(family):
+    return list(family_tables._tables(family, synthetic=True)[2])
 
 FAMILIES = ("hv-sem", "veritysem", "provision")
 
@@ -38,8 +49,8 @@ FAMILIES = ("hv-sem", "veritysem", "provision")
 def test_rows_match_contract_keys(family):
     for rows, contract in (
         (mock.get_family_steps(family), FamilyStepRow),
-        (mock.get_family_params(family), FamilyParamRow),
-        (mock.get_family_recipe_status(family), FamilyRecipeStatusRow),
+        (_synthetic_params(family), FamilyParamRow),
+        (_synthetic_status(family), FamilyRecipeStatusRow),
         (mock.get_family_activity(family), FamilyActivityRow),
     ):
         assert rows, contract.__name__
@@ -50,10 +61,10 @@ def test_rows_match_contract_keys(family):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_status_covers_every_step_recipe_exactly_once(family):
     step_recipes = {r["recipe_id"] for r in mock.get_family_steps(family)}
-    statuses = mock.get_family_recipe_status(family)
+    statuses = _synthetic_status(family)
     assert sorted(s["recipe_id"] for s in statuses) == sorted(step_recipes)
 
-    with_params = {p["recipe_id"] for p in mock.get_family_params(family)}
+    with_params = {p["recipe_id"] for p in _synthetic_params(family)}
     ok = {s["recipe_id"] for s in statuses if s["status"] == "ok"}
     assert with_params == ok   # empty / not_found / failed 는 표 B 에 행이 없습니다
     for s in statuses:
@@ -63,14 +74,14 @@ def test_status_covers_every_step_recipe_exactly_once(family):
 
 
 def test_all_four_statuses_appear_somewhere():
-    seen = Counter(s["status"] for f in FAMILIES for s in mock.get_family_recipe_status(f))
+    seen = Counter(s["status"] for f in FAMILIES for s in _synthetic_status(f))
     assert set(seen) == {"ok", "empty", "not_found", "failed"}
 
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_param_seq_is_dense_and_helpers_lead(family):
     by_recipe: dict[tuple[str, str], list[dict]] = {}
-    for p in mock.get_family_params(family):
+    for p in _synthetic_params(family):
         by_recipe.setdefault((p["recipe_id"], p["fab_name"]), []).append(p)  # 표 B 한 벌
     helper_recipes = 0
     for params in by_recipe.values():
@@ -83,14 +94,14 @@ def test_param_seq_is_dense_and_helpers_lead(family):
 
 
 def test_hvsem_has_mother_and_amat_has_type():
-    hv = mock.get_family_params("hv-sem")
+    hv = _synthetic_params("hv-sem")
     assert any(p["mother"] for p in hv)
     # R4·S6 — 이름 파생이라 약 47% (접두사 5.68% + 토큰 41.1%) 만 종류가 있습니다.
     typed = sum(1 for p in hv if p["param_type"]) / len(hv)
     assert 0.40 < typed < 0.55, typed
     assert {p["param_type"] for p in hv} <= {"", "WAFER", "LEVEL", "EDGE", "EDGE_EX"}
     for family in ("veritysem", "provision"):
-        rows = mock.get_family_params(family)
+        rows = _synthetic_params(family)
         assert all(p["mother"] is None and p["region"] is None for p in rows)
         assert any(p["param_type"] for p in rows)
 
@@ -231,7 +242,7 @@ def test_family_normal_rule_markers():
 
 def test_hv_params_carry_blank_and_duplicate_names():
     by_recipe: dict = {}
-    for p in mock.get_family_params("hv-sem"):
+    for p in _synthetic_params("hv-sem"):
         by_recipe.setdefault((p["recipe_id"], p["fab_name"]), []).append(p["param_name"])
     rows = [n for names in by_recipe.values() for n in names]
     assert 0.02 < rows.count("") / len(rows) < 0.08
@@ -271,7 +282,7 @@ def test_table_b_has_one_set_per_recipe_and_fab(family):
     """S2 A / U4 — 표 B 는 (recipe_id, fab_name) 마다 한 벌이고, 표 A 의 fab_name 과
     그대로 잇습니다(planstep 은 det_fac_id 값 — office 확인 2026-11-05)."""
     sets: dict[str, dict[str, list[str]]] = {}
-    for p in mock.get_family_params(family):
+    for p in _synthetic_params(family):
         sets.setdefault(p["recipe_id"], {}).setdefault(p["fab_name"], []).append(p["param_name"])
     used: dict[str, set[str]] = {}
     for s in mock.get_family_steps(family):
@@ -290,7 +301,7 @@ def test_some_multi_fab_recipes_differ_by_fab():
     for family in FAMILIES:
         sets: dict[str, dict[str, tuple]] = {}
         rows: dict[tuple, list[str]] = {}
-        for p in mock.get_family_params(family):
+        for p in _synthetic_params(family):
             rows.setdefault((p["recipe_id"], p["fab_name"]), []).append(p["param_name"])
         for (recipe, fab), names in rows.items():
             sets.setdefault(recipe, {})[fab] = tuple(names)

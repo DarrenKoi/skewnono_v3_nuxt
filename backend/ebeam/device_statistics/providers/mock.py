@@ -402,6 +402,11 @@ from .snapshot_store import (  # noqa: E402  (의도된 후위 import)
     sweep_weekly_snapshots,
     write_weekly_snapshot,
 )
+def get_catalog_lot_cds() -> set[str]:
+    """두 카탈로그의 lot_cd 전체 — office 와 같은 _lot_index 합집합."""
+    return set(_lot_index())
+
+
 from .family_tables import (  # noqa: E402  (의도된 후위 import)
     get_family_activity,
     get_family_params,
@@ -433,4 +438,5 @@ __all__ = [
     "get_family_params",
     "get_family_recipe_status",
     "get_family_activity",
+    "get_catalog_lot_cds",
 ]

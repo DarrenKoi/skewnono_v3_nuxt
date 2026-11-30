@@ -287,6 +287,19 @@ def test_validate_env_refuses_office_storage_against_a_mock_sem_list(
     assert "cp backend/sem_list/providers/office_example.py" in message
 
 
+def test_office_device_statistics_against_a_mock_sem_list_is_refused(monkeypatch, fake_tree):
+    """계열 표 A·D 는 sem_list 명부로 장비를 고릅니다 — mock 명부면 0건이 200 으로 나갑니다."""
+    fake_tree({
+        "sem_list": ["mock.py", "office_example.py"],
+        "ebeam/device_statistics": ["mock.py", "office.py"],
+    })
+    monkeypatch.setenv("SKEWNONO_DATA_PROVIDER", "office")
+
+    with pytest.raises(RuntimeError) as exc:
+        data_provider.validate_env()
+    assert "device_statistics" in str(exc.value) and "sem_list" in str(exc.value)
+
+
 def test_forcing_sem_list_to_mock_is_refused_too(monkeypatch, wired):
     """Both adapters present, but sem_list explicitly demoted — same hazard."""
     monkeypatch.setenv("SKEWNONO_DATA_PROVIDER", "office")

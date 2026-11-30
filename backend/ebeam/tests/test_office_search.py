@@ -285,3 +285,19 @@ def test_queries_outside_a_request_are_not_counted_and_do_not_fail(monkeypatch):
     _office_search.aggregate(INDEX, {}, None)
 
     assert os_timing.summary() is None
+
+
+@pytest.mark.parametrize("break_it", [
+    pytest.param(lambda r: r.update(timed_out=True), id="timed-out"),
+    pytest.param(lambda r: r["_shards"].update(failed=1), id="failed-shard"),
+])
+def test_fetch_hits_can_refuse_a_partial_response(monkeypatch, break_it):
+    """A partial hit list under the cap passes every caller-side length check."""
+    response = {"timed_out": False, "_shards": {"failed": 0},
+                "hits": {"hits": [{"_source": {"a": 1}}]}}
+    break_it(response)
+    _stub_response(monkeypatch, response)
+
+    assert _office_search.fetch_hits(INDEX, None, size=10) == [{"a": 1}]
+    with pytest.raises(RuntimeError, match=INDEX):
+        _office_search.fetch_hits(INDEX, None, size=10, require_complete=True)

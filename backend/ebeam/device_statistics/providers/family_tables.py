@@ -38,7 +38,8 @@ office: providers/office_example.py 의 "Rule 없는 계열" 절 — 같은 계�
 - VeritySEM·Provision recipe 는 hvsem_idp_ver 에 하나도 없고(U1), AMAT 측정 결과
   파서도 아직 없습니다(U7 A).
 - VeritySEM·Provision 은 측정 결과 파싱 전이라 사무실 표 C 가 **전부 not_found**
-  입니다. mock 의 ok 비율은 화면 경로를 돌리려는 가정값입니다.
+  입니다. mock 의 기본 표 C 도 **전부 not_found** 이고 표 B 는 비어 있습니다. ok/empty/failed
+  경로의 합성 비율(synthetic_status_weights)은 ``_tables(..., synthetic=True)`` 로 테스트만 씁니다.
 - 시각(chg_tm / source_tm / as_of)은 offset 없는 KST wall-clock 입니다.
 
 2차 회신에서 확인된 것 (office 확인 2026-11-04 — reply-device-statistics-families-261104-r2.md)
@@ -96,8 +97,10 @@ office: providers/office_example.py 의 "Rule 없는 계열" 절 — 같은 계�
 - **계열 간 recipe 이름 충돌.** 이름 조각을 CD-SEM 과 같은 digest 로 고르므로, 같은
   device 를 두 계열이 재면 같은 recipe_id 가 계열마다 다른 파라미터로 나옵니다.
   조인 키가 (tool_type, recipe_id) 여야 하는 이유를 집에서 보이게 하려는 것입니다.
-- **네 상태가 모두 나옵니다** (ok / empty / not_found / failed) — 다만 HV-SEM 은
-  사무실 비율대로 ok / not_found 만 냅니다. empty·failed 는 AMAT 가정값에서 나옵니다.
+- **네 상태는 합성 표에서만 모두 나옵니다** (ok / empty / not_found / failed). 기본 표는
+  사무실 상태 그대로 HV-SEM 이 ok / not_found, AMAT 이 not_found 뿐입니다.
+- 표 B 행은 자기 출처(source_ref / source_tm)를 들고 있습니다 — 사무실에서는 fab 마다 다른
+  버전일 수 있습니다. 카탈로그 밖 device 는 라우트가 in_catalog=false 로 표시합니다.
 - **param_type 이 빈 행이 섞입니다.** HV-SEM 은 이름 파생이라 약 59% 가 빈 값,
   AMAT 은 원천 column(추정)으로 채움 — 두 경로가 모두 집에서 실행됩니다.
 - **표 A 에 있는데 표 D 에 없는 device**(계획은 있는데 최근 90일 측정 없음)와
@@ -177,7 +180,10 @@ class _Spec(TypedDict):
     source_kind: str                 # "idp" | "measurement"
     has_mother: bool                 # OFFICE-VERIFY (Q6) — AMAT
     typed_params: bool               # OFFICE-VERIFY (Q4) — AMAT
-    status_weights: tuple[float, float, float, float]  # ok, empty, not_found, failed
+    status_weights: tuple[float, float, float, float]  # ok, empty, not_found, failed — 기본 화면
+    # 테스트용 합성 비율. AMAT 은 사무실이 전량 not_found 라 기본값으로 화면 경로가 돌지
+    # 않으므로, ok/empty/failed 경로는 _tables(..., synthetic=True) 로만 냅니다.
+    synthetic_status_weights: tuple[float, float, float, float]
 
 
 # 규모는 사무실 회신 2026-11-04 의 숫자입니다(표 A lots / steps / recipes, 표 D lots).
@@ -200,6 +206,7 @@ FAMILY_SPECS: dict[FamilyToolType, _Spec] = {
         "source_kind": "idp", "has_mother": True, "typed_params": False,
         # office: ok 575 / not_found 868 / empty 0 / failed 0 (idp 커버리지 40%).
         "status_weights": (0.40, 0.0, 0.60, 0.0),
+        "synthetic_status_weights": (0.40, 0.0, 0.60, 0.0),
     },
     "veritysem": {
         "seed": 20261103, "r3_lots": 216, "r3_steps": (12, 27), "off_catalog": 19,
@@ -208,9 +215,10 @@ FAMILY_SPECS: dict[FamilyToolType, _Spec] = {
         "markers": ("CD", "VERITY", "VRT"), "marker_weights": (1, 1, 1),
         "image_step_ratio": 0.016,   # 68 / 4,250 (office 확인 2026-11-04)
         "source_kind": "measurement", "has_mother": False, "typed_params": True,
-        # office 는 아직 전부 not_found 입니다(측정 결과 파싱 전). 화면 경로를 집에서
-        # 돌리려고 ok 를 둔 가정값입니다 — OFFICE-VERIFY (파싱 후 비율).
-        "status_weights": (0.85, 0.02, 0.10, 0.03),
+        # 사무실은 전부 not_found 입니다(측정 결과 파서 없음 — U7, office 확인 2026-11-05).
+        # 기본 화면은 그 상태 그대로이고, 합성 비율은 테스트만 씁니다 — OFFICE-VERIFY (파싱 후 비율).
+        "status_weights": (0.0, 0.0, 1.0, 0.0),
+        "synthetic_status_weights": (0.85, 0.02, 0.10, 0.03),
     },
     "provision": {
         "seed": 20261104, "r3_lots": 294, "r3_steps": (18, 38), "off_catalog": 47,
@@ -220,7 +228,8 @@ FAMILY_SPECS: dict[FamilyToolType, _Spec] = {
         "markers": ("CD", "PROV", "CD2_PROV"), "marker_weights": (1, 1, 0.01),
         "image_step_ratio": 0.182,   # 1,481 / 8,156 (office 확인 2026-11-04)
         "source_kind": "measurement", "has_mother": False, "typed_params": True,
-        "status_weights": (0.88, 0.02, 0.07, 0.03),   # veritysem 과 같은 이유의 가정값
+        "status_weights": (0.0, 0.0, 1.0, 0.0),        # veritysem 과 같은 이유 (office 확인 2026-11-05)
+        "synthetic_status_weights": (0.88, 0.02, 0.07, 0.03),
     },
 }
 
@@ -395,7 +404,7 @@ def _m_steps(rng, tool_type, spec, fac_id, lot_cd, n, eqps) -> list[FamilyStepRo
 
 
 def _recipe_tables(
-    tool_type: FamilyToolType, spec: _Spec, steps: list[FamilyStepRow], base_time,
+    tool_type: FamilyToolType, spec: _Spec, steps: list[FamilyStepRow], base_time, weights,
 ) -> tuple[list[FamilyParamRow], list[FamilyRecipeStatusRow]]:
     first_eqp: dict[str, str] = {}
     # 표 B 한 벌은 fab_name 마다입니다 (U4). 표 A 의 fab_name 을 그대로 씁니다.
@@ -410,7 +419,7 @@ def _recipe_tables(
     kind = spec["source_kind"]
     for recipe_id in sorted(first_eqp):
         prng = random.Random(spec["seed"] ^ _digest(f"{tool_type}:{recipe_id}"))
-        status = prng.choices(STATUSES, weights=spec["status_weights"])[0]
+        status = prng.choices(STATUSES, weights=weights)[0]
         when = base_time - timedelta(hours=prng.randint(0, 24 * 60))
         ref = f"v{prng.randint(1, 30)}" if kind == "idp" else (
             f"{first_eqp[recipe_id]}:{(when + timedelta(hours=9)):%Y%m%d%H%M%S}"
@@ -441,11 +450,11 @@ def _recipe_tables(
         diff = len(fabs[recipe_id]) > 1 and prng.random() < FAB_DIFF_RATIO
         for nth, fab_name in enumerate(sorted(fabs[recipe_id])):
             rows = built[:-1] if diff and nth and len(built) > 1 else built
-            params += _param_rows(tool_type, spec, recipe_id, fab_name, rows)
+            params += _param_rows(tool_type, spec, recipe_id, fab_name, rows, ref, _kst(when))
     return params, statuses
 
 
-def _param_rows(tool_type, spec, recipe_id, fab_name, built) -> list[FamilyParamRow]:
+def _param_rows(tool_type, spec, recipe_id, fab_name, built, source_ref, source_tm) -> list[FamilyParamRow]:
     out: list[FamilyParamRow] = []
     for seq, param in enumerate(built, start=1):
         out.append({
@@ -459,6 +468,8 @@ def _param_rows(tool_type, spec, recipe_id, fab_name, built) -> list[FamilyParam
             "point_count": param["point_count"],
             "mother": param["mother"] if spec["has_mother"] else None,
             "region": param["region"] if spec["has_mother"] else None,
+            "source_ref": source_ref,
+            "source_tm": source_tm,
         })
     return out
 
@@ -506,7 +517,7 @@ def _share_recipes_across_fabs(steps: list[FamilyStepRow], seed: int) -> None:
 
 
 @lru_cache(maxsize=None)
-def _tables(tool_type: FamilyToolType):
+def _tables(tool_type: FamilyToolType, synthetic: bool = False):
     # 순환 import 회피: mock.py 가 이 모듈을 맨 아래에서 재노출합니다.
     from backend.ebeam.device_statistics.providers import mock
 
@@ -552,7 +563,8 @@ def _tables(tool_type: FamilyToolType):
                                   _m_step_count(rng, spec), tools[fac_id])
 
     _share_recipes_across_fabs(steps, spec["seed"])
-    params, statuses = _recipe_tables(tool_type, spec, steps, mock.BASE_TIME)
+    weights = spec["synthetic_status_weights" if synthetic else "status_weights"]
+    params, statuses = _recipe_tables(tool_type, spec, steps, mock.BASE_TIME, weights)
 
     activity: list[FamilyActivityRow] = []
     for fac_id, lots in lots_by_fab.items():

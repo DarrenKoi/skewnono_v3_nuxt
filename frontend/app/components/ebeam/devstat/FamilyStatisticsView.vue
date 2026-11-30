@@ -11,7 +11,28 @@
       </template>
     </EbeamMetaBar>
 
-    <div class="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3">
+    <div
+      v-if="loadError"
+      class="dashboard-surface rounded-(--sk-r-card) px-4 py-6 text-center"
+      role="alert"
+    >
+      <p class="sk-body text-rose-600 dark:text-rose-400">
+        디바이스 통계를 불러오지 못했습니다. ({{ loadError }})
+      </p>
+      <UButton
+        class="mt-3"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-refresh-cw"
+        label="다시 불러오기"
+        @click="reloadAll"
+      />
+    </div>
+
+    <div
+      v-else
+      class="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3"
+    >
       <!-- 디바이스 목록 — 표 A 와 표 D 를 lot_cd 로 합친 행 -->
       <section class="dashboard-surface flex min-h-0 flex-col rounded-(--sk-r-card)">
         <div class="flex items-center justify-between gap-3 border-b border-(--sk-border-soft) px-4 py-3">
@@ -38,6 +59,10 @@
               class="font-mono font-semibold"
               :class="row.original.lot_cd === selectedLot ? 'text-(--sk-brand-ink)' : ''"
             >{{ row.original.lot_cd }}</span>
+            <span
+              v-if="!row.original.in_catalog"
+              class="ml-2 sk-meta"
+            >카탈로그 없음</span>
           </template>
           <template #fab_names-cell="{ row }">
             <span class="font-mono">{{ row.original.fab_names.join(', ') || '—' }}</span>
@@ -59,7 +84,7 @@
             <span class="sk-value-num">{{ row.original.meas_count?.toLocaleString() ?? '—' }}</span>
           </template>
           <template #empty>
-            <p class="py-6 text-center text-zinc-500">
+            <p class="py-6 text-center sk-meta">
               표시할 디바이스가 없습니다.
             </p>
           </template>
@@ -72,6 +97,10 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-(--sk-border-soft) px-4 py-3">
             <h2 class="sk-panel-title">
               <span v-if="selectedLot"><span class="font-mono">{{ selectedLot }}</span> step</span>
+              <span
+                v-if="selectedDevice && !selectedDevice.in_catalog"
+                class="ml-2 sk-meta"
+              >카탈로그 없음</span>
               <span v-else>step</span>
             </h2>
             <div class="flex items-center gap-1">
@@ -90,7 +119,7 @@
             :data="visibleSteps"
             sticky="header"
             class="max-h-[360px]"
-            @select="(_event: Event, row: TableRow<FamilyStep>) => selectRecipe(row.original.recipe_id)"
+            @select="(_event: Event, row: TableRow<FamilyStep>) => selectStep(row.original)"
           >
             <template #seq-cell="{ row }">
               <span class="sk-value-num">{{ row.original.oper_seq === null ? '—' : `${row.original.oper_seq}/${row.original.samp_seq}` }}</span>
@@ -98,7 +127,7 @@
             <template #recipe_id-cell="{ row }">
               <span
                 class="font-mono"
-                :class="row.original.recipe_id === selectedRecipe ? 'font-semibold text-(--sk-brand-ink)' : ''"
+                :class="row.original.recipe_id === selectedRecipe && row.original.fab_name === selectedFab ? 'font-semibold text-(--sk-brand-ink)' : ''"
               >{{ row.original.recipe_id }}</span>
             </template>
             <template #fab_name-cell="{ row }">
@@ -111,7 +140,7 @@
               <span class="font-mono">{{ row.original.skip_yn || '—' }}</span>
             </template>
             <template #empty>
-              <p class="py-6 text-center text-zinc-500">
+              <p class="py-6 text-center sk-meta">
                 {{ selectedLot ? '이 조건의 step 이 없습니다.' : '왼쪽에서 디바이스를 고르십시오.' }}
               </p>
             </template>
@@ -124,7 +153,7 @@
         <div class="dashboard-surface rounded-(--sk-r-card)">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-(--sk-border-soft) px-4 py-3">
             <h2 class="sk-panel-title">
-              <span v-if="selectedRecipe">파라미터 · <span class="font-mono">{{ selectedRecipe }}</span></span>
+              <span v-if="selectedRecipe">파라미터 · <span class="font-mono">{{ selectedRecipe }} · {{ selectedFab }}</span></span>
               <span v-else>파라미터</span>
             </h2>
             <span
@@ -132,7 +161,8 @@
               class="sk-meta"
             >
               {{ STATUS_LABELS[selectedStatus.status] }}
-              <template v-if="selectedStatus.source_ref"> · {{ selectedStatus.source_ref }} · {{ selectedStatus.source_tm }}</template>
+              <!-- 출처는 이 fab 행의 문서입니다. 표 C 의 출처는 recipe 당 하나라 fab 마다 다를 수 있습니다. -->
+              <template v-if="shownParams.length"> · {{ shownParams[0]!.source_ref }} · {{ shownParams[0]!.source_tm }}</template>
               <template v-if="selectedStatus.note"> · {{ selectedStatus.note }}</template>
             </span>
           </div>
@@ -145,7 +175,7 @@
           <UTable
             v-else
             :columns="paramColumns"
-            :data="params"
+            :data="shownParams"
             sticky="header"
             class="max-h-[320px]"
           >
@@ -159,7 +189,14 @@
               <span class="font-mono">{{ row.original.fab_name }}</span>
             </template>
             <template #point_count-cell="{ row }">
-              <span class="sk-value-num">{{ row.original.point_count }}</span>
+              <span
+                v-if="row.original.point_count === null"
+                class="sk-meta"
+              >미확인</span>
+              <span
+                v-else
+                class="sk-value-num"
+              >{{ row.original.point_count }}</span>
             </template>
             <template #mother-cell="{ row }">
               <span>{{ row.original.mother === null ? '—' : row.original.mother ? 'mother' : 'son' }}</span>
@@ -168,7 +205,7 @@
               <span class="sk-value-num">{{ row.original.region ?? '—' }}</span>
             </template>
             <template #empty>
-              <p class="py-6 text-center text-zinc-500">
+              <p class="py-6 text-center sk-meta">
                 {{ emptyParamsMessage }}
               </p>
             </template>
@@ -183,6 +220,8 @@
 import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { MetaBarStat } from '~/components/ebeam/MetaBar.vue'
 import {
+  otherFabs,
+  paramsForStep,
   summarizeFamilyDevices,
   type FamilyDeviceRow,
   type FamilyParam,
@@ -201,16 +240,27 @@ const STATUS_LABELS: Record<FamilyRecipeStatusValue, string> = {
 }
 
 const api = useFamilyStatisticsApi(props.toolType)
-const [{ data: steps }, { data: statuses }, { data: activity }] = await Promise.all([
+const [stepsReq, statusReq, activityReq] = await Promise.all([
   useAsyncData(`family-steps-${props.toolType}`, api.fetchSteps, { default: () => [] }),
   useAsyncData(`family-recipe-status-${props.toolType}`, api.fetchRecipeStatus, { default: () => [] }),
   useAsyncData(`family-activity-${props.toolType}`, api.fetchActivity, { default: () => [] })
 ])
 
+const steps = stepsReq.data
+const statuses = statusReq.data
+const activity = activityReq.data
+// A failed request is not an empty table: never roll a failed fetch up into zeros.
+const loadError = computed(() => {
+  const failed = [stepsReq, statusReq, activityReq].find(r => r.error.value)
+  return failed ? (failed.error.value?.statusMessage || failed.error.value?.message || '요청 실패') : ''
+})
+const reloadAll = () => Promise.all([stepsReq.refresh(), statusReq.refresh(), activityReq.refresh()])
+
 const devices = computed(() => summarizeFamilyDevices(steps.value, statuses.value, activity.value))
 const statusByRecipe = computed(() => new Map(statuses.value.map(s => [s.recipe_id, s])))
 
 const metaStats = computed<MetaBarStat[]>(() => {
+  if (loadError.value) return []
   const ok = statuses.value.filter(s => s.status === 'ok').length
   return [
     { key: 'devices', value: devices.value.filter(d => d.has_steps).length.toLocaleString(), label: '디바이스' },
@@ -228,10 +278,8 @@ const filteredDevices = computed(() => {
 
 const selectedLot = ref('')
 const selectedRecipe = ref('')
-const selectDevice = (lotCd: string) => {
-  selectedLot.value = lotCd
-  selectedRecipe.value = ''
-}
+const selectedFab = ref('')
+const selectedDevice = computed(() => devices.value.find(d => d.lot_cd === selectedLot.value) ?? null)
 
 type Bucket = 'all' | 'normal' | 'sample'
 const bucket = ref<Bucket>('all')
@@ -251,24 +299,50 @@ const visibleSteps = computed(() => {
   return key === 'all' ? deviceSteps.value : deviceSteps.value.filter(s => s[key])
 })
 
-const params = ref<FamilyParam[]>([])
+const recipeParams = ref<FamilyParam[]>([])
 const paramsPending = ref(false)
+const paramsError = ref('')
+const shownParams = computed(() => paramsForStep(recipeParams.value, selectedFab.value))
 const selectedStatus = computed(() => statusByRecipe.value.get(selectedRecipe.value) ?? null)
 const emptyParamsMessage = computed(() => {
+  if (paramsError.value) return `파라미터를 불러오지 못했습니다. (${paramsError.value})`
   if (!selectedRecipe.value) return 'step 을 고르면 그 recipe 의 파라미터를 보여 줍니다.'
   const status = selectedStatus.value?.status
-  return status && status !== 'ok' ? `${STATUS_LABELS[status]} — 표시할 파라미터가 없습니다.` : '표시할 파라미터가 없습니다.'
+  if (status && status !== 'ok') return `${STATUS_LABELS[status]} — 표시할 파라미터가 없습니다.`
+  const others = otherFabs(recipeParams.value, selectedFab.value)
+  if (others.length) return `${selectedFab.value} 의 원천 문서가 없습니다. 문서가 있는 fab: ${others.join(', ')}`
+  return '표시할 파라미터가 없습니다.'
 })
-const selectRecipe = async (recipeId: string) => {
-  selectedRecipe.value = recipeId
-  params.value = []
-  if (!recipeId || statusByRecipe.value.get(recipeId)?.status !== 'ok') return
+
+// Only the latest request may write results or clear the spinner: A → B must
+// not let A's finally hide B's loading, and A → B → A must not let the first A
+// overwrite the second.
+let paramsRequest = 0
+const selectDevice = (lotCd: string) => {
+  paramsRequest += 1
+  selectedLot.value = lotCd
+  selectedRecipe.value = ''
+  selectedFab.value = ''
+  recipeParams.value = []
+  paramsPending.value = false
+  paramsError.value = ''
+}
+const selectStep = async (step: FamilyStep) => {
+  const request = ++paramsRequest
+  selectedRecipe.value = step.recipe_id
+  selectedFab.value = step.fab_name
+  recipeParams.value = []
+  paramsError.value = ''
+  paramsPending.value = false
+  if (!step.recipe_id || statusByRecipe.value.get(step.recipe_id)?.status !== 'ok') return
   paramsPending.value = true
   try {
-    const rows = await api.fetchParams(recipeId)
-    if (selectedRecipe.value === recipeId) params.value = rows
+    const rows = await api.fetchParams(step.recipe_id)
+    if (request === paramsRequest) recipeParams.value = rows
+  } catch (error) {
+    if (request === paramsRequest) paramsError.value = error instanceof Error ? error.message : '요청 실패'
   } finally {
-    paramsPending.value = false
+    if (request === paramsRequest) paramsPending.value = false
   }
 }
 

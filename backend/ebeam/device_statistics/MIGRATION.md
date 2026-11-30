@@ -526,8 +526,15 @@ OFFICE-VERIFY 는 다음과 같습니다.
 
 - lot_hist `eqp_id.keyword` 가 있는지입니다. 없으면 M fab step 과 표 D 가 조용히 0건입니다.
 - 표 B 의 point 수입니다. raw_data 행에 point 수 column 이 확인되지 않아 `parameters`
-  blob 을 이름으로 찾습니다. 이름이 겹치는 행은 같은 값을, 빈 이름은 0 을 받습니다.
-- 표 A 의 fab 에 idp 문서가 없을 때 recipe 의 최신 문서로 물러서는 규칙입니다.
+  blob 을 이름으로 찾습니다. 이름이 한 행뿐일 때만 값을 내고, 빈 이름·겹치는 이름·blob 에
+  없는 이름은 `null`(화면 `미확인`)입니다.
+- `fab_name` 이 없는 idp 문서입니다. terms 집계의 `missing: ""` 로 빈 fab 에 모읍니다.
+
+표 B 는 idp 문서가 실제로 가진 `fab_name` 으로 나갑니다. 표 A 의 fab 에 문서가 없으면 그
+fab 의 행이 없고, 화면이 (recipe_id, fab_name) 으로 이어 "원천 문서 없음" 을 보입니다. fab
+마다 최신 문서를 따로 판정하고(raw_data 행 위치 보존, parameters 만 있으면 failed, modified
+없으면 failed), 하나라도 ok 면 표 C 가 ok 입니다. 표 B·C 는 표 A 와 캐시가 달라 idp 장애가
+`/steps` 를 막지 않습니다. 사무실 `/steps`·`/activity` 행에는 `in_catalog` 가 붙습니다.
 - M fab step 에서 R fab(`fab_id` 가 R 로 시작)을 빼는 것입니다. R step 은 planstep 이
   원천이라 두 번 세지 않으려는 것입니다.
 - VeritySEM·Provision 은 파라미터 원천이 없어 표 B 가 비고 표 C 가 전부 `not_found`

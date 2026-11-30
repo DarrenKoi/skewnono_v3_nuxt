@@ -63,9 +63,26 @@ def test_params_require_recipe_id(client):
 ])
 def test_status_and_activity_are_the_contract_rows(client, table, getter):
     got = client.get(f"/api/provision/device-statistics/{table}").get_json()
-    assert got == getter("provision")
+    assert [{k: v for k, v in row.items() if k != "in_catalog"} for row in got] == getter("provision")
 
 
 @pytest.mark.parametrize("slug", ["cdsem", "nope"])
 def test_non_family_slug_is_400(client, slug):
     assert client.get(f"/api/{slug}/device-statistics/steps").status_code == 400
+
+
+@pytest.mark.parametrize("table", ["steps", "activity"])
+def test_rows_say_whether_the_lot_is_in_the_catalog(client, table):
+    rows = client.get(f"/api/hvsem/device-statistics/{table}").get_json()
+    catalog = mock.get_catalog_lot_cds()
+    assert all(row["in_catalog"] == (row["lot_cd"] in catalog) for row in rows)
+    if table == "steps":
+        # 카탈로그 밖 device(Q11 B) 는 mock 에서 "RZ.." 입니다 — 목록에서 빠지지 않습니다.
+        assert any(not row["in_catalog"] and row["lot_cd"].startswith("RZ") for row in rows)
+
+
+@pytest.mark.parametrize("family", ["veritysem", "provision"])
+def test_amat_default_matches_the_office_all_not_found(client, family):
+    rows = client.get(f"/api/{family}/device-statistics/recipe-status").get_json()
+    assert rows and {row["status"] for row in rows} == {"not_found"}
+    assert mock.get_family_params(family) == []

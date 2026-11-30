@@ -26,6 +26,7 @@ __all__ = [
     "get_family_params",
     "get_family_recipe_status",
     "get_family_activity",
+    "get_catalog_lot_cds",
 ]
 
 
@@ -84,6 +85,11 @@ def get_family_recipe_status(tool_type):
 
 def get_family_activity(tool_type):
     return _provider().get_family_activity(tool_type)
+
+
+def get_catalog_lot_cds():
+    """두 카탈로그의 lot_cd 전체 (최근 활동 필터 없음) — 계열 화면의 "카탈로그 없음" 표시."""
+    return _provider().get_catalog_lot_cds()
 
 
 # ── 스케줄러 진입점 ──────────────────────────────────────────────

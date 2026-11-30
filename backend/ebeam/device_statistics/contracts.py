@@ -298,9 +298,15 @@ class FamilyParamRow(TypedDict):
     param_seq: int
     param_name: str
     param_type: str        # "" = 원천에 종류가 없음 (Q4)
-    point_count: int
+    # None = 미확인. raw_data 행에 point 수 column 이 확인되지 않아 parameters blob 을
+    # 이름으로 찾는데, 빈 이름·겹치는 이름·blob 에 없는 이름은 확정할 수 없습니다.
+    point_count: int | None
     mother: bool | None    # None = 그 계열에 mother 개념이 없거나 읽지 못함
     region: int | None
+    # 이 행이 나온 문서 — 표 C 의 출처는 recipe 당 하나라, fab 마다 다른 버전을 구분하려면
+    # 행이 직접 들고 있어야 합니다. idp 면 "v<version>" / modified.
+    source_ref: str
+    source_tm: str
 
 
 class FamilyRecipeStatusRow(TypedDict):

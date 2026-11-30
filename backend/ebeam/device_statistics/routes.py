@@ -2,6 +2,7 @@ from flask import Blueprint, abort, jsonify, request
 
 from backend.ebeam._tool_specs import resolve_tool_type_from_slug
 from backend.ebeam.device_statistics.data import (
+    get_catalog_lot_cds,
     get_family_activity,
     get_family_params,
     get_family_recipe_status,
@@ -132,9 +133,12 @@ def family_steps(tool_slug: str):
     # 프론트에 한 벌 더 두지 않기 위해서입니다. AVIS/ICANS 이미지 step 은 all 에만
     # 듭니다 (planstep_r3.txt) — normal 은 마지막 토큰 규칙이 이미 거릅니다.
     tool_type = _family_tool_type(tool_slug)
+    catalog = get_catalog_lot_cds()
     return jsonify([
         {
             **row,
+            # 카탈로그 밖 device 도 목록에 남깁니다 — 화면이 "카탈로그 없음" 으로 표시합니다.
+            "in_catalog": row["lot_cd"] in catalog,
             "normal": is_family_normal_step(tool_type, row["oper_desc"], row["skip_yn"]),
             "sample": is_family_sample_recipe(row["recipe_id"]) and not is_image_step(row["oper_desc"]),
         }
@@ -159,4 +163,8 @@ def family_recipe_status(tool_slug: str):
 
 @bp.get("/<tool_slug>/device-statistics/activity")
 def family_activity(tool_slug: str):
-    return jsonify(get_family_activity(_family_tool_type(tool_slug)))
+    catalog = get_catalog_lot_cds()
+    return jsonify([
+        {**row, "in_catalog": row["lot_cd"] in catalog}
+        for row in get_family_activity(_family_tool_type(tool_slug))
+    ])

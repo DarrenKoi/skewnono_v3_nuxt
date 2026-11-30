@@ -191,6 +191,7 @@ __all__ = [
     "get_family_params",
     "get_family_recipe_status",
     "get_family_activity",
+    "get_catalog_lot_cds",
     # 스케줄러/운영 진입점 — route 는 호출하지 않습니다.
     "build_weekly_snapshot",
     "write_weekly_snapshot",
@@ -633,6 +634,8 @@ def _planstep_hits(index: str, prod_ids: list[str], label: str) -> list[dict[str
         # 이 첫 번째 키뿐입니다.
         sort=[{PROD_ID_KW: "asc"}, {"oper_seq": "asc"}, {"samp_seq": "asc"}],
         source=_PLANSTEP_SOURCE,
+        # 샤드 실패·타임아웃 응답은 hit 가 상한보다 적어 아래 검사를 통과합니다.
+        require_complete=True,
     )
     if len(hits) == MAX_STEPS_PER_DEVICE:
         raise LookupError(
@@ -1720,17 +1723,19 @@ _FAMILY_IDP_SOURCE = ["version", "modified", "fab_name", *_IDP_SOURCE]
 
 
 def _family_eqp_ids(tool_type: FamilyToolType) -> list[str]:
-    """sem_list 에서 그 계열 장비의 eqp_id (U5 — eqp_id 를 파싱하지 않고 eqp_model_cd).
+    """**전체 명부**에서 그 계열 장비의 eqp_id (U5 — eqp_id 를 파싱하지 않고 eqp_model_cd).
 
-    sem_list 가 office 로 풀려야 사무실 장비 목록입니다 — sem_list 가 mock 이면 mock
-    eqp_id 로 질의해 M fab step 과 표 D 가 오류 없이 0건이 됩니다 (MIGRATION.md).
+    접속된 장비(get_sem_list)만 보면 데이터 IP 확인이 대기 중인 장비(get_pending_tools)의
+    측정 문서가 표 A·D 에서 빠집니다 — lot_hist 는 접속 여부와 무관하게 쌓입니다
+    (sem_list.txt Key 1). sem_list 가 office 여야 하는 것은 _OFFICE_DEPENDENCIES 가
+    부팅 때 막습니다.
     """
     from backend.ebeam._tool_specs import model_to_tool_type
-    from backend.sem_list.data import get_sem_list
+    from backend.sem_list.data import get_pending_tools, get_sem_list
 
     return sorted({
         _text(row.get("eqp_id"))
-        for row in get_sem_list()
+        for row in [*get_sem_list(), *get_pending_tools()]
         if model_to_tool_type(_text(row.get("eqp_model_cd"))) == tool_type and _text(row.get("eqp_id"))
     })
 
@@ -1842,60 +1847,81 @@ def _family_mfab_steps(tool_type: FamilyToolType, eqp_ids: list[str]) -> list[Fa
     return rows
 
 
-def _family_idp_docs(
-    recipe_ids: list[str],
-) -> tuple[dict[str, dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
-    """hvsem_idp_ver -> (recipe 마다 최신 문서, (recipe, fab_name) 마다 최신 문서).
+def _family_idp_docs(recipe_ids: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
+    """hvsem_idp_ver -> {recipe: {fab_name: 그 fab 의 최신 문서}}.
 
     "최신" 은 version 이 아니라 **modified** 입니다 (T4 B, office 확인 2026-11-04). modified
     는 KST wall-clock 인데 mapping 이 date 라 range 질의는 9시간 밀립니다 — 여기서는 정렬만
     하므로 영향이 없습니다 (U3). fab 은 idp 의 fab_name 이고 fac_id 는 쓰지 않습니다 (U4).
+    fab_name 이 없는 문서는 "" fab 으로 남깁니다(missing) — 버리면 not_found 로 보입니다.
     """
-    by_recipe: dict[str, dict[str, Any]] = {}
-    by_fab: dict[tuple[str, str], dict[str, Any]] = {}
+    out: dict[str, dict[str, dict[str, Any]]] = {}
     latest = _top_hits(1, sort=[{"modified": "desc"}, {"version": "desc"}], source=_FAMILY_IDP_SOURCE)
     unique = [rid for rid in dict.fromkeys(recipe_ids) if rid]
     for start in range(0, len(unique), _FAMILY_IDP_CHUNK):
         chunk = unique[start:start + _FAMILY_IDP_CHUNK]
         aggs = {"by_recipe": {
             "terms": {"field": FULL_NAME_KW, "size": len(chunk)},
-            "aggs": {
-                "latest": latest,
-                "by_fab": {"terms": {"field": FAB_NAME_KW, "size": _MAX_FAMILY_FABS}, "aggs": {"latest": latest}},
-            },
+            "aggs": {"by_fab": {
+                "terms": {"field": FAB_NAME_KW, "size": _MAX_FAMILY_FABS, "missing": ""},
+                "aggs": {"latest": latest},
+            }},
         }}
         result = _aggregate(FAMILY_IDP_INDEX["hv-sem"], aggs, _query([{"terms": {FULL_NAME_KW: chunk}}]))
         for bucket in result.get("by_recipe", {}).get("buckets", []):
             recipe_id = _text(bucket.get("key"))
-            hits = bucket.get("latest", {}).get("hits", {}).get("hits", [])
-            if not recipe_id or not hits:
+            if not recipe_id:
                 continue
-            by_recipe[recipe_id] = hits[0].get("_source", {})
-            for fab in bucket.get("by_fab", {}).get("buckets", []):
-                fab_hits = fab.get("latest", {}).get("hits", {}).get("hits", [])
-                if fab_hits:
-                    by_fab[(recipe_id, _text(fab.get("key")).upper())] = fab_hits[0].get("_source", {})
-    return by_recipe, by_fab
+            for fab in _require_whole(bucket.get("by_fab", {}), f"idp fab_name of {recipe_id}"):
+                hits = fab.get("latest", {}).get("hits", {}).get("hits", [])
+                if hits:
+                    out.setdefault(recipe_id, {})[_text(fab.get("key")).upper()] = hits[0].get("_source", {})
+    return out
 
 
-def _hv_param_rows(recipe_id: str, fab_name: str, doc: dict[str, Any]) -> list[FamilyParamRow]:
-    """idp 문서 하나 -> 표 B 행. param_seq 는 raw_data 행 순서입니다 (office 확인 2026-11-04).
+def _hv_doc_rows(recipe_id: str, fab_name: str, doc: dict[str, Any]) -> tuple[str, str, list[FamilyParamRow]]:
+    """idp 문서 하나 -> (status, note, 표 B 행). fab 마다 따로 판정합니다.
 
-    빈 Parameter 행도 빼지 않고(R3 A), 이름이 겹쳐도 접지 않습니다 — 정체성은 param_seq.
-    OFFICE-VERIFY: point 수 — raw_data 행에 point 수 column 이 확인되지 않아 ``parameters``
-    blob 을 이름으로 찾습니다. 이름이 겹치는 두 행은 같은 값을, 빈 이름은 0 을 받습니다.
+    param_seq 는 raw_data 행 **위치**입니다 (office 확인 2026-11-04) — null 행도 자리를
+    지키고(빈 이름 행), 빈 Parameter·겹치는 이름도 접지 않습니다 (R3 A). 순서 있는
+    raw_data 없이 parameters 만 있는 문서는 순서를 모르니 failed 입니다. ok/empty 인데
+    modified 가 없으면 원천 시각이 계약상 필수라 failed 로 돌립니다.
+
+    point 수는 raw_data 행에 column 이 확인되지 않아(OFFICE-VERIFY) ``parameters`` blob
+    을 이름으로 찾습니다. 그 이름이 한 행뿐일 때만 확정이고, 빈 이름·겹치는 이름·blob
+    에 없는 이름은 None(미확인)입니다 — 0 으로 쓰면 "포인트 0개" 로 읽힙니다.
     """
-    rows = _raw_data_rows(doc.get("raw_data")) or []
+    raw = doc.get("raw_data")
     counts, _ = _normalize_parameters(doc.get("parameters"))
+    if raw is None or raw == [] or raw == {}:
+        if counts:
+            return "failed", "raw_data 없이 parameters 만 있어 측정 순서를 읽지 못했습니다", []
+        status, entries = "empty", []
+    else:
+        entries = raw if isinstance(raw, list) else _raw_data_rows(raw)
+        if entries is None:
+            return "failed", f"raw_data 형태를 읽지 못했습니다 ({type(raw).__name__})", []
+        status = "ok"
+    if not _text(doc.get("modified")):
+        return "failed", "modified 가 없어 원천 시각을 확인하지 못했습니다", []
+
+    def name_of(entry: Any) -> str:
+        if not isinstance(entry, dict):
+            return ""
+        return next((n for n in (_text(entry.get(key)) for key in _PARAM_NAME_KEYS) if n), "")
+
+    names = [name_of(entry) for entry in entries]
+    source_ref, source_tm = f"v{_as_int(doc.get('version'))}", _text(doc.get("modified"))
     out: list[FamilyParamRow] = []
-    for seq, row in enumerate(rows, start=1):
-        name = next((n for n in (_text(row.get(key)) for key in _PARAM_NAME_KEYS) if n), "")
+    for seq, (entry, name) in enumerate(zip(entries, names, strict=True), start=1):
+        row = entry if isinstance(entry, dict) else {}
         mother_key = next((key for key in _MOTHER_KEYS if key in row), "")
         raw_region = next((row[key] for key in _REGION_KEYS if key in row), None)
         try:
             region: int | None = int(str(raw_region).strip()) if raw_region is not None else None
         except ValueError:
             region = None
+        unique = bool(name) and names.count(name) == 1 and name in counts
         out.append({
             "tool_type": "hv-sem",
             "recipe_id": recipe_id,
@@ -1903,37 +1929,27 @@ def _hv_param_rows(recipe_id: str, fab_name: str, doc: dict[str, Any]) -> list[F
             "param_seq": seq,
             "param_name": name,
             "param_type": hv_param_type(name),   # 원천에 종류 column 이 없습니다 (Q4 B / R4)
-            "point_count": counts.get(name, 0),
+            "point_count": counts[name] if unique else None,
             "mother": _flag(row[mother_key]) if mother_key else None,
             "region": region,
+            "source_ref": source_ref,
+            "source_tm": source_tm,
         })
-    return out
-
-
-def _idp_status(doc: dict[str, Any] | None) -> tuple[str, str]:
-    """(status, note). raw_data 가 비었으면 empty, 알아볼 수 없는 모양이면 failed."""
-    if doc is None:
-        return "not_found", ""
-    raw = doc.get("raw_data")
-    if raw in (None, [], {}):
-        return "empty", ""
-    if _raw_data_rows(raw) is None:
-        return "failed", f"raw_data 형태를 읽지 못했습니다 ({type(raw).__name__})"
-    return "ok", ""
+    return status, "", out
 
 
 def _family_recipe_tables(
     tool_type: FamilyToolType, steps: list[FamilyStepRow],
 ) -> tuple[list[FamilyParamRow], list[FamilyRecipeStatusRow]]:
-    """표 B 와 표 C. 둘 다 표 A 의 recipe(·fab) 에서 출발합니다."""
-    fabs: dict[str, list[str]] = {}
-    for step in steps:
-        if step["recipe_id"]:
-            entry = fabs.setdefault(step["recipe_id"], [])
-            if step["fab_name"] not in entry:
-                entry.append(step["fab_name"])
-    recipes = sorted(fabs)
+    """표 B 와 표 C. 둘 다 표 A 의 recipe 에서 출발합니다.
 
+    표 B 는 idp 문서가 **실제로** 가진 fab_name 으로 냅니다 (U4). 표 A 의 fab 에 문서가
+    없으면 그 fab 의 행이 없을 뿐, 다른 fab 문서를 그 fab 이름으로 꾸미지 않습니다 —
+    화면이 (recipe_id, fab_name) 으로 이어 "이 fab 문서 없음" 을 보여 줍니다.
+    표 C 는 fab 마다 판정한 뒤 합칩니다: 하나라도 ok 면 ok(출처는 가장 최근 ok 문서),
+    아니면 failed > empty > not_found 순입니다.
+    """
+    recipes = sorted({step["recipe_id"] for step in steps if step["recipe_id"]})
     if tool_type not in FAMILY_IDP_INDEX:
         not_found: list[FamilyRecipeStatusRow] = [
             {"tool_type": tool_type, "recipe_id": rid, "status": "not_found",
@@ -1942,27 +1958,25 @@ def _family_recipe_tables(
         ]
         return [], not_found
 
-    by_recipe, by_fab = _family_idp_docs(recipes)
+    docs = _family_idp_docs(recipes)
     params: list[FamilyParamRow] = []
     statuses: list[FamilyRecipeStatusRow] = []
     for recipe_id in recipes:
-        doc = by_recipe.get(recipe_id)
-        status, note = _idp_status(doc)
-        has_source = status in ("ok", "empty")
+        judged = {fab: (*_hv_doc_rows(recipe_id, fab, doc), doc) for fab, doc in sorted(docs.get(recipe_id, {}).items())}
+        for _, _, rows, _ in judged.values():
+            params += rows
+        status = next((name for name in ("ok", "failed", "empty") if any(j[0] == name for j in judged.values())),
+                      "not_found")
+        picked = [j[3] for j in judged.values() if j[0] == status and status in ("ok", "empty")]
+        source = max(picked, key=lambda d: _text(d.get("modified"))) if picked else None
         statuses.append({
             "tool_type": tool_type, "recipe_id": recipe_id, "status": status,  # type: ignore[typeddict-item]
             "source_kind": "idp",
-            "source_ref": f"v{_as_int(doc.get('version'))}" if has_source and doc else "",
-            "source_tm": _text(doc.get("modified")) if has_source and doc else "",
-            "note": note,
+            "source_ref": f"v{_as_int(source.get('version'))}" if source else "",
+            "source_tm": _text(source.get("modified")) if source else "",
+            "note": "; ".join(f"{fab or '(fab 없음)'}: {j[1]}" for fab, j in judged.items() if j[0] == "failed")
+            if status == "failed" else "",
         })
-        if status != "ok" or doc is None:
-            continue
-        for fab_name in sorted(fabs[recipe_id]):
-            # 표 B 한 벌은 (recipe, fab_name) 입니다 (U4). OFFICE-VERIFY: 그 fab 의 문서가
-            # 없으면 recipe 의 최신 문서로 물러섭니다 — 표 A 의 fab 과 idp 의 fab 이 다른
-            # 경우의 규칙은 회신에 없습니다.
-            params += _hv_param_rows(recipe_id, fab_name, by_fab.get((recipe_id, fab_name.upper()), doc))
     return params, statuses
 
 
@@ -1996,10 +2010,13 @@ def _family_activity_rows(tool_type: FamilyToolType) -> list[FamilyActivityRow]:
     return rows
 
 
-def _family_tables(tool_type: FamilyToolType):
-    steps = _family_r3_steps(tool_type) + _family_mfab_steps(tool_type, _family_eqp_ids(tool_type))
-    params, statuses = _family_recipe_tables(tool_type, steps)
-    return steps, params, statuses
+def _family_steps(tool_type: FamilyToolType) -> list[FamilyStepRow]:
+    return _family_r3_steps(tool_type) + _family_mfab_steps(tool_type, _family_eqp_ids(tool_type))
+
+
+def _family_recipes(tool_type: FamilyToolType):
+    # 표 B·C 는 표 A 캐시 위에 따로 둡니다 — idp 장애가 /steps 를 502 로 만들지 않게.
+    return _family_recipe_tables(tool_type, _FAMILY_STEPS[tool_type]())
 
 
 def _per_family(build):
@@ -2013,28 +2030,37 @@ def _per_family(build):
     return caches
 
 
-_FAMILY_TABLES = _per_family(_family_tables)
+_FAMILY_STEPS = _per_family(_family_steps)
+_FAMILY_RECIPES = _per_family(_family_recipes)
 _FAMILY_ACTIVITY = _per_family(_family_activity_rows)
 
 
 def clear_family_caches() -> None:
-    for cache in (*_FAMILY_TABLES.values(), *_FAMILY_ACTIVITY.values()):
+    for cache in (*_FAMILY_STEPS.values(), *_FAMILY_RECIPES.values(), *_FAMILY_ACTIVITY.values()):
         cache.cache_clear()
 
 
 def get_family_steps(tool_type: FamilyToolType) -> list[FamilyStepRow]:
     """표 A — R3 는 planstep 순서, M fab 은 device 마다 공정 접두사 순."""
-    return list(_FAMILY_TABLES[tool_type]()[0])
+    return list(_FAMILY_STEPS[tool_type]())
 
 
 def get_family_params(tool_type: FamilyToolType) -> list[FamilyParamRow]:
     """표 B — status == "ok" 인 recipe 만 행이 있습니다."""
-    return list(_FAMILY_TABLES[tool_type]()[1])
+    return list(_FAMILY_RECIPES[tool_type]()[0])
 
 
 def get_family_recipe_status(tool_type: FamilyToolType) -> list[FamilyRecipeStatusRow]:
     """표 C — 표 A 의 distinct recipe 마다 한 행."""
-    return list(_FAMILY_TABLES[tool_type]()[2])
+    return list(_FAMILY_RECIPES[tool_type]()[1])
+
+
+def get_catalog_lot_cds() -> set[str]:
+    """두 카탈로그(r3_device_grp ∪ device_desc)의 lot_cd 전체 — 최근 활동 필터 없음.
+
+    계열 화면의 "카탈로그 없음" 표시용입니다 (Q11 BBB — 계열이 재는 device 일부가 없음).
+    """
+    return set(_lot_index())
 
 
 def get_family_activity(tool_type: FamilyToolType) -> list[FamilyActivityRow]:
