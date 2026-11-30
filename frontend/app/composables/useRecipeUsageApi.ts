@@ -46,7 +46,8 @@ export interface RecipeUsageDailyPoint {
   runs: number
   wafers: number
   meas_min: number
-  // The actively-measuring part of meas_min; never above it.
+  // Summed as stored. What it measures, and whether it stays below meas_min,
+  // is unconfirmed, so nothing derives a share from it.
   meas_min_active: number
   fail_runs: number
 }

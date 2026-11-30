@@ -174,7 +174,7 @@
             type="button"
             class="font-mono font-semibold text-(--sk-ink) underline decoration-(--sk-border) underline-offset-2 hover:decoration-(--sk-ink) focus-visible:decoration-(--sk-ink)"
             :title="`${row.original.eqp_id} lot 목록 보기`"
-            @click="lotsEqp = row.original.eqp_id"
+            @click="openLots(row.original.eqp_id, $event)"
           >
             {{ row.original.eqp_id }}
           </button>
@@ -214,6 +214,7 @@
       :tool-type="toolType"
       :start="data.start_date"
       :end="data.end_date"
+      :return-focus="lotsTrigger"
       @close="lotsEqp = null"
     />
   </div>
@@ -332,11 +333,7 @@ const kpis = computed(() => {
     { label: '작업 수', value: summary.runs.toLocaleString() },
     { label: 'Wafer', value: summary.wafers.toLocaleString() },
     { label: '총 측정 시간', value: minutes(summary.meas_min) },
-    {
-      label: '실측정 시간',
-      value: minutes(summary.meas_min_active),
-      sub: summary.meas_min ? `측정 시간의 ${formatRate(summary.meas_min_active / summary.meas_min, 0)}` : undefined
-    },
+    { label: '실측정 시간', value: minutes(summary.meas_min_active) },
     { label: '평균 측정 시간', value: minutes(summary.avg_meas_min), sub: '작업당' },
     {
       label: 'Fail',
@@ -356,6 +353,11 @@ const kpis = computed(() => {
 // Only VeritySEM has a per-lot key; for Provision the eqp_id stays plain text.
 const hasLots = computed(() => props.toolType === 'veritysem')
 const lotsEqp = ref<string | null>(null)
+const lotsTrigger = shallowRef<HTMLElement | null>(null)
+const openLots = (eqpId: string, event: MouseEvent) => {
+  lotsTrigger.value = event.currentTarget as HTMLElement
+  lotsEqp.value = eqpId
+}
 
 const failRows = computed(() => rankRecipeFails(data.value?.recipes ?? []))
 const idleToolCount = computed(() => (data.value?.equipments ?? []).filter(row => row.runs === 0).length)

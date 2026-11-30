@@ -4,6 +4,7 @@
     :title="eqpId ?? ''"
     :description="`${toolLabel} · ${start} ~ ${end} · Lot별 측정`"
     :ui="{ content: 'w-[96vw] sm:max-w-[860px]', title: 'font-mono' }"
+    :content="{ onCloseAutoFocus: restoreFocus }"
     @update:open="(open: boolean) => { if (!open) emit('close') }"
   >
     <template #body>
@@ -101,6 +102,9 @@ import type { RecipeUsageToolType } from '~/composables/useRecipeUsageApi'
 // Provision has no per-lot key, so its host never opens this.
 const props = defineProps<{
   eqpId: string | null
+  // The button that opened the drawer. It sits outside the slideover's trigger
+  // slot, so Reka has nothing to return focus to on close unless told.
+  returnFocus: HTMLElement | null
   fabs: string[]
   toolLabel: string
   toolType: RecipeUsageToolType
@@ -117,19 +121,30 @@ const cacheKey = computed(
     + `:${props.eqpId ?? ''}:${props.start}:${props.end}`
 )
 
+// Each answer carries the key it was asked under: Nuxt seeds a new key with
+// the previous result while fetching, so an eqp_id check alone would show the
+// old window's lots under the new dates.
 const { data, error } = useAsyncData(
   () => cacheKey.value,
-  async () => props.eqpId
-    ? await fetchRecipeUsageLots(props.toolType, props.fabs, {
-        eqpId: props.eqpId,
-        start: props.start,
-        end: props.end
-      })
-    : null,
+  async () => {
+    const key = cacheKey.value
+    if (!props.eqpId) return null
+    const body = await fetchRecipeUsageLots(props.toolType, props.fabs, {
+      eqpId: props.eqpId,
+      start: props.start,
+      end: props.end
+    })
+    return { key, body }
+  },
   { watch: [cacheKey], lazy: true }
 )
 
-// The previous tool's lots must not show under the next one's title.
 const lots = computed(() =>
-  data.value && data.value.eqp_id === props.eqpId ? data.value : null)
+  data.value && data.value.key === cacheKey.value ? data.value.body : null)
+
+const restoreFocus = (event: Event) => {
+  if (!props.returnFocus) return
+  event.preventDefault()
+  props.returnFocus.focus()
+}
 </script>
