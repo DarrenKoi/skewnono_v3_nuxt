@@ -69,7 +69,8 @@ export const FEATURE_TOOL_TYPES: Record<FeatureSlug, readonly ToolType[]> = {
   // CD/HV: HardwareView. VeritySEM/Provision: HwMonitorView ({verity,provision}_hw_monitor).
   'hardware': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
   'live-alarm': ['cd-sem', 'hv-sem'],
-  'device-statistics': ['cd-sem'],
+  // CD-SEM has the rule screens; the other three show tables A–D (FamilyStatisticsView).
+  'device-statistics': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
   'skewvoir': ['cd-sem', 'hv-sem'],
   'tttm': ['cd-sem']
 }

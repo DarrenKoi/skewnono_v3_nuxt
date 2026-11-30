@@ -8,6 +8,7 @@
     >
       <template #toggle>
         <div class="flex flex-wrap items-center gap-2">
+          <EbeamDevstatToolFamilyNav current="cd-sem" />
           <div
             role="radiogroup"
             :aria-label="text.fabSelect"

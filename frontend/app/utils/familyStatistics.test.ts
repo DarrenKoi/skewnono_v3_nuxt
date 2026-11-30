@@ -1,0 +1,63 @@
+// Pure-logic tests for the rule-less family tables. Run: node --test app/utils/familyStatistics.test.ts
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
+
+const step = (over: Partial<FamilyStep>): FamilyStep => ({
+  tool_type: 'hv-sem',
+  fab_name: 'R3',
+  prod_id: 'REXA_BASE',
+  lot_cd: 'REXA',
+  oper_id: 'PH-1',
+  oper_desc: 'GATE ETCH HV',
+  oper_seq: 10,
+  samp_seq: 1,
+  recipe_id: 'RCP_A',
+  eqp_id: 'PCD101',
+  skip_yn: 'N',
+  chg_tm: '',
+  normal: true,
+  sample: false,
+  ...over
+})
+
+const status = (recipe_id: string, s: FamilyRecipeStatus['status']): FamilyRecipeStatus => ({
+  tool_type: 'hv-sem', recipe_id, status: s, source_kind: 'idp', source_ref: '', source_tm: '', note: ''
+})
+
+const activity = (fac_id: string, lot_cd: string, meas_count: number): FamilyActivity => ({
+  tool_type: 'hv-sem', fac_id, lot_cd, meas_count, window_days: 90, as_of: '2026-11-30T09:00:00'
+})
+
+test('rolls steps up per device and joins activity by lot_cd only', () => {
+  const rows = summarizeFamilyDevices(
+    [
+      step({}),
+      // Same recipe twice in one device is one recipe, two steps.
+      step({ oper_desc: 'CBL HV AVIS', normal: false }),
+      step({ fab_name: 'R4', recipe_id: 'RCP_B_S', sample: true, normal: false }),
+      step({ lot_cd: 'MZ01', prod_id: '', fab_name: 'M16A', recipe_id: 'RCP_C', oper_seq: null, samp_seq: null })
+    ],
+    [status('RCP_A', 'ok'), status('RCP_B_S', 'not_found'), status('RCP_C', 'ok')],
+    // R7QA-style fab mismatch: activity fac_id differs from the step fab, still joins.
+    [activity('R3', 'REXA', 4), activity('M16', 'REXA', 2), activity('M16', 'MZ99', 30)]
+  )
+  assert.deepEqual(rows.map(r => r.lot_cd), ['MZ99', 'REXA', 'MZ01'])
+  const rexa = rows.find(r => r.lot_cd === 'REXA')!
+  assert.deepEqual(rexa, {
+    lot_cd: 'REXA',
+    fab_names: ['R3', 'R4'],
+    steps: 3,
+    normal: 1,
+    sample: 1,
+    recipes: 2,
+    recipes_ok: 1,
+    meas_count: 6,
+    has_steps: true
+  })
+  const onlyActivity = rows.find(r => r.lot_cd === 'MZ99')!
+  assert.equal(onlyActivity.has_steps, false)
+  assert.equal(onlyActivity.steps, 0)
+  const noActivity = rows.find(r => r.lot_cd === 'MZ01')!
+  assert.equal(noActivity.meas_count, null)
+})

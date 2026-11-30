@@ -31,7 +31,7 @@ const features: FeatureTab[] = [
   { label: 'H/W 관리', routeValue: 'hardware', icon: 'i-lucide-cpu', enabledToolTypes: ['cd-sem', 'hv-sem', 'veritysem', 'provision'] },
   // 라이브 알람 is reachable via the icon-only header button (AppHeader), like /chat —
   // no feature tab. Keep 'live-alarm' in activeFeature so no tab highlights on that page.
-  { label: '디바이스 통계', routeValue: 'device-statistics', icon: 'i-lucide-bar-chart-3', enabledToolTypes: ['cd-sem'] },
+  { label: '디바이스 통계', routeValue: 'device-statistics', icon: 'i-lucide-bar-chart-3', enabledToolTypes: ['cd-sem', 'hv-sem', 'veritysem', 'provision'] },
   // TTTM (tttm) is hidden from the nav while its design is reworked.
   // The route and page still exist and remain reachable by URL.
   // { label: 'TTTM', routeValue: 'tttm', icon: 'i-lucide-git-compare', enabledToolTypes: ['cd-sem'] },

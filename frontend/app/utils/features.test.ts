@@ -166,7 +166,8 @@ test('featureSupportsToolType answers for live slugs and unknown strings alike',
   assert.equal(featureSupportsToolType('hardware', 'provision'), true)
   // No measurement-value source exists for AMAT, so these stay Hitachi-only.
   assert.equal(featureSupportsToolType('skewvoir', 'provision'), false)
-  assert.equal(featureSupportsToolType('device-statistics', 'provision'), false)
+  // The rule-less families get tables A–D (FamilyStatisticsView), not the rule screens.
+  assert.equal(featureSupportsToolType('device-statistics', 'provision'), true)
   assert.equal(featureSupportsToolType('not-a-feature', 'cd-sem'), false)
 })
 
@@ -240,5 +241,14 @@ test('every recipe tab a family is granted has a page', () => {
         `${toolType} is granted ${tab} but has no page`
       )
     }
+  }
+})
+
+test('every family granted device-statistics has a page', () => {
+  for (const toolType of FEATURE_TOOL_TYPES['device-statistics']) {
+    assert.ok(
+      existsSync(`app/pages/ebeam/${toolType}/device-statistics/index.vue`),
+      `${toolType} is granted device-statistics but has no page`
+    )
   }
 })
