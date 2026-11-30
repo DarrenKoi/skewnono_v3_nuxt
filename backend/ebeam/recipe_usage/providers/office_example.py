@@ -53,7 +53,8 @@ too (`_OFFICE_DEPENDENCIES`): the roster is the join for every row here.
 from __future__ import annotations
 
 import json
-from datetime import date
+import math
+from datetime import datetime
 from typing import Callable
 
 import pandas as pd
@@ -71,6 +72,7 @@ from backend.ebeam.recipe_usage.providers._shape import (
     ListRow,
     ToolMeasRow,
     UsageRow,
+    parse_day,
 )
 
 
@@ -88,11 +90,19 @@ def _text(value) -> str:
 # A blank text cell counts as missing, like NaN: pd.isna("") is False, so a
 # text-typed count column with one empty cell would otherwise raise ValueError.
 def _int(value) -> int:
-    return 0 if _text(value) == "" else int(float(value))
+    return int(_float(value))
 
 
+# NaN / None / blank are missing -> 0. "NaN" or "inf" TEXT and a numeric inf are
+# not a missing cell but a broken one, and would serialize as bare NaN/Infinity
+# (invalid JSON) -- so they raise like any other unreadable count.
 def _float(value) -> float:
-    return 0.0 if _text(value) == "" else float(value)
+    if _text(value) == "":
+        return 0.0
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(value)
+    return number
 
 
 _TRUE = {"true", "t", "1", "1.0", "y", "yes"}
@@ -113,7 +123,7 @@ def _bool(value) -> bool:
 def _coerce(key: str, column: str, value):
     try:
         return _COERCE.get(column, _text)(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         # Bare LookupError (a JSON 502 naming the key), not a 500: the writer
         # put something non-numeric where a count belongs.
         raise LookupError(
@@ -121,22 +131,35 @@ def _coerce(key: str, column: str, value):
         ) from exc
 
 
+_STAMP = "%Y-%m-%d %H:%M:%S"
+
+
+# One sortable text form, whatever arrived: lots are sorted and capped on it.
+# Text that is no ISO timestamp is kept as-is rather than dropped -- the exact
+# office format is still OFFICE-VERIFY.
 def _stamp(value) -> str:
     if hasattr(value, "strftime") and not _is_missing(value):
-        return value.strftime("%Y-%m-%d %H:%M:%S")
-    return _text(value)
+        return value.strftime(_STAMP)
+    text = _text(value)
+    try:
+        return datetime.fromisoformat(text).strftime(_STAMP) if text else ""
+    except ValueError:
+        return text
 
 
+# Never re-parsed: a dt that is not literally YYYY-MM-DD must fail _is_date.
 def _day(value) -> str:
-    return _stamp(value)[:10]
+    if hasattr(value, "strftime") and not _is_missing(value):
+        return value.strftime("%Y-%m-%d")
+    return _text(value)
 
 
 def _is_date(text: str) -> bool:
     try:
-        date.fromisoformat(text)
+        parse_day(text)
     except ValueError:
         return False
-    return len(text) == 10
+    return True
 
 
 # Anything not named here is text.
@@ -160,6 +183,11 @@ _COERCE: dict[str, Callable] = {
 }
 
 
+# A VeritySEM in_mes=False row is no MES evidence: _shape ignores these three,
+# so whatever junk they hold must not fail the whole key.
+_MES_ONLY = {"n_uses": 0, "first_used": "", "last_used": ""}
+
+
 def _normalize(df: pd.DataFrame, key: str, columns: tuple[str, ...]) -> list[dict]:
     """DataFrame -> rows with exactly `columns`, typed, unkeyable rows dropped."""
     missing = set(columns) - set(df.columns)
@@ -171,12 +199,20 @@ def _normalize(df: pd.DataFrame, key: str, columns: tuple[str, ...]) -> list[dic
         )
     rows = []
     for record in df[list(columns)].to_dict(orient="records"):
+        skipped = (
+            _MES_ONLY
+            if "in_mes" in record and not _coerce(key, "in_mes", record["in_mes"])
+            else {}
+        )
         row = {
-            column: _coerce(key, column, value)
+            column: skipped[column] if column in skipped else _coerce(key, column, value)
             for column, value in record.items()
         }
         if not (row["eqp_id"] and row["recipe_id"]):
             continue
+        if "end_tm" in row and not row["end_tm"]:
+            # The contract: no end, no minutes -- the same as the mock.
+            row["dur_min"] = 0.0
         if "dt" in row and not _is_date(row["dt"]):
             # A usage row without a date would surface as data_start == "".
             raise LookupError(

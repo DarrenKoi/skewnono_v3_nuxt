@@ -30,6 +30,7 @@ provider 는 raw 로더만 제공합니다 -- `load_list_rows`, `load_usage_rows
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Iterable, Mapping, NamedTuple, NotRequired, TypedDict
@@ -380,6 +381,17 @@ def build_recipe_detail(
     }
 
 
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def parse_day(text: str) -> date:
+    """엄격한 YYYY-MM-DD. `date.fromisoformat` 이 받는 20261101 · 2026-W44-7 은
+    ValueError 입니다 -- 문자열 비교로 기간을 거르므로 한 가지 꼴만 받습니다."""
+    if not _DAY.fullmatch(text):
+        raise ValueError(f"not YYYY-MM-DD: {text!r}")
+    return date.fromisoformat(text)
+
+
 def _window(
     start: date | None, end: date | None, anchor: str | None, today: date
 ) -> tuple[date, date]:
@@ -387,12 +399,25 @@ def _window(
         # 오늘 dt 는 존재하지 않습니다 -- 행이 하나도 없을 때의 기본값도 전날입니다.
         end = date.fromisoformat(anchor) if anchor else today - timedelta(days=1)
     if start is None:
-        start = end - timedelta(days=DEFAULT_WINDOW_DAYS - 1)
+        try:
+            start = end - timedelta(days=DEFAULT_WINDOW_DAYS - 1)
+        except OverflowError:
+            raise WindowError("date window starts before 0001-01-01") from None
     if end < start:
         raise WindowError("end_date is before start_date")
     if (end - start).days >= MAX_WINDOW_DAYS:
         raise WindowError(f"date window is longer than {MAX_WINDOW_DAYS} days")
     return start, end
+
+
+def check_window(start: date | None, end: date | None) -> None:
+    """key 를 읽기 전에 거절할 수 있는 기간을 거절합니다(502 가 아니라 400).
+
+    end 가 주어지면 anchor 없이도 전부 판정됩니다. end 가 없으면 기본 end 가
+    적재된 dt 에 달려 있으므로 `_window` 가 나중에 판정합니다.
+    """
+    if end is not None:
+        _window(start, end, None, end)
 
 
 def build_status(

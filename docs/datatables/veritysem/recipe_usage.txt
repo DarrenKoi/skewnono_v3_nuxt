@@ -37,8 +37,13 @@ v3_verity_tool_meas_cursor 는 Key 5 적재기의 checkpoint 입니다. 데이�
 
 Key 1 — recipe 목록 (존재하는 recipe)
 
-Key 2 의 "사용량" 과는 별개입니다. 이쪽은 장비가 한 번이라도 작업을 시작한 recipe 의
-전체 기간 목록입니다.
+Key 2 의 "사용량" 과는 별개인 전체 기간 목록입니다. 무엇을 담는지는 계열마다 다릅니다.
+
+- Provision: 장비가 MES 로 한 번이라도 작업을 시작한 recipe 만 담습니다.
+- VeritySEM: in_mes · in_snapshot 두 플래그로 출처를 표시합니다 (user-confirmed 2026-11-30).
+  in_mes = True 인 행이 MES 로 작업을 시작한 recipe 이고, in_mes = False · in_snapshot = True 인
+  행은 장비 스냅샷에만 있는 recipe 입니다. 자세한 규칙은 아래 "VeritySEM 의 in_mes /
+  in_snapshot" 에 있습니다.
 
 규모: VeritySEM 24,352 행 / 55 대 / recipe 9,451 개, Provision 27,386 행 / 54 대 /
 recipe 11,040 개입니다. 고정값으로 가정하지 않습니다.
@@ -219,7 +224,12 @@ v3_verity_tool_meas_cursor 는 이 key 를 채우는 적재기의 checkpoint 이
 - Provision 의 Key 3 이 없거나 비어 있으면 오류가 아니라 빈 값으로 처리합니다(목록이 MES
   recipe 만 보입니다). Key 1 · Key 2 · Key 5 가 없으면 502 입니다.
 - null 이 없다는 사실에 기대지 않습니다. NaN / None 은 "" 또는 0 으로 바꾸고, eqp_id 나
-  recipe_id 가 빈 행은 버립니다.
+  recipe_id 가 빈 행은 버립니다. "NaN" 같은 문자열이나 inf 는 빈 칸이 아니라 깨진 값으로 보고
+  502 입니다. dt 는 정확히 YYYY-MM-DD 여야 하며(20261110 · 2026-W46-2 는 502), 시각 컬럼은
+  "YYYY-MM-DD HH:MM:SS" 한 가지 꼴로 맞춥니다(읽을 수 없는 문자열은 그대로 둡니다).
+- Key 5 에서 end_tm 이 비어 있으면 dur_min 은 0.0 으로 냅니다.
+- 조회 기간(start_date · end_date)도 정확히 YYYY-MM-DD 만 받으며, 뒤집힌 기간 · 366일 초과 ·
+  0001-01-01 이전으로 넘어가는 기간은 key 를 읽기 전에 400 으로 거절합니다.
 
 OFFICE-VERIFY
 

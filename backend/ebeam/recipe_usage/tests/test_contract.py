@@ -205,3 +205,23 @@ def test_mock_tool_meas_has_one_lot_row_per_usage_run():
     assert any(count > 1 for count in Counter(
         (row["dt"], row["eqp_id"], row["lot_id"]) for row in lots
     ).values())
+
+
+class _UnreachableProvider:
+    def __getattr__(self, name):
+        def load(*_args):
+            raise LookupError(f"{name} must not run for an invalid window")
+        return load
+
+
+@pytest.mark.parametrize("call", [
+    lambda: data.get_lots("veritysem", (), "VCD1", None, date(2026, 11, 10), date(2026, 11, 1)),
+    lambda: data.get_lots("veritysem", (), "VCD1", None, date(2020, 1, 1), date(2026, 11, 1)),
+    lambda: data.get_status("veritysem", (), date(2026, 11, 10), date(2026, 11, 1)),
+])
+def test_an_invalid_explicit_window_is_refused_before_any_key_is_read(monkeypatch, call):
+    monkeypatch.setattr(data, "_provider", lambda: _UnreachableProvider())
+    monkeypatch.setattr(data, "get_sem_list", lambda: [])
+
+    with pytest.raises(data.WindowError):
+        call()

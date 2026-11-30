@@ -437,3 +437,11 @@ def test_lots_refuse_a_reversed_window():
             "veritysem", (), ROSTER, LOTS, "VCD1", None,
             date(2026, 11, 10), date(2026, 11, 9), today=date(2026, 11, 12),
         )
+
+
+def test_a_default_start_before_the_calendar_is_a_window_error():
+    with pytest.raises(WindowError):
+        build_lots(
+            "veritysem", (), ROSTER, LOTS, "VCD1", None,
+            None, date.min, today=date(2026, 11, 12),
+        )

@@ -97,6 +97,8 @@ def test_status_honours_an_explicit_window(client):
 
 @pytest.mark.parametrize("query", [
     "start_date=yesterday",
+    "end_date=20261101",
+    "end_date=2026-W44-7",
     "end_date=2026-13-40",
     "start_date=2026-11-10&end_date=2026-11-01",
     "start_date=2020-01-01&end_date=2026-11-01",
@@ -138,5 +140,14 @@ def test_lots_for_a_recipe_with_slashes(client):
 
 def test_lots_reject_bad_dates(client):
     response = client.get("/api/veritysem/recipe-usage/lots?eqp_id=X&start_date=nope")
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("query", [
+    "end_date=20261101", "end_date=2026-W44-7", "end_date=0001-01-01",
+])
+def test_lots_reject_non_calendar_or_out_of_range_dates(client, query):
+    response = client.get(f"/api/veritysem/recipe-usage/lots?eqp_id=X&{query}")
 
     assert response.status_code == 400

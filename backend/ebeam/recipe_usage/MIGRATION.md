@@ -46,7 +46,8 @@ residency inverted), `v3_verity_tool_meas_cursor` (the tool_meas collector's
 checkpoint) and `v3_df_verity_avail` (legacy, unused).
 
 Failure convention (same as `storage`): a missing DataFrame key, a missing
-column or an unreadable count / flag raises bare `LookupError` → JSON 502; unset `REDIS_HOST` raises bare
+column, an unreadable count / flag, a non-finite number (`"NaN"` text, inf) or
+a `dt` that is not literally `YYYY-MM-DD` raises bare `LookupError` → JSON 502; unset `REDIS_HOST` raises bare
 `RuntimeError` → 503. A missing or empty resident hash is **not** an error —
 its refresh is not guaranteed — and yields `{}`.
 
@@ -68,8 +69,13 @@ module load. See the docstring of `providers/mock.py` for what is guessed.
 - Contract: `CatalogResponse` — one `CatalogRow` per `(recipe_id, fab_name)`.
 - Built from: `load_list_rows` ∪ `load_resident`, roster tools only.
   `fab_name` is the ROSTER's; `n_uses` is summed and `first_used` /
-  `last_used` are min / max across tools and `fab_id`. `source` is `mes`
-  (list key only), `tool` (resident only; `n_uses` 0, dates `None`) or `both`.
+  `last_used` are min / max across tools and `fab_id` (MES rows only).
+  `source` is `mes`, `tool` (`n_uses` 0, dates `None`) or `both`, and the two
+  evidences differ per family:
+  - Provision: MES = any list-key row; tool = the resident hash.
+  - VeritySEM: MES = a list-key row with `in_mes`; tool = a list-key row with
+    `in_snapshot`. A row with `in_mes=False` is therefore listed as `tool`,
+    not `mes`.
   Provision's `product_id` / `layer_id` / `recipe_name` are the key's own
   columns; VeritySEM answers `""`. A resident-only Provision recipe has no
   list-key row, so its `recipe_id` is split on `/` when it has exactly three

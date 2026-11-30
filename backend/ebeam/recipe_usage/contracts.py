@@ -85,7 +85,7 @@ class DailyPoint(TypedDict):
     runs: int
     wafers: int
     meas_min: float
-    meas_min_active: float      # the actively-measuring part of meas_min; <= meas_min
+    meas_min_active: float      # summed as stored; meaning and any bound vs meas_min are OFFICE-VERIFY
     fail_runs: int
 
 

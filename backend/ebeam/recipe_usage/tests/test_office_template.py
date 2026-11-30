@@ -256,3 +256,68 @@ def test_provision_has_no_tool_meas_key(monkeypatch):
 
     assert FAMILY_KEYS["provision"].tool_meas_key is None
     assert office.load_tool_meas_rows("provision") == []
+
+
+# --- review 2026-11-30 -------------------------------------------------------
+
+@pytest.mark.parametrize(("column", "raw"), [
+    ("dur_min", "NaN"), ("dur_min", float("inf")), ("dur_min", "-inf"),
+])
+def test_a_non_finite_lot_minute_is_an_upstream_error(column, raw):
+    df = pd.DataFrame([{**TOOL_MEAS, column: raw}])
+    with pytest.raises(LookupError, match=f"'{column}'"):
+        office._normalize(df, "k", TOOL_MEAS_COLUMNS)
+
+
+@pytest.mark.parametrize(("column", "raw"), [
+    ("meas_min_active", float("inf")), ("meas_min", "nan"), ("runs", float("inf")),
+])
+def test_a_non_finite_usage_number_is_an_upstream_error(column, raw):
+    df = pd.DataFrame([{**USAGE, column: raw}])
+    with pytest.raises(LookupError, match=f"'{column}'"):
+        office._normalize(df, "k", USAGE_COLUMNS)
+
+
+def test_a_non_mes_row_skips_the_mes_only_columns():
+    df = pd.DataFrame([{
+        **VERITY_LISTED, "in_mes": "False", "in_snapshot": 1,
+        "n_uses": "N/A", "first_used": "junk", "last_used": pd.NaT,
+    }])
+
+    rows = office._normalize(df, "k", FAMILY_KEYS["veritysem"].list_columns)
+
+    assert rows == [{
+        **VERITY_LISTED, "in_mes": False, "in_snapshot": True,
+        "n_uses": 0, "first_used": "", "last_used": "",
+    }]
+
+
+@pytest.mark.parametrize("bad_dt", ["2026-W46-2", "20261110", "2026-11-1 "])
+def test_a_non_calendar_dt_is_an_upstream_error(bad_dt):
+    for columns, row in ((USAGE_COLUMNS, USAGE), (TOOL_MEAS_COLUMNS, TOOL_MEAS)):
+        df = pd.DataFrame([{**row, "dt": bad_dt}])
+        with pytest.raises(LookupError, match="no valid dt"):
+            office._normalize(df, "k", columns)
+
+
+def test_timestamp_text_is_normalized_to_one_sortable_form():
+    df = pd.DataFrame([
+        {**TOOL_MEAS, "start_tm": "2026-11-10T07:30:00", "end_tm": "2026-11-10 07:41:00.250"},
+        {**TOOL_MEAS, "start_tm": "not a time"},
+    ])
+
+    rows = office._normalize(df, "k", TOOL_MEAS_COLUMNS)
+
+    assert (rows[0]["start_tm"], rows[0]["end_tm"]) == (
+        "2026-11-10 07:30:00", "2026-11-10 07:41:00",
+    )
+    # 형식이 아직 OFFICE-VERIFY 라서 못 읽는 값은 버리지 않고 그대로 둡니다.
+    assert rows[1]["start_tm"] == "not a time"
+
+
+def test_a_lot_without_an_end_has_zero_minutes():
+    df = pd.DataFrame([{**TOOL_MEAS, "end_tm": pd.NaT, "dur_min": 11.0}])
+
+    rows = office._normalize(df, "k", TOOL_MEAS_COLUMNS)
+
+    assert (rows[0]["end_tm"], rows[0]["dur_min"]) == ("", 0.0)

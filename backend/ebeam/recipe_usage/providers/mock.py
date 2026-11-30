@@ -26,6 +26,10 @@ What this stands in for (user-confirmed 2026-11-12 unless marked):
         VeritySEM only (user-confirmed 2026-11-30): one row per lot job,
         [dt, eqp_id, fac_id, fab_name, recipe_id, lot_id, start_tm, end_tm,
         dur_min]. Provision has no such key; its mock answers ().
+    v3_verity_tool_meas_cursor / v3_df_verity_avail           not mocked
+        The first is the tool_meas collector's checkpoint, the second is
+        legacy and unused (both user-confirmed 2026-11-30). Neither is read,
+        so neither has a loader here.
 
 Properties copied from the office, each of which a tidier mock would hide:
 
@@ -39,7 +43,8 @@ Properties copied from the office, each of which a tidier mock would hide:
 * The latest `dt` is YESTERDAY; today never exists. The loaded partitions span
   90 days but the rows start later and the first days hold 1-2 rows each.
 * `fail_runs == runs` rows are common, and a run with no JobEnd contributes
-  `meas_min` 0. No nulls; `meas_min` is the only float.
+  `meas_min` 0. No nulls; `meas_min` and `meas_min_active` are the only
+  floats (and `dur_min` in tool_meas).
 * Every usage `(eqp_id, recipe_id)` is also in the list key, the list key's
   `n_uses` is never below the runs in the usage key, and a recipe absent from
   the usage key was last used before the partitions start.
@@ -54,7 +59,8 @@ Where this deliberately differs or guesses:
   first_used / last_used, and its fab_id is the tool's fab_name. `_shape`
   ignores those three columns on such rows whatever they hold.
 * OFFICE-VERIFY: `meas_min_active` is 60-92% of each run's minutes. Only the
-  column name and its float type are confirmed; the share is invented.
+  column name and its float type are confirmed; the share, and that it stays
+  below `meas_min`, are invented. Nothing outside this mock relies on it.
 * OFFICE-VERIFY: tool_meas has exactly one row per usage `runs`, placed between
   that day's first_start and last_start; dt is the start date; a run without
   JobEnd has end_tm "" and dur_min 0.0; about 12% of runs re-measure the

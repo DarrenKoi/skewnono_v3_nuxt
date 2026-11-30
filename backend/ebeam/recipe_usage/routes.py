@@ -15,6 +15,7 @@ from backend.ebeam.recipe_usage.data import (
     get_lots,
     get_recipe_detail,
     get_status,
+    parse_day,
 )
 
 
@@ -42,7 +43,7 @@ def _bad_tool_slug():
 
 def _date_arg(name: str) -> date | None:
     raw = (request.args.get(name) or "").strip()
-    return date.fromisoformat(raw) if raw else None
+    return parse_day(raw) if raw else None
 
 
 @bp.get("/<tool_slug>/recipe-usage/recipes")

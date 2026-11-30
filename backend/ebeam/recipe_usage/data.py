@@ -31,14 +31,16 @@ from backend.ebeam.recipe_usage.providers._shape import (
     build_lots,
     build_recipe_detail,
     build_status,
+    check_window,
     family_roster,
+    parse_day,
 )
 from backend.sem_list.data import get_sem_list
 
 
 __all__ = [
     "FamilyError", "WindowError",
-    "get_catalog", "get_lots", "get_recipe_detail", "get_status",
+    "get_catalog", "get_lots", "get_recipe_detail", "get_status", "parse_day",
 ]
 
 _KST = timezone(timedelta(hours=9), "KST")
@@ -89,6 +91,7 @@ def get_status(
     end: date | None,
 ) -> StatusResponse:
     """Raises `WindowError` for a reversed or over-long window."""
+    check_window(start, end)
     return build_status(
         tool_type,
         fab_names,
@@ -111,6 +114,7 @@ def get_lots(
     """Raises `FamilyError` for a family without the key, `WindowError` as status."""
     if FAMILY_KEYS[tool_type].tool_meas_key is None:
         raise FamilyError(f"{tool_type} has no per-lot measurement key")
+    check_window(start, end)
     return build_lots(
         tool_type,
         fab_names,
