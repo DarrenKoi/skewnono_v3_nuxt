@@ -184,9 +184,9 @@ def _adapter(name: str):
 정의 위치는 **`backend/ebeam/_adapters.py`** 입니다. `_office_meas_hist.py`
 · `_office_search.py` 와 같은 자리이고, 밑줄 접두사가 blueprint 스캔에서 빠지게
 해 줍니다. feature 마다 자기 것을 두면 상속 대상이 갈려 어떤 feature 는 501,
-어떤 feature 는 500 을 답하게 됩니다. 이 파일은 **지금 만들지 않습니다** —
-현재 저장소에는 정의도 사용처도 없으며, 첫 계열 어댑터를 붙이는 작업(§4 5단계)
-에서 함께 만듭니다.
+어떤 feature 는 500 을 답하게 됩니다. 첫 사용처는 `hardware` 의 AMAT 전용
+`hw_monitor` 탭입니다(2026-11-30). `hardware/providers/office_example.py` 의
+`_adapter()` 가 `providers/hw_monitor/office.py` 가 없을 때 이 예외를 던집니다.
 
 ## 4. Phase 1 — feature × 계열마다 반복하는 8단계
 
@@ -220,11 +220,11 @@ beacon URL 에 실립니다. frontend 에서 고칠 곳은 둘입니다:
 의 `IDENTITY_RULES` 양쪽에 등록해야 page open 이 기록됩니다 — 등록되지 않은
 e-beam 화면은 beacon 을 보내지 않습니다.
 
-AMAT 계열은 장비 명부와 FTP 접근만 있고, Redis · OpenSearch 소스와 측정 이력은
-**아직 존재하지 않습니다** (user-confirmed 2026-10-13,
-`docs/datatables/veritysem/README.md`). 읽을 소스가 없으므로 2단계의 키 이름과
-스키마는 적재를 설계하면서 **우리가 정합니다.** 정하기 전에 추측한 이름은
-`OFFICE-VERIFY` 로 표기합니다.
+AMAT 계열은 장비 명부, FTP 접근, recipe 사용량(Redis), H/W 모니터(OpenSearch
+`verity_hw_monitor` · `provision_hw_monitor`, user-confirmed 2026-11-30)만 있고
+측정 이력은 **아직 존재하지 않습니다** (`docs/datatables/veritysem/README.md`).
+읽을 소스가 없는 feature 는 2단계의 키 이름과 스키마를 적재를 설계하면서 **우리가
+정합니다.** 정하기 전에 추측한 이름은 `OFFICE-VERIFY` 로 표기합니다.
 
 ## 5. 불변식 세 가지
 

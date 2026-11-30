@@ -1,0 +1,26 @@
+Provision H/W 모니터 — OpenSearch index `provision_hw_monitor`
+(user-confirmed 2026-11-30, 사무실 실행 검증 전)
+
+mapping 은 VeritySEM 의 `verity_hw_monitor` 와 같습니다 (user-confirmed 2026-11-30).
+고정 필드, dynamic template, ts 규약, 어댑터 소비 규약은
+../veritysem/verity_hw_monitor.txt 를 따릅니다. 이 문서에는 다른 점만 적습니다.
+
+========================================================================
+family (user-confirmed 2026-11-30)
+========================================================================
+
+VDC status     param 21개 (user-confirmed 2026-11-30)
+
+`family` 값이 공백을 포함한 "VDC status" 그대로인지는 OFFICE-VERIFY 입니다.
+
+21개 param 의 이름은 아직 모릅니다. mock 의 이름(Vdc_P5V, Vdc_N12V, Idc_P24V,
+PsuTemp1, FanSpeed1, PsuStatus 등 수치 18개 + 상태 3개)은 전부 지어낸 값이며
+OFFICE-VERIFY 입니다.
+
+========================================================================
+어댑터 소비 규약
+========================================================================
+
+Index   -> provision_hw_monitor (tool_slug provision)
+나머지  -> verity_hw_monitor 와 같습니다. 한 어댑터(hardware/providers/hw_monitor/)가
+           tool_slug 로 index 를 골라 두 계열을 함께 처리합니다.

@@ -228,8 +228,10 @@ def _switched_names(data_py: Path) -> tuple[set[str], set[str]]:
 def _tab_names(providers_dir: Path, tab: str) -> set[str]:
     """Builder names hardware's dispatcher calls on one per-tab adapter.
 
-    Read from `providers/office_example.py` only — that dispatcher is the sole
-    `_tab()` caller (`providers/mock.py` imports the per-tab builders at module
+    Both lookups count: `_tab()` (Hitachi tabs, mock fallback) and `_adapter()`
+    (the AMAT-only hw_monitor, 501 when unwired) resolve the same per-tab
+    module pair. Read from `providers/office_example.py` only — that dispatcher
+    is the sole `_tab()` / `_adapter()` caller (`providers/mock.py` imports the per-tab builders at module
     scope instead). One source is enough because `_tab()` resolves to EITHER a
     tab's office.py or its mock.py, which is exactly the contract the dispatcher
     states: "a tab's office.py and mock.py expose the SAME builder names
@@ -240,7 +242,8 @@ def _tab_names(providers_dir: Path, tab: str) -> set[str]:
     if not source.exists():
         return set()
     tree = ast.parse(source.read_text(encoding="utf-8"))
-    inline, via_local = _lookups(tree, _calls_named("_tab", tab))
+    by_tab, by_adapter = _calls_named("_tab", tab), _calls_named("_adapter", tab)
+    inline, via_local = _lookups(tree, lambda node: by_tab(node) or by_adapter(node))
     return inline | via_local
 
 

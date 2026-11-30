@@ -1,0 +1,74 @@
+VeritySEM H/W 모니터 — OpenSearch index `verity_hw_monitor`
+(user-confirmed 2026-11-30, 사무실 실행 검증 전)
+
+장비의 하드웨어 로그를 10분 단위로 집계한 index 입니다.
+Provision 의 `provision_hw_monitor` 와 mapping 이 같습니다 (../provision/provision_hw_monitor.txt).
+
+========================================================================
+문서 단위
+========================================================================
+
+doc 1개 = (eqp_id, family, ts) 1개입니다 (user-confirmed 2026-11-30).
+ts 는 10분 단위 slot 이며 offset 없는 KST 시각(naive)입니다 (user-confirmed 2026-11-30).
+저장된 문자열의 정확한 모양(`2026-05-20T09:10:00` 등)은 OFFICE-VERIFY 입니다.
+같은 (eqp_id, family, ts) 가 두 번 나오는지(rollover 복사본)는 OFFICE-VERIFY 입니다.
+어댑터는 같은 ts 의 첫 문서만 씁니다.
+
+========================================================================
+고정 필드 (user-confirmed 2026-11-30)
+========================================================================
+
+eqp_id        keyword
+fab_name      keyword
+eqp_model_cd  keyword
+family        keyword
+ts            date      10분 slot, KST naive
+os_inserted   date      적재 시각
+n_lines       long      slot 에 모인 로그 줄 수로 추정합니다 (의미 OFFICE-VERIFY)
+n_bad         long      해석하지 못한 줄 수로 추정합니다 (의미 OFFICE-VERIFY)
+unknown       keyword[] 원문 표기 그대로 적습니다. 내용은 OFFICE-VERIFY 입니다
+
+eqp_id · family 는 keyword 이므로 term 조회는 `.keyword` 없이 맨 필드에 겁니다.
+(network_fdc_cdsem 은 text+keyword 라 `eqp_id.keyword` 를 씁니다. 섞지 않습니다.)
+
+========================================================================
+항목(param) 필드 — dynamic template (user-confirmed 2026-11-30)
+========================================================================
+
+<param>_avg      double
+<param>_min      double
+<param>_max      double
+<param>_last     keyword
+<param>_changes  long
+
+모든 param 이 다섯 개를 다 갖는지는 OFFICE-VERIFY 입니다. 어댑터는 `_avg/_min/_max` 가
+하나라도 있으면 수치 항목, `_last/_changes` 만 있으면 상태 항목으로 봅니다.
+
+========================================================================
+family (user-confirmed 2026-11-30)
+========================================================================
+
+Mec.GunVacuum
+Mec.Hvps
+Mec.Lcpm
+Mec.Ucpm
+Mec.eChuck          사용자 입력은 "Mec,eChuck" 이었습니다. `Mec.eChuck` 철자는 OFFICE-VERIFY 입니다
+THM.FacilitiesLog
+
+family 안의 param 이름은 아직 모릅니다. mock 의 이름(GunPressure, AccVoltage,
+ObjectiveCurrent, ChuckVoltagePos, CleanroomTemp 등)은 전부 지어낸 값이며 OFFICE-VERIFY 입니다.
+어느 장비가 어느 family 를 보고하는지도 OFFICE-VERIFY 입니다.
+
+========================================================================
+어댑터 소비 규약 (hardware/hw_monitor office adapter)
+========================================================================
+
+Index   -> verity_hw_monitor (tool_slug veritysem)
+목록    -> eqp_id term + ts range 안에서 family terms agg(_key 오름차순),
+           family 마다 최근 20건 top_hits 의 키에서 param 을 뽑습니다.
+           top_hits 상한(100) 안입니다. 3시간 넘게 기록이 없는 param 은 목록에서 빠질 수 있습니다.
+추세    -> eqp_id term + family term + ts range, ts 오름차순,
+           _source = ts, n_lines, n_bad, <param>_{avg,min,max,last,changes}
+상한    -> 요청 1회 5000건. 기간은 최대 31일(10분 단위 4464건)이라 한 번에 담깁니다.
+시간    -> 경계값을 offset 없는 ISO 문자열로 보냅니다. 저장값에 offset 이 붙어 있으면
+           어댑터가 에러를 냅니다. 그대로 그리면 차트가 9시간 밀리기 때문입니다.

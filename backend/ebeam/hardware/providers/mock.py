@@ -1,24 +1,31 @@
 """Phase 1 hardware mock provider — dispatch each tab to its subfolder.
 
 One subfolder per hardware tab (`fdc/`, `sharpness/`, `bm_pm/`, `bsm/`,
-`reso_center/`, `mdc/`, `sce/`), each holding `mock.py` plus the office
+`reso_center/`, `mdc/`, `sce/`, and the AMAT-only `hw_monitor/`), each
+holding `mock.py` plus the office
 adapter pair (`office_example.py` template → gitignored `office.py`). This
 dispatcher only routes and normalizes; the tab modules build the raw data.
 """
 
 from datetime import datetime
 
-from backend.ebeam.hardware.contracts import HardwarePayload, ServiceKey
+from backend.ebeam.hardware.contracts import (
+    HardwarePayload,
+    HwMonitorPayload,
+    ServiceKey,
+)
 from backend.ebeam.hardware.normalizers import (
     bm_pm_history_payload,
     docs_payload,
     fleet_payload,
+    hw_monitor_payload,
     service_gate,
     settings_payload,
     unavailable_payload,
 )
 from backend.ebeam.hardware.providers.bm_pm.mock import build_bm_pm_data
 from backend.ebeam.hardware.providers.bsm.mock import build_beam_shape_docs
+from backend.ebeam.hardware.providers.hw_monitor import mock as hw_monitor_mock
 from backend.ebeam.hardware.providers.fdc.mock import build_fdc_docs, build_fdc_fleet
 from backend.ebeam.hardware.providers.mdc.mock import (
     build_mdc_history,
@@ -121,4 +128,20 @@ def get_hardware_service(
         summary="선택 장비와 동일 fab 장비의 SCE 설정/계수 스냅샷(최신)과 "
                 "격일 수집 이력(시계열)을 제공합니다. SCE는 양산(M-fab)에서 활용됩니다.",
         docs=history,
+    )
+
+
+def get_hw_monitor(
+    tool_slug: str,
+    eqp_id: str | None,
+    fab_name: str | None,
+    family: str | None,
+    param: str | None,
+    start: datetime,
+    end: datetime,
+) -> HwMonitorPayload:
+    return hw_monitor_payload(
+        hw_monitor_mock.build_hw_monitor_catalog,
+        hw_monitor_mock.build_hw_monitor_series,
+        tool_slug, eqp_id, fab_name, family, param, start, end,
     )

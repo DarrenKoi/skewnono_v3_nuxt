@@ -4,11 +4,13 @@
 """Office hardware dispatcher — one adapter per tab, connected step by step.
 
 Each tab folder (`fdc/`, `sharpness/`, `bm_pm/`, `bsm/`, `reso_center/`,
-`mdc/`, `sce/`) carries its own `office_example.py` → `office.py` pair. A tab
-whose `office.py` has not been copied yet falls back to that tab's `mock.py`,
-so `SKEWNONO_HARDWARE_PROVIDER=office` can be switched on once and each tab
-picks itself up as its adapter lands. The page stays usable throughout the
+`mdc/`, `sce/`, `hw_monitor/`) carries its own `office_example.py` →
+`office.py` pair. A tab whose `office.py` has not been copied yet falls back
+to that tab's `mock.py`, so `SKEWNONO_HARDWARE_PROVIDER=office` can be
+switched on once and each tab picks itself up as its adapter lands. The page stays usable throughout the
 migration instead of showing six errors while one tab is being verified.
+The AMAT-only `hw_monitor/` is the exception: no `office.py` there answers
+501 (`_adapter`), not mock.
 
 This works because a tab's `office.py` and `mock.py` expose the SAME builder
 names returning the SAME raw shapes — the contract that made the per-tab
@@ -32,11 +34,17 @@ from importlib import import_module
 # fallback line below — the one record that a tab is serving mock under an
 # office switch. skewnono.providers carries its own INFO handler.
 from backend._logging.providers import logger as _LOG
-from backend.ebeam.hardware.contracts import HardwarePayload, ServiceKey
+from backend.ebeam._adapters import AdapterNotWired
+from backend.ebeam.hardware.contracts import (
+    HardwarePayload,
+    HwMonitorPayload,
+    ServiceKey,
+)
 from backend.ebeam.hardware.normalizers import (
     bm_pm_history_payload,
     docs_payload,
     fleet_payload,
+    hw_monitor_payload,
     service_gate,
     settings_payload,
     unavailable_payload,
@@ -65,6 +73,24 @@ def _tab(name: str):
         name, name, name, name,
     )
     return import_module(f"{__package__}.{name}.mock")
+
+
+def _adapter(name: str):
+    """Import providers/<name>/office.py, or answer 501 — never mock.
+
+    For the AMAT-only `hw_monitor` source (vendor-onboarding.md §3.4): unlike
+    the Hitachi tabs above, it would sit unwired for months, and a mock
+    fallback would show fabricated data as office data all that time. Same
+    ``exc.name`` guard as ``_tab``: only the adapter's own absence is 501; a
+    broken import inside it propagates.
+    """
+    module = f"{__package__}.{name}.office"
+    try:
+        return import_module(module)
+    except ModuleNotFoundError as exc:
+        if exc.name != module:
+            raise
+    raise AdapterNotWired("hardware", name)
 
 
 def get_hardware_service(
@@ -156,4 +182,21 @@ def get_hardware_service(
         summary="선택 장비와 동일 fab 장비의 SCE 설정/계수 스냅샷(최신)과 "
                 "격일 수집 이력(시계열)을 제공합니다. SCE는 양산(M-fab)에서 활용됩니다.",
         docs=history,
+    )
+
+
+def get_hw_monitor(
+    tool_slug: str,
+    eqp_id: str | None,
+    fab_name: str | None,
+    family: str | None,
+    param: str | None,
+    start: datetime,
+    end: datetime,
+) -> HwMonitorPayload:
+    hw = _adapter("hw_monitor")
+    return hw_monitor_payload(
+        hw.build_hw_monitor_catalog,
+        hw.build_hw_monitor_series,
+        tool_slug, eqp_id, fab_name, family, param, start, end,
     )

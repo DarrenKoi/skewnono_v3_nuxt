@@ -16,6 +16,7 @@ feature switch (`SKEWNONO_HARDWARE_PROVIDER`) is set once; a tab without an
 | `reso_center/` | `build_reso_center_docs` | OpenSearch `reso_center_cdsem` (category:reso_center_log) | written (reconstructed) — `cp` + **diff vs the office copy** |
 | `mdc/` | `build_mdc_settings` + `build_mdc_history` | Redis `mdc_setting` hash + MinIO `hitachi_sem/cdsem/mdc_setting/` | written (reconstructed) — `cp` + **diff vs the office copy** |
 | `sce/` | `build_sce_settings` + `build_sce_history` | Redis `sce_info` hash + MinIO `hitachi_sem/cdsem/sce_info/` | written — `cp` + verify |
+| `hw_monitor/` | `build_hw_monitor_catalog` + `build_hw_monitor_series` | OpenSearch `verity_hw_monitor` / `provision_hw_monitor` (AMAT) | written — `cp` + verify; **no mock fallback, 501 until copied** |
 
 `reso_center/` and `mdc/` need one extra step the others do not. A working
 `office.py` for both has existed **at the office** since 2026-07-27, but
@@ -239,6 +240,36 @@ prefix marks that owner split: `bsm/mock.py` feeds the hardware BSM tab,
   and relies on `cards`/`tables` only. Office implementations must preserve
   which optional keys are present per service, since the frontend branches
   on their presence.
+
+## Endpoint: GET /api/<tool_slug>/hardware/<eqp_id>/hw-monitor
+
+AMAT only (`tool_slug` is `veritysem` or `provision`, else 400). Query:
+`start`, `end` (KST wall clock, at most 31 days, else 400), optional
+`family`, `param`. One call returns `HwMonitorPayload` (`contracts.py`):
+`families` (each with `params`, kind `numeric` | `state`) for the tool in the
+window, plus the `points` series (`ts`, `avg`, `min`, `max`, `last`,
+`changes`, `n_lines`, `n_bad`) for one family/param. An unknown or stale
+`family`/`param` falls back to the first, and `family`/`param` in the payload
+name what was served. `eqp_id` `_` gives an empty `available: false` payload.
+
+- Mock (`hw_monitor/mock.py`): the user-confirmed families (six for
+  VeritySEM, `VDC status` with 21 params for Provision), fabricated param
+  names and values (OFFICE-VERIFY), and only for tools the sem_list mock lists
+  under that family.
+- Office (`hw_monitor/office_example.py`): one adapter for both indices, which
+  share a mapping (user-confirmed 2026-11-30). Schema of record:
+  `docs/datatables/veritysem/verity_hw_monitor.txt` and
+  `docs/datatables/provision/provision_hw_monitor.txt`.
+- Unlike the Hitachi tabs, a missing `hw_monitor/office.py` is **501**
+  (`AdapterNotWired`, `backend/ebeam/_adapters.py`), not mock: the
+  dispatcher must not show fabricated data as office data
+  (`docs/back-end/vendor-onboarding.md` §3.4). The feature-level
+  `providers/office.py` must be re-copied too, since it gained
+  `get_hw_monitor`.
+- Office smoke run after `cp`:
+  `python -m backend.ebeam.hardware.providers.hw_monitor.office veritysem <eqp_id>`
+  prints the families and params it finds and the first series. Check the
+  OFFICE-VERIFY items in the two datatables docs against that output.
 
 ## Verify
 

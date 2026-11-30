@@ -7,6 +7,7 @@ from backend.ebeam.hardware.contracts import (
     HardwareMetricCard,
     HardwarePayload,
     HardwareTableSection,
+    HwMonitorPayload,
     RecordValue,
     ServiceKey,
 )
@@ -295,4 +296,60 @@ def settings_payload(
     }
     if docs is not None:
         payload["docs"] = docs
+    return payload
+
+
+def hw_monitor_payload(
+    build_catalog,
+    build_series,
+    tool_slug: str,
+    eqp_id: str | None,
+    fab_name: str | None,
+    family: str | None,
+    param: str | None,
+    start: datetime,
+    end: datetime,
+) -> HwMonitorPayload:
+    """Catalog + one param's series, from a `hw_monitor` mock or office module.
+
+    `build_catalog` / `build_series` are that module's
+    `build_hw_monitor_catalog` / `build_hw_monitor_series`.
+    An unknown or stale family/param (the window moved and it left the
+    catalog) falls back to the first one; `family`/`param` in the payload
+    name what was served so the page can follow.
+    """
+    payload: HwMonitorPayload = {
+        "tool_slug": tool_slug,
+        "eqp_id": eqp_id,
+        "fab_name": fab_name,
+        "available": False,
+        "fetched_at": now_iso(),
+        "summary": "장비를 선택하면 H/W 모니터 추세를 확인할 수 있습니다.",
+        "families": [],
+        "family": None,
+        "param": None,
+        "points": [],
+        "truncated": False,
+    }
+    if not eqp_id:
+        return payload
+    families = build_catalog(tool_slug, eqp_id, start, end)
+    payload["families"] = families
+    chosen = next((f for f in families if f["family"] == family), families[0] if families else None)
+    if chosen is None or not chosen["params"]:
+        payload["summary"] = "선택한 기간에 이 장비의 H/W 모니터 기록이 없습니다."
+        return payload
+    names = [p["name"] for p in chosen["params"]]
+    served = param if param in names else names[0]
+    points, truncated = build_series(
+        tool_slug, eqp_id, chosen["family"], served, start, end
+    )
+    payload.update(
+        available=True,
+        summary="10분 단위로 집계된 H/W 모니터 값을 family · 항목별로 제공합니다.",
+        family=chosen["family"],
+        param=served,
+        points=points,
+        truncated=truncated,
+    )
     return payload

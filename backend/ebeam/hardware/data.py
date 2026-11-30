@@ -8,7 +8,11 @@ canonical contract in `contracts.py`.
 from datetime import datetime
 
 from backend._runtime.data_provider import get_data_provider
-from backend.ebeam.hardware.contracts import HardwarePayload, ServiceKey
+from backend.ebeam.hardware.contracts import (
+    HardwarePayload,
+    HwMonitorPayload,
+    ServiceKey,
+)
 
 
 def get_hardware_service(
@@ -31,3 +35,24 @@ def get_hardware_service(
     return load_hardware_service(
         tool_slug, service, eqp_id, fab_name, start, end
     )
+
+
+def get_hw_monitor(
+    tool_slug: str,
+    eqp_id: str | None,
+    fab_name: str | None,
+    family: str | None,
+    param: str | None,
+    start: datetime,
+    end: datetime,
+) -> HwMonitorPayload:
+    if get_data_provider("hardware") == "office":
+        from backend.ebeam.hardware.providers.office import (
+            get_hw_monitor as load_hw_monitor,
+        )
+    else:
+        from backend.ebeam.hardware.providers.mock import (
+            get_hw_monitor as load_hw_monitor,
+        )
+
+    return load_hw_monitor(tool_slug, eqp_id, fab_name, family, param, start, end)

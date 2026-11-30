@@ -81,6 +81,56 @@ class FdcFleet(TypedDict):
     spread_bin_width: float
 
 
+# ── AMAT H/W monitor (`hw-monitor`) ─────────────────────────────────────────
+# One index per AMAT family: verity_hw_monitor / provision_hw_monitor, one doc
+# per (eqp_id, family, 10-min ts) (user-confirmed 2026-11-30). Not a
+# `service`: it is AMAT-only and needs family/param arguments.
+HW_MONITOR_TOOL_SLUGS: frozenset[str] = frozenset({"veritysem", "provision"})
+
+# numeric: the docs carry <param>_avg/_min/_max (double).
+# state: only <param>_last (keyword) / <param>_changes (long).
+HwMonitorParamKind = Literal["numeric", "state"]
+
+
+class HwMonitorParam(TypedDict):
+    name: str
+    kind: HwMonitorParamKind
+
+
+class HwMonitorFamily(TypedDict):
+    family: str
+    params: list[HwMonitorParam]  # sorted by name
+
+
+class HwMonitorPoint(TypedDict):
+    ts: str  # offset-less KST wall clock, verbatim from the index
+    # None when the doc lacks that field (dynamic templates write only what
+    # the slot logged).
+    avg: float | None
+    min: float | None
+    max: float | None
+    last: str | None
+    changes: int | None
+    n_lines: int | None
+    n_bad: int | None
+
+
+class HwMonitorPayload(TypedDict):
+    tool_slug: str
+    eqp_id: str | None
+    fab_name: str | None
+    available: bool
+    fetched_at: str
+    summary: str
+    families: list[HwMonitorFamily]  # families with docs in the window
+    # What was actually served. An unknown request falls back to the first
+    # family / param, so the page syncs its pickers to these.
+    family: str | None
+    param: str | None
+    points: list[HwMonitorPoint]  # ascending ts
+    truncated: bool
+
+
 class HardwarePayload(TypedDict):
     tool_slug: str
     service: ServiceKey

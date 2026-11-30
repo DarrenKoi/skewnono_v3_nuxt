@@ -8,8 +8,8 @@ from backend.ebeam._slug_routes import (
     bad_tool_slug_response,
     is_sem_tool_slug,
 )
-from backend.ebeam.hardware.contracts import VALID_SERVICES
-from backend.ebeam.hardware.data import get_hardware_service
+from backend.ebeam.hardware.contracts import HW_MONITOR_TOOL_SLUGS, VALID_SERVICES
+from backend.ebeam.hardware.data import get_hardware_service, get_hw_monitor
 
 
 bp = Blueprint("hardware", __name__)
@@ -18,6 +18,8 @@ bp = Blueprint("hardware", __name__)
 # with the data they fabricate.
 _NOW = datetime(2026, 5, 24, 9, 0)
 _DEFAULT_WINDOW_DAYS = 30
+# hw-monitor: 31 days of 10-min docs is ~4.5k points, one fetch's worth.
+_HW_MONITOR_MAX_DAYS = 31
 
 
 def _resolve_eqp_id(raw_segment: str) -> str | None:
@@ -50,6 +52,29 @@ def hardware_service(tool_slug: str, eqp_id: str, service: str):
         service,  # type: ignore[arg-type]
         _resolve_eqp_id(eqp_id),
         resolve_fab_name(),
+        start,
+        end,
+    )
+    return jsonify(payload)
+
+
+# Declared with a literal `hw-monitor` segment, so Werkzeug ranks it ahead of
+# the `<service>` rule above for the same path.
+@bp.get("/<tool_slug>/hardware/<eqp_id>/hw-monitor")
+def hw_monitor(tool_slug: str, eqp_id: str):
+    slug = (tool_slug or "").strip().lower()
+    if slug not in HW_MONITOR_TOOL_SLUGS:
+        allowed = " or ".join(repr(s) for s in sorted(HW_MONITOR_TOOL_SLUGS))
+        return jsonify({"error": f"tool_slug must be {allowed}"}), 400
+    start, end = _resolve_window()
+    if end - start > timedelta(days=_HW_MONITOR_MAX_DAYS):
+        return jsonify({"error": f"window must be at most {_HW_MONITOR_MAX_DAYS} days"}), 400
+    payload = get_hw_monitor(
+        slug,
+        _resolve_eqp_id(eqp_id),
+        resolve_fab_name(),
+        (request.args.get("family") or "").strip() or None,
+        (request.args.get("param") or "").strip() or None,
         start,
         end,
     )
