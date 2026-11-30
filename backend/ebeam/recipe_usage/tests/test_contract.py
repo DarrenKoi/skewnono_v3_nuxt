@@ -153,3 +153,17 @@ def test_mock_is_deterministic_per_family():
 
     assert mock.load_usage_rows("veritysem") == first
     assert mock.load_list_rows("veritysem") != mock.load_list_rows("provision")
+
+
+def test_veritysem_mock_list_key_carries_snapshot_only_and_mes_only_rows():
+    listed = mock.load_list_rows("veritysem")
+    flags = Counter((row["in_mes"], row["in_snapshot"]) for row in listed)
+
+    assert flags[(False, True)] > 0   # 스냅샷 전용 recipe
+    assert flags[(True, False)] > 0   # MES 이력만
+    assert flags[(True, True)] > 0
+    assert all(type(row["in_mes"]) is bool for row in listed)
+    assert all(
+        row["n_uses"] == 0 and row["first_used"] == "" for row in listed if not row["in_mes"]
+    )
+    assert mock.load_resident("veritysem") == {}

@@ -258,15 +258,31 @@ def _generate(tool_type: AmatToolType) -> _Raw:
     for tool, recipe, _rate in pairs:
         if recipe["recipe_id"] in both and tool["eqp_id"] in resident:
             resident[tool["eqp_id"]].add(recipe["recipe_id"])
+    snapshot_only: list[tuple[dict, dict]] = []
     for recipe in tool_only:
         for tool in rng.sample(hosts, rng.randint(1, 3)):
             resident[tool["eqp_id"]].add(recipe["recipe_id"])
+            snapshot_only.append((tool, recipe))
 
-    return _Raw(
-        tuple(list_rows),
-        usage_rows,
-        {eqp_id: sorted(recipe_ids) for eqp_id, recipe_ids in resident.items()},
-    )
+    if tool_type == "provision":
+        return _Raw(
+            tuple(list_rows),
+            usage_rows,
+            {eqp_id: sorted(recipe_ids) for eqp_id, recipe_ids in resident.items()},
+        )
+
+    # VeritySEM: the same residency rides on the list key as in_snapshot, and a
+    # snapshot-only recipe is a list row with in_mes=False. The hash is gone.
+    for row in list_rows:
+        row["in_mes"] = True
+        row["in_snapshot"] = row["recipe_id"] in resident.get(row["eqp_id"], ())
+    for tool, recipe in snapshot_only:
+        list_rows.append(ListRow(
+            eqp_id=tool["eqp_id"], fac_id=tool["fac_id"], fab_name=tool["fab_name"],
+            fab_id=tool["fab_name"], recipe_id=recipe["recipe_id"],
+            n_uses=0, first_used="", last_used="", in_mes=False, in_snapshot=True,
+        ))
+    return _Raw(tuple(list_rows), usage_rows, {})
 
 
 def load_list_rows(tool_type: AmatToolType) -> tuple[ListRow, ...]:

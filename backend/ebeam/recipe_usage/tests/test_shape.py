@@ -319,3 +319,53 @@ def test_a_resident_only_veritysem_recipe_is_never_split():
     rows = build_catalog("veritysem", (), roster, [], {tool: ["FI/S2/POM"]})["rows"]
 
     assert (rows[0]["product_id"], rows[0]["layer_id"], rows[0]["recipe_name"]) == ("", "", "")
+
+
+# VeritySEM 목록 key 는 in_mes / in_snapshot 을 싣습니다 (user-confirmed 2026-11-30).
+# 장비 상주는 이 플래그에서 오고 unique_rcp_list hash 는 읽지 않습니다.
+def _flagged(eqp_id, recipe_id, fab_id, in_mes, in_snapshot, n_uses=0, first="", last=""):
+    return _listed(
+        eqp_id, recipe_id, fab_id, n_uses, first, last,
+        in_mes=in_mes, in_snapshot=in_snapshot,
+    )
+
+
+FLAGGED = [
+    # MES 이력이 있고 지금 장비에도 있습니다 -- 다만 fab_id 두 행에 플래그가 나뉘어 있습니다.
+    _flagged("VCD1", RCP, "M14A", True, False, 10, "2026-03-01 08:00:00", "2026-11-10 09:00:00"),
+    _flagged("VCD1", RCP, "C2", False, True),
+    # MES 만.
+    _flagged("VCD2", RCP, "R4", True, False, 7, "2026-06-01 00:00:00", "2026-06-09 00:00:00"),
+    # 스냅샷만: n_uses / 날짜 칸에 값이 있어도 MES 실적이 아니므로 세지 않습니다.
+    _flagged("VCD3", "MON/INTERNAL/ONLY/HERE", "M14A", False, True, 99, "2020-01-01 00:00:00", "2020-01-02 00:00:00"),
+    # 어느 쪽도 아닌 행은 근거가 없으므로 버립니다.
+    _flagged("VCD3", ODD, "M14A", False, False, 5, "2026-01-01 00:00:00", "2026-01-01 00:00:00"),
+]
+
+
+def test_veritysem_catalog_takes_on_tool_and_in_mes_from_the_list_flags():
+    rows = build_catalog("veritysem", (), ROSTER, FLAGGED, {})["rows"]
+
+    assert [
+        (r["recipe_id"], r["fab_name"], r["eqp_ids"], r["n_uses"], r["first_used"], r["source"])
+        for r in rows
+    ] == [
+        (RCP, "M14A", ["VCD1"], 10, "2026-03-01 08:00:00", "both"),
+        (RCP, "R4", ["VCD2"], 7, "2026-06-01 00:00:00", "mes"),
+        ("MON/INTERNAL/ONLY/HERE", "M14A", ["VCD3"], 0, None, "tool"),
+    ]
+
+
+def test_veritysem_detail_on_tool_comes_from_in_snapshot():
+    detail = build_recipe_detail("veritysem", RCP, (), ROSTER, FLAGGED, [], {})
+
+    assert [(t["eqp_id"], t["n_uses"], t["on_tool"]) for t in detail["tools"]] == [
+        ("VCD1", 10, True), ("VCD2", 7, False),
+    ]
+    snapshot_only = build_recipe_detail(
+        "veritysem", "MON/INTERNAL/ONLY/HERE", (), ROSTER, FLAGGED, [], {}
+    )
+    assert snapshot_only["tools"] == [{
+        "eqp_id": "VCD3", "fab_name": "M14A", "n_uses": 0,
+        "first_used": None, "last_used": None, "on_tool": True,
+    }]

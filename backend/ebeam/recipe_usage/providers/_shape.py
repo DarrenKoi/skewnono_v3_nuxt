@@ -40,6 +40,8 @@ from backend.ebeam.recipe_usage.contracts import (
 
 
 SPLIT_COLUMNS = ("product_id", "layer_id", "recipe_name")
+# VeritySEM 전용 (user-confirmed 2026-11-30). Provision 목록 key 에는 없습니다.
+FLAG_COLUMNS = ("in_mes", "in_snapshot")
 _LIST_COLUMNS = (
     "eqp_id", "fac_id", "fab_name", "fab_id", "recipe_id",
     "n_uses", "first_used", "last_used",
@@ -61,7 +63,9 @@ class FamilyKeys(NamedTuple):
     list_key: str
     list_columns: tuple[str, ...]
     usage_key: str
-    resident_hash: str
+    # None = 읽지 않습니다. VeritySEM 의 장비 상주는 목록 key 의 in_snapshot 이
+    # 대신합니다 (v3_verity_unique_rcp_list 는 그것으로 대체되었습니다).
+    resident_hash: str | None
     # 문서에만 있고 읽지 않습니다: recipe -> [eqp_id] 는 resident_hash 를 뒤집은
     # 것과 같은 관계라서, 읽으면 fab 마다 키 하나씩 왕복만 늘어납니다.
     tools_in_rcp_pattern: str
@@ -70,17 +74,17 @@ class FamilyKeys(NamedTuple):
 FAMILY_KEYS: dict[AmatToolType, FamilyKeys] = {
     "veritysem": FamilyKeys(
         list_key="v3_df_verity_recipes",
-        list_columns=_LIST_COLUMNS,
+        list_columns=_LIST_COLUMNS + FLAG_COLUMNS,
         usage_key="v3_df_verity_recipe_usage",
-        resident_hash="v3_verity_unique_rcp_list",
+        resident_hash=None,
         tools_in_rcp_pattern="v3_verity_tools_in_rcp_{fab}",
     ),
     "provision": FamilyKeys(
         list_key="v3_df_provision_recipes",
         list_columns=_LIST_COLUMNS + SPLIT_COLUMNS,
         usage_key="v3_df_provision_recipe_usage",
-        # OFFICE-VERIFY: Provision 에도 같은 모양의 키가 있다는 것까지만
-        # 확인되었고(user-confirmed 2026-11-12) 이름은 VeritySEM 에서 유추했습니다.
+        # Provision 목록 key 에는 in_snapshot 이 없으므로 이 hash 를 계속 읽습니다
+        # (이름 user-confirmed 2026-11-30).
         resident_hash="v3_provision_unique_rcp_list",
         tools_in_rcp_pattern="v3_provision_tools_in_rcp_{fab}",
     ),
@@ -96,6 +100,8 @@ class ListRow(TypedDict):
     n_uses: int
     first_used: str
     last_used: str
+    in_mes: NotRequired[bool]          # VeritySEM 전용
+    in_snapshot: NotRequired[bool]     # VeritySEM 전용
     product_id: NotRequired[str]
     layer_id: NotRequired[str]
     recipe_name: NotRequired[str]
@@ -170,10 +176,22 @@ class _Seen:
         self.on_tool = False
 
     def add(self, row: ListRow) -> None:
+        # Provision 목록 행은 플래그가 없고 전부 MES 실적입니다. VeritySEM 은
+        # in_mes=False 행(스냅샷 전용)이 있으며, 그 행의 n_uses / 날짜는 MES
+        # JobStart 가 아니므로 세지 않습니다. fab_id 행끼리는 OR 로 접습니다.
+        if row.get("in_snapshot"):
+            self.on_tool = True
+        if not row.get("in_mes", True):
+            return
         self.n_uses += row["n_uses"]
         self.first_used = _earliest(self.first_used, row["first_used"])
         self.last_used = _latest(self.last_used, row["last_used"])
         self.in_mes = True
+
+
+def _has_evidence(row: ListRow) -> bool:
+    """in_mes 도 in_snapshot 도 아닌 VeritySEM 행은 무엇의 근거도 아닙니다."""
+    return bool(row.get("in_mes", True) or row.get("in_snapshot"))
 
 
 class _CatalogCell(_Seen):
@@ -201,7 +219,7 @@ def build_catalog(
 
     for row in list_rows:
         tool = scope.get(row["eqp_id"])
-        if tool is None:
+        if tool is None or not _has_evidence(row):
             continue
         cell = cells[(row["recipe_id"], tool.fab_name)]
         cell.add(row)
@@ -292,7 +310,7 @@ def build_recipe_detail(
     seen: dict[str, _Seen] = defaultdict(_Seen)
 
     for row in list_rows:
-        if row["recipe_id"] == recipe_id and row["eqp_id"] in scope:
+        if row["recipe_id"] == recipe_id and row["eqp_id"] in scope and _has_evidence(row):
             seen[row["eqp_id"]].add(row)
     for eqp_id, recipe_ids in resident.items():
         if eqp_id in scope and recipe_id in recipe_ids:

@@ -147,7 +147,7 @@ def test_missing_columns_are_an_upstream_error_naming_them():
 
 
 def test_resident_hash_is_json_per_tool_and_tolerates_junk(monkeypatch):
-    name = FAMILY_KEYS["veritysem"].resident_hash
+    name = FAMILY_KEYS["provision"].resident_hash
     monkeypatch.setattr(office, "redis_client", lambda: _FakeRedis(hashes={name: {
         b"VCD1": b'["FI/S2/POM/S2_POM", "MON/S2/DAILY", " "]',
         b"VCD2": b"not json",
@@ -155,7 +155,7 @@ def test_resident_hash_is_json_per_tool_and_tolerates_junk(monkeypatch):
         b"VCD4": b"[]",
     }}))
 
-    assert office.load_resident("veritysem") == {
+    assert office.load_resident("provision") == {
         "VCD1": ["FI/S2/POM/S2_POM", "MON/S2/DAILY"],
         "VCD4": [],
     }
@@ -165,3 +165,56 @@ def test_an_absent_resident_hash_is_empty_not_an_error(monkeypatch):
     monkeypatch.setattr(office, "redis_client", lambda: _FakeRedis())
 
     assert office.load_resident("provision") == {}
+
+
+VERITY_LISTED = {
+    "eqp_id": "VCD1", "fac_id": "M14", "fab_name": "M14A", "fab_id": "M14A",
+    "recipe_id": "FI/S2/POM/S2_POM", "n_uses": 4,
+    "first_used": "2026-01-01 00:00:00", "last_used": "2026-02-01 00:00:00",
+    "in_mes": True, "in_snapshot": False,
+}
+
+
+def test_veritysem_list_key_carries_the_two_flags_as_python_bools(monkeypatch):
+    key = FAMILY_KEYS["veritysem"].list_key
+    monkeypatch.setattr(office, "redis_client", lambda: _FakeRedis({key: _parquet([VERITY_LISTED])}))
+
+    rows = office.load_list_rows("veritysem")
+
+    assert rows == [VERITY_LISTED]
+    assert type(rows[0]["in_mes"]) is bool
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    (True, True), (False, False), (1, True), (0, False), (1.0, True),
+    ("True", True), ("false", False), (" 1 ", True), ("0", False),
+    (None, False), (float("nan"), False), ("", False),
+])
+def test_flags_accept_numpy_bools_ints_text_and_nulls(raw, expected):
+    df = pd.DataFrame([{**VERITY_LISTED, "in_snapshot": raw}])
+
+    rows = office._normalize(df, "k", FAMILY_KEYS["veritysem"].list_columns)
+
+    assert rows[0]["in_snapshot"] is expected
+
+
+def test_a_flag_that_is_no_boolean_is_an_upstream_error():
+    df = pd.DataFrame([{**VERITY_LISTED, "in_mes": "maybe"}])
+
+    with pytest.raises(LookupError, match="'in_mes'"):
+        office._normalize(df, "k", FAMILY_KEYS["veritysem"].list_columns)
+
+
+def test_veritysem_no_longer_reads_the_resident_hash(monkeypatch):
+    class _Refuses(_FakeRedis):
+        def hgetall(self, key):
+            raise AssertionError(f"read {key}")
+
+    monkeypatch.setattr(office, "redis_client", lambda: _Refuses())
+
+    assert office.load_resident("veritysem") == {}
+
+
+def test_the_provision_list_key_has_no_flags():
+    assert "in_mes" not in FAMILY_KEYS["provision"].list_columns
+    assert FAMILY_KEYS["provision"].resident_hash == "v3_provision_unique_rcp_list"

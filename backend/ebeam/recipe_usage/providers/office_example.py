@@ -82,6 +82,21 @@ def _float(value) -> float:
     return 0.0 if _text(value) == "" else float(value)
 
 
+_TRUE = {"true", "t", "1", "1.0", "y", "yes"}
+_FALSE = {"false", "f", "0", "0.0", "n", "no", ""}
+
+
+# numpy bool, 0/1, "True"/"False" text and nulls all arrive here. A null flag
+# is False: the row then counts only for the flag that is set.
+def _bool(value) -> bool:
+    text = _text(value).lower()
+    if text in _TRUE:
+        return True
+    if text in _FALSE:
+        return False
+    raise ValueError(value)
+
+
 def _coerce(key: str, column: str, value):
     try:
         return _COERCE.get(column, _text)(value)
@@ -118,6 +133,8 @@ _COERCE: dict[str, Callable] = {
     "wafers": _int,
     "fail_runs": _int,
     "meas_min": _float,
+    "in_mes": _bool,
+    "in_snapshot": _bool,
     "dt": _day,
     "first_used": _stamp,
     "last_used": _stamp,
@@ -193,7 +210,9 @@ def _parse_resident(raw: dict) -> dict[str, list[str]]:
 
 
 def load_resident(tool_type: AmatToolType) -> dict[str, list[str]]:
-    return _parse_resident(redis_client().hgetall(FAMILY_KEYS[tool_type].resident_hash))
+    name = FAMILY_KEYS[tool_type].resident_hash
+    # VeritySEM: in_snapshot on the list key replaced the hash; not read.
+    return _parse_resident(redis_client().hgetall(name)) if name else {}
 
 
 if __name__ == "__main__":
