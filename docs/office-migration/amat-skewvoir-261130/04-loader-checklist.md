@@ -23,7 +23,7 @@
 | 0-2 | 원시 시각의 기준(KST · UTC · 장비 현지) | UTC 를 KST 로 취급하면 화면 전체가 9시간 밀립니다 |
 | 0-3 | stage 좌표의 단위(nm · µm · mm), 원점(중심 · 모서리), X · Y 축 방향 | wafer map 이 밀리거나 뒤집힙니다 |
 | 0-4 | die index 가 원시 파일에 있는지, 없으면 pitch · 원점으로 계산할 수 있는지 | `chip_number` 가 없으면 유효 측정점과 die 집계가 빠지고, 실패 point 표시만 남을 수 있습니다 |
-| 0-5 | 측정 항목(parameter) 이름 목록과 각 단위(길이 · 각도 · 비율) | 각도 항목이 nm 로 표시됩니다 |
+| 0-5 | 측정 항목(parameter) 이름 목록과 각 단위(길이 · 각도 · 비율) | SKEWNONO 는 항목 이름으로 단위를 정합니다(모르는 이름은 nm). 이름이 그 규칙에 없는 각도 · 비율 항목은 nm 로 표시됩니다 |
 | 0-6 | 원시 파일의 recipe 문자열이 recipe key 의 `recipe_id` 와 같은 모양인지 | recipe 현황 화면과 이어지지 않고, 교차 MSR 비교가 다른 recipe 를 한 그룹으로 묶습니다 |
 
 ## 1. 실행 환경
@@ -40,13 +40,17 @@
 
 pickle 1개를 원래 값 그대로 검사하고, 끝으로 SKEWNONO 가 사무실에서 pickle 을 읽는 함수
 (`build_response`, 네트워크 없이 돕니다)에 통과시킵니다. A 문서(`_source` 를 JSON 으로 저장한
-파일)를 함께 주면 A 와 B 가 같은 측정을 가리키는지도 봅니다. 저장소 루트에서 실행합니다.
+파일)를 `DOC` 에 주면 A 와 B 가 같은 측정을 가리키는지도 봅니다. 위 두 줄의 경로만 바꿔 저장소
+루트에서 실행합니다.
 
 ```bash
-.venv/bin/python - <pickle 파일> [<A 문서 JSON 파일>] <<'EOF'
-import json, math, pickle, sys
+PKL='<pickle 파일 경로>'
+DOC=''   # A 문서 JSON 경로. 없으면 '' 로 둡니다
+.venv/bin/python - "$PKL" "$DOC" <<'EOF'
+import json, logging, math, pickle, sys
 from backend.msr_file.providers.office_example import build_response
 
+logging.disable(logging.WARNING)  # 읽기 코드의 경고 문구에는 msr 이 들어 있습니다
 fails = []
 def check(name, bad, total=None):
     if bad:
@@ -54,11 +58,21 @@ def check(name, bad, total=None):
     print(("FAIL " if bad else "ok   ") + name + ("" if total is None else f" ({bad}/{total})"))
 
 payload = pickle.loads(open(sys.argv[1], "rb").read())
-doc = json.load(open(sys.argv[2], encoding="utf-8")) if len(sys.argv) > 2 else None
+doc = json.load(open(sys.argv[2], encoding="utf-8")) if len(sys.argv) > 2 and sys.argv[2] else None
+
+missing = lambda v: v is None or (isinstance(v, float) and math.isnan(v))
+num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+whole = lambda v: num(v) and float(v).is_integer()
+text = lambda v: isinstance(v, str) and v.strip() != ""
 
 keys = ["df_result_data", "exe_detail_info", "alignment", "fixed_fdc", "dynamic_fdc", "spm_dict"]
-check("top-level key 6개", int(sorted(payload) != sorted(keys)))
+check("top-level key 6개", int(not isinstance(payload, dict) or sorted(payload) != sorted(keys)))
+if fails:
+    sys.exit(1)
 df, exe = payload["df_result_data"], payload["exe_detail_info"]
+check("df_result_data 는 DataFrame, exe_detail_info 는 dict", int(not hasattr(df, "columns") or not isinstance(exe, dict)))
+if fails:
+    sys.exit(1)
 
 # 열 이름은 Hitachi 원문 그대로(공백 포함). 없으면 읽기 코드가 0 · "" 로 채워 숨깁니다.
 for col in ["sequence", "chip_number", "stage_coordinate", "mp_number", "parameter", "cd_value"]:
@@ -72,77 +86,109 @@ if fails:
 
 n = len(df)
 check("행이 있음", int(n == 0))
-missing = lambda v: v is None or (isinstance(v, float) and math.isnan(v))
 seq = df["sequence"].tolist()
-check("sequence 는 1..N 정수, 행마다 하나", int(sorted(seq) != list(range(1, n + 1))))
-check("mp_number 결측 없음", sum(missing(v) for v in df["mp_number"]), n)
+check("sequence 는 정수 1..N, 행마다 하나",
+      int(not all(whole(v) for v in seq) or sorted(int(v) for v in seq) != list(range(1, n + 1))))
+check("mp_number 는 정수", sum(not whole(v) for v in df["mp_number"]), n)
 # 빈 parameter 는 Hitachi 에서도 정상입니다(장비 안정화용 dummy point). 개수만 봅니다.
-print(f"info 빈 parameter 행: {sum(missing(v) or not str(v).strip() for v in df['parameter'])}/{n}")
-valid = df[df["mp_number"] >= 0]
-check("유효 point(mp_number >= 0)가 있음", int(len(valid) == 0))
-check("유효 point 의 cd_value 가 유한한 숫자",
-      sum(missing(v) or isinstance(v, str) or not math.isfinite(v) for v in valid["cd_value"]), len(valid))
-check("mp_number < 0 행의 cd_value 는 결측", sum(not missing(v) for v in df[df["mp_number"] < 0]["cd_value"]))
+print(f"info 빈 parameter 행: {sum(not text(v) for v in df['parameter'])}/{n}")
+rows = df.to_dict(orient="records")
+valid = [r for r in rows if whole(r["mp_number"]) and r["mp_number"] >= 0]
+nodata = [r for r in rows if whole(r["mp_number"]) and r["mp_number"] < 0]
+check("유효 point(mp_number >= 0)가 있음", int(not valid))
+check("유효 point 의 cd_value 가 유한한 숫자", sum(not num(r["cd_value"]) for r in valid), len(valid))
+check("mp_number < 0 행의 cd_value 는 결측", sum(not missing(r["cd_value"]) for r in nodata), len(nodata))
 check("exe_detail_info 값은 전부 문자열", sum(not isinstance(v, str) for v in exe.values()))
+for k in ("class", "recipe_name", "lot_id"):
+    check(f"exe_detail_info.{k} 가 채워져 있음", int(not text(exe.get(k))))
 
-# 좌표: 화면(frontend/app/utils/waferGeometry.ts 의 snapToDieCell)과 같은 공식 · 같은 반올림으로
+# 좌표: 화면(frontend/app/utils/waferGeometry.ts 의 stagePosMm · snapToDieCell)과 같은 순서
+# (nm → mm 변환 뒤 offset 빼고 pitch 로 나눔)와 같은 반올림(JS Math.round, .5 는 위로)으로
 # stage 좌표에서 die 를 역산해 chip_number 와 비교합니다. 단위 · 원점 · offset · 한 축 반전이
-# 여기서 드러납니다. 화면은 빈 map_offset 을 0, 빈 wafer_size 를 300 mm 로 대신 채우지만
-# 적재기는 원시 값을 넣어야 하므로 여기서는 비어 있으면 실패입니다.
-pair = lambda s: [float(v) for v in str(s).replace("(", "").replace(")", "").split(",")]
-try:
-    size = float(exe["wafer_size"]); off_x, off_y = pair(exe["map_offset"]); px, py = pair(exe["chip_pitch"])
-    geo_ok = size > 0 and px > 0 and py > 0
-except (KeyError, ValueError):
-    geo_ok = False
-check("wafer_size · map_offset · chip_pitch 가 채워져 있고 pitch > 0", int(not geo_ok))
-if geo_ok:
-    half = size / 2
-    js_round = lambda v: math.floor(v + 0.5)  # JS Math.round 와 같게(.5 는 위로)
-    bad_die = out = 0
-    for _, x in valid.iterrows():
-        sx, sy = pair(x["stage_coordinate"])
-        out += math.hypot(sx - half, sy - half) > half
-        die = f"{js_round((sx - half - off_x) / px)},{js_round((sy - half - off_y) / py)}"
-        bad_die += die != str(x["chip_number"]).replace(" ", "").replace("(", "").replace(")", "")
-    check("stage 좌표가 wafer 원 안", out, len(valid))
-    check("stage 역산 die == chip_number", bad_die, len(valid))
+# 여기서 드러납니다.
+def pair(s):
+    try:
+        a, b = (float(v) for v in str(s).replace("(", "").replace(")", "").split(","))
+        return (a, b) if math.isfinite(a) and math.isfinite(b) else None
+    except ValueError:
+        return None
+geo_raw = [exe.get(k, "") for k in ("wafer_size", "map_offset", "chip_pitch")]
+if all(v == "" for v in geo_raw):
+    print("SKIP 좌표 검사: wafer_size · map_offset · chip_pitch 가 모두 \"\" (원시 파일에 없음, 0-4 를 회신)")
+else:
+    try:
+        size = float(geo_raw[0])
+    except ValueError:
+        size = float("nan")
+    off, pitch = pair(geo_raw[1]), pair(geo_raw[2])
+    geo_ok = math.isfinite(size) and size > 0 and off is not None and pitch is not None and min(pitch) > 0
+    check("wafer_size · map_offset · chip_pitch 가 올바른 nm 값, pitch > 0", int(not geo_ok))
+    if geo_ok:
+        center_nm, js_round = (size / 1e6 / 2) * 1e6, (lambda v: math.floor(v + 0.5))
+        bad_xy = out = bad_die = 0
+        for r in valid:
+            st, chip = pair(r["stage_coordinate"]), pair(r["chip_number"])
+            if st is None or chip is None:
+                bad_xy += 1
+                continue
+            x, y = (st[0] - center_nm) / 1e6, (st[1] - center_nm) / 1e6
+            out += math.hypot(x, y) > center_nm / 1e6
+            col = js_round((x - off[0] / 1e6) / (pitch[0] / 1e6))
+            row = js_round((y - off[1] / 1e6) / (pitch[1] / 1e6))
+            bad_die += (col, row) != chip
+        check("stage_coordinate · chip_number 가 \"x,y\" 숫자", bad_xy, len(valid))
+        check("stage 좌표가 wafer 원 안", out, len(valid))
+        check("stage 역산 die == chip_number", bad_die, len(valid))
 
 if "no_of_mp_image" in df.columns:
-    name_cols = [c for c in df.columns if str(c).startswith("mp_image_name ")]
-    filled = df[name_cols].apply(lambda r: sum(not missing(v) and str(v).strip() != "" for v in r), axis=1)
-    check("no_of_mp_image == 채운 mp_image_name 수", int((filled != df["no_of_mp_image"]).sum()), n)
+    slots = [c for c in df.columns if str(c).startswith("mp_image_name ")]
+    check("이미지 열 이름이 mp_image_name NN", sum(not str(c)[14:].isdigit() for c in slots), len(slots))
+    bad_img = 0
+    for r in rows:
+        names = [r[c] for c in slots if not missing(r[c]) and str(r[c]).strip() != ""]
+        bad_img += not whole(r["no_of_mp_image"]) or r["no_of_mp_image"] != len(names)
+    check("no_of_mp_image == 채운 mp_image_name 수", bad_img, n)
 
-fin = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-check("fixed_fdc 값이 유한한 숫자", sum(not fin(v) for v in payload["fixed_fdc"].values()))
-dyn = payload["dynamic_fdc"]
-if dyn:
-    check("dynamic_fdc key 가 sequence 문자열", len(set(dyn) - {str(s) for s in seq}), len(dyn))
-    check("dynamic_fdc 값이 유한한 숫자", sum(not fin(v) for d in dyn.values() for v in d.values()))
+fixed, dyn = payload["fixed_fdc"], payload["dynamic_fdc"]
+check("fixed_fdc 는 {이름: 유한한 숫자}", int(not isinstance(fixed, dict) or not all(num(v) for v in fixed.values())))
+check("dynamic_fdc 는 {sequence: {이름: 유한한 숫자}}",
+      int(not isinstance(dyn, dict) or not all(isinstance(d, dict) and all(num(v) for v in d.values()) for d in dyn.values())))
+if isinstance(dyn, dict) and dyn:
+    check("dynamic_fdc key 집합 == sequence 집합", int(set(dyn) != {str(int(v)) for v in seq if whole(v)}))
 al = payload["alignment"]
-check("alignment 는 image_file · offset · score dict", int(sorted(al) not in ([], ["image_file", "offset", "score"])))
-check("spm_dict key 는 vave · Vol · wf_len", int(sorted(payload["spm_dict"]) != ["Vol", "vave", "wf_len"]))
+check("alignment 는 {} 이거나 image_file · offset · score dict",
+      int(not isinstance(al, dict) or bool(al and (sorted(al) != ["image_file", "offset", "score"]
+                                               or not all(isinstance(v, dict) for v in al.values())))))
+if isinstance(al, dict) and al:
+    check("alignment.offset 값은 [방법, 숫자 x, 숫자 y]", sum(
+        not (isinstance(v, (list, tuple)) and len(v) == 3 and num(v[1]) and num(v[2])) for v in al["offset"].values()))
+spm = payload["spm_dict"]
+check("spm_dict 는 vave · Vol · wf_len 숫자 리스트",
+      int(not isinstance(spm, dict) or sorted(spm) != ["Vol", "vave", "wf_len"]
+          or not all(isinstance(v, list) and all(num(x) for x in v) for v in spm.values())))
 
 if doc is not None:
-    check("A.recipe_name == A.full_name == B.recipe_name",
-          int(not (doc.get("recipe_name") == doc.get("full_name") == exe.get("recipe_name"))))
-    check("A.class_name == B.class", int(doc.get("class_name") != exe.get("class")))
-    check("A.lot_id == B.lot_id", int(doc.get("lot_id") != exe.get("lot_id")))
+    check("A.recipe_name == A.full_name == B.recipe_name (빈 값 아님)",
+          int(not text(doc.get("recipe_name")) or not (doc.get("recipe_name") == doc.get("full_name") == exe.get("recipe_name"))))
+    check("A.class_name == B.class", int(not text(doc.get("class_name")) or doc.get("class_name") != exe.get("class")))
+    check("A.lot_id == B.lot_id", int(not text(doc.get("lot_id")) or doc.get("lot_id") != exe.get("lot_id")))
 
-r = build_response(str((doc or {}).get("msr", "check")), doc or {"class_name": exe.get("class", "")}, payload)
+r = build_response("check", doc or {"class_name": exe.get("class", "")}, payload)
 check("build_response 행 수 == pickle 행 수", int(r["total"] != n))
-print("parameter 와 화면 단위:", [(p["parameter"], p["unit"]) for p in r["parameters"]])
+print("info parameter 와 화면 단위:", sorted({(p["parameter"], p["unit"]) for p in r["parameters"]}))
 sys.exit(1 if fails else 0)
 EOF
 ```
 
-- 마지막 줄이 `FAIL` 없이 끝나고 종료 코드가 0 이면 통과입니다.
-- 출력에는 검사 이름과 개수만 나오고 원시 값은 나오지 않습니다. 회신에 그대로 옮겨도 됩니다.
+- `FAIL` 이 하나도 없고 종료 코드가 0 이면 통과입니다.
+- `SKIP 좌표 검사` 는 die 배열 정보가 원시 파일에 없어 `""` 로 둔 경우입니다(01 의 B-2). 실패는
+  아니지만 그 측정은 wafer 격자를 그릴 수 없으므로 0-4 를 회신합니다. 셋 중 일부만 비었거나 값이
+  잘못되면 `FAIL` 입니다.
 - `info 빈 parameter 행` 은 실패가 아닙니다. Hitachi 에서도 이름 없는 dummy point 가 있습니다
   (`docs/datatables/hitachi/msr_file_pickle.txt`). 원시 파일에 이름이 있는데 비었다면 변환
   실수입니다.
-- FDC 가 없는 측정에서는 `dynamic_fdc keys do not match the row sequences` 경고가 한 줄 나옵니다.
-  읽기 코드의 경고이며 예상된 것입니다.
+- 출력에는 검사 이름 · 개수와 parameter 이름(스키마)만 나오고 측정값 · lot · 경로는 나오지
+  않습니다. 회신에는 `FAIL` · `WARN` · `SKIP` 줄의 검사 이름과 개수만 옮깁니다.
 - 첫 slice 의 측정 중 **적어도 5개**를 돌립니다. 중심에서 먼 point 가 있는 측정을 포함합니다.
 
 ### 2-2. 스크립트로 판정하지 못하는 것 (손으로 봅니다)
@@ -151,7 +197,7 @@ EOF
 | --- | --- | --- | --- |
 | 2-2-1 | wafer 방향이 장비와 같습니다 | Y 좌표와 die 행 번호를 **함께** 반전하면 스크립트는 통과합니다. 중심에서 먼 point 하나를 골라, 장비 화면이나 원시 파일에서 그 point 가 wafer 의 어느 쪽(위 · 아래 · 왼쪽 · 오른쪽)인지와 적재 값의 부호가 맞는지 봅니다 | wafer map 이 뒤집힙니다 |
 | 2-2-2 | `map_origin` · `chip_array` 가 원시 값과 같습니다 | 스크립트의 좌표 계산은 이 둘을 쓰지 않습니다. 원시 파일의 die 배열 크기 · 원점 die 와 대조합니다 | wafer 격자가 잘못 그려집니다 |
-| 2-2-3 | 항목마다 값의 단위가 맞습니다 | 항목마다 원시 값 하나를 손으로 환산해 적재 값과 비교합니다. 스크립트가 찍는 `parameter 와 화면 단위` 에서 각도 · 비율 항목이 nm 로 나오면 그 이름을 회신에 적습니다(Home 이 단위 규칙에 더합니다) | 값이 1000배 다르거나 단위가 틀리게 보입니다 |
+| 2-2-3 | 항목마다 값의 단위가 맞습니다 | 항목마다 원시 값 하나를 손으로 환산해 적재 값과 비교합니다. 스크립트가 찍는 `info parameter 와 화면 단위` 에서 각도 · 비율 항목이 nm 로 나오면 그 이름을 회신에 적습니다(Home 이 단위 규칙에 더합니다) | 값이 1000배 다르거나 단위가 틀리게 보입니다 |
 | 2-2-4 | `meas_condition` · `meas_method` · `object` 값이 01 의 정의와 대응표에 맞습니다 | 원시 조건이 있는 측정 하나를 대조합니다. 숫자로 못 바꾸는 배율 · 전압은 화면에서 `0` 이 됩니다 | 교차 MSR 비교의 호환성 판정이 틀립니다 |
 | 2-2-5 | FDC 가 원시 파일의 장비 조건 값이고, AMAT 원문 이름입니다. 원시 파일에 없으면 `{}` 이며 H/W monitor 등 다른 소스에서 채우지 않습니다 | 측정 하나를 원시 파일과 대조합니다 | 없던 장비 상태가 측정과 연결된 것처럼 보입니다 |
 
@@ -167,17 +213,21 @@ EOF
 
 ### 3-2. 문서 점검 스크립트
 
-첫 slice 의 문서 **전부**를 `[{"_id": ..., "_source": {...}}, ...]` 모양의 JSON 파일로 저장한 뒤
-실행합니다. 두 번째 인자는 계열(`veritysem` 또는 `provision`)입니다.
+첫 slice 의 문서 **전부**를 `[{"_id": ..., "_source": {...}}, ...]` 모양의 JSON 파일로 저장한 뒤,
+위 두 줄의 경로와 계열만 바꿔 실행합니다.
 
 ```bash
-.venv/bin/python - <hits JSON 파일> <veritysem|provision> <<'EOF'
+HITS='<hits JSON 파일 경로>'
+FAMILY=veritysem   # 또는 provision
+.venv/bin/python - "$HITS" "$FAMILY" <<'EOF'
 import json, math, re, sys
 from collections import Counter
 from datetime import datetime
 
 hits = json.load(open(sys.argv[1], encoding="utf-8"))
 family = sys.argv[2]
+if family not in ("veritysem", "provision"):
+    sys.exit("계열은 veritysem 또는 provision 입니다")
 n = len(hits)
 fails = []
 def check(name, bad):
@@ -185,6 +235,8 @@ def check(name, bad):
         fails.append(name)
     print(("FAIL " if bad else "ok   ") + f"{name} ({bad}/{n})")
 
+text = lambda v: isinstance(v, str) and v.strip() != ""
+count = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0
 TS = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
 def ts(v):
     if not isinstance(v, str) or not TS.match(v):
@@ -203,10 +255,12 @@ def has_nan(v):
         return any(has_nan(x) for x in v)
     return False
 
-src = [h["_source"] for h in hits]
+src = [h.get("_source", {}) for h in hits]
 check("문서가 있음", int(n == 0))
-check("_id 가 비어 있지 않고 == _source.msr", sum(not h["_id"] or h["_id"] != h["_source"].get("msr") for h in hits))
-check("msr 이 문서 사이에 유일", sum(c - 1 for c in Counter(s.get("msr") for s in src).values()))
+for k in ("msr", "eqp_id", "fab_name", "eqp_ip", "lot_id", "recipe_name", "full_name", "class_name"):
+    check(f"{k} 가 비어 있지 않은 문자열", sum(not text(s.get(k)) for s in src))
+check("_id == _source.msr", sum(h.get("_id") != h.get("_source", {}).get("msr") for h in hits))
+check("msr 이 문서 사이에 유일", sum(c - 1 for c in Counter(str(s.get("msr")) for s in src).values()))
 check("id · tool_type · vendor_nm · lot_cd 없음", sum(any(k in s for k in ("id", "tool_type", "vendor_nm", "lot_cd")) for s in src))
 check("NaN · inf 없음", sum(has_nan(s) for s in src))
 check("full_name == recipe_name", sum(s.get("full_name") != s.get("recipe_name") for s in src))
@@ -215,41 +269,42 @@ check("timestamp 가 있고 offset 없는 KST 형식", sum(ts(s.get("timestamp")
 
 bad_t = bad_m = 0
 for s in src:
-    st, en = s.get("start_time"), s.get("end_time")
-    for v in (st, en):
-        bad_t += v is not None and ts(v) is None
-    if st is not None and en is not None and ts(st) and ts(en):
-        sec = (ts(en) - ts(st)).total_seconds()
-        bad_m += sec < 0 or s.get("meastime") != int(sec)
+    # 키가 있으면(null 포함) 형식을 지켜야 합니다. 모르는 시각은 키를 뺍니다.
+    bad_t += any(k in s and ts(s[k]) is None for k in ("start_time", "end_time"))
+    st, en = ts(s.get("start_time")), ts(s.get("end_time"))
+    if st and en:
+        sec = (en - st).total_seconds()
+        m = s.get("meastime")
+        bad_m += sec < 0 or not count(m) or m != int(sec)
     else:
         bad_m += "meastime" in s
-check("start_time · end_time 은 형식에 맞거나 필드가 없음", bad_t)
+check("start_time · end_time 은 형식에 맞거나 키가 없음", bad_t)
 check("meastime == end - start(초), 시각 하나라도 없으면 meastime 도 없음", bad_m)
 
 bad_f = 0
 for s in src:
     t, f, r = s.get("total_images"), s.get("fail_images"), s.get("fail_ratio")
-    if not (isinstance(t, int) and isinstance(f, int) and 0 <= f <= t and isinstance(r, (int, float))):
-        bad_f += 1
-        continue
-    bad_f += abs(r - (f / t * 100 if t else 0.0)) > 1e-6
-check("0 <= fail_images <= total_images, fail_ratio 가 백분율", bad_f)
+    ok = count(t) and count(f) and f <= t and isinstance(r, (int, float)) and not isinstance(r, bool) and 0 <= r <= 100
+    bad_f += not ok or abs(r - (f / t * 100 if t else 0.0)) > 1e-6
+check("0 <= fail_images <= total_images, fail_ratio 가 0~100 백분율", bad_f)
 check("align_fail 이 Pass · Fail · NA", sum(s.get("align_fail") not in ("Pass", "Fail", "NA") for s in src))
 check("msr_check 가 Yes", sum(s.get("msr_check") != "Yes" for s in src))
 
 bad_k = 0
 for s in src:
-    d = ts(s.get("timestamp"))
-    if d is None:
+    d, msr = ts(s.get("timestamp")), s.get("msr")
+    if d is None or not text(msr):
         bad_k += 1
         continue
+    base = f"amat_sem/{family}"
     day = f"{d:%Y/%m/%d}"
-    msr = s.get("msr")
-    raw = str(s.get("minio_msr", ""))
-    bad_k += (s.get("minio_pkl") != f"amat_sem/{family}/dict_pkl/{day}/{msr}.pkl"
-              or not (raw.startswith(f"amat_sem/{family}/raw_msr/{day}/{msr}/")
-                      or raw == f"amat_sem/{family}/raw_msr/{day}/{msr}.zip"))
-check("minio_pkl · minio_msr 가 03 의 key 규칙(계열 · KST 날짜 · msr)", bad_k)
+    raw = s.get("minio_msr")
+    raw_ok = isinstance(raw, str) and (
+        raw == f"{base}/raw_msr/{day}/{msr}.zip"
+        or (raw.startswith(f"{base}/raw_msr/{day}/{msr}/") and "/" not in raw[len(f"{base}/raw_msr/{day}/{msr}/"):]
+            and raw[len(f"{base}/raw_msr/{day}/{msr}/"):] != ""))
+    bad_k += s.get("minio_pkl") != f"{base}/dict_pkl/{day}/{msr}.pkl" or not raw_ok
+check("minio_pkl · minio_msr 가 03 의 key 규칙(계열 · KST 날짜 · msr · 파일명)", bad_k)
 sys.exit(1 if fails else 0)
 EOF
 ```
@@ -302,7 +357,7 @@ EOF
 [1] 1-1 pandas 2.x 에서 열림: 예 / 아니오(오류 종류)
     1-2 버전: python _ / numpy _ / pandas _
 [2] 2-1 돌린 측정 수: _, FAIL 난 검사 이름: 없음 / 이름 목록(개수 포함)
-    2-1 WARN 난 P1 열: 없음 / 열 이름
+    2-1 WARN 난 P1 열: 없음 / 열 이름, SKIP 난 측정 수: _
     2-2 실패한 번호: 없음 / 번호 목록
     2-2-3 nm 로 잘못 나온 각도 · 비율 항목: 없음 / 이름=단위 목록
 [3] 3-1 mapping 차이: 없음 / 필드 이름
