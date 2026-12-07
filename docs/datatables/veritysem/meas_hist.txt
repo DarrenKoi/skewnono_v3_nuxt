@@ -42,5 +42,8 @@ minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<�
 남은 확인 (office)
 - Provision 좌표 수정: 로컬 표본 5/5 통과, 운영 반영 · 백필 전 (2026-12-07). 백필은 기존 ID 를
   보존합니다. 웨이퍼 die 위 점 배치는 운영 반영 후 home 과 함께 검증합니다.
-- VeritySEM die 경계, Provision 이미지 파일명: OFFICE-VERIFY. 이미지(C 층)는 다음 회차이며,
-  지금 msr_image 는 AMAT msr 을 찾지 못합니다(Hitachi index 만 조회).
+- VeritySEM die 경계, Provision 이미지 파일명: OFFICE-VERIFY. 이미지(C 층)는 다음 회차입니다.
+  지금은 AMAT class_name 에 `/` 가 들어 있어 msr_image 라우트가 이미지 요청을 400 으로 거절하고,
+  경로 규칙도 Hitachi 뿐입니다(backend/msr_image/MIGRATION.md).
+- 검색 기준 날짜: AMAT 검색 · facets 의 기간 상한은 그 계열 index 의 최신 timestamp 입니다
+  (Hitachi 공용 anchor 가 아닙니다). 비어 있으면 공용 anchor 로 대신합니다.

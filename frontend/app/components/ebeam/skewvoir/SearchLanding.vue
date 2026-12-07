@@ -118,6 +118,7 @@ import type { SkewvoirSelection } from '~/composables/useSkewvoirWorkspace'
 import { measHistRowToSelection } from '~/utils/skewvoirLinks'
 import { toSkewvoirRecentMeasurement, type SkewvoirRecentMeasurement } from '~/utils/skewvoirRecent'
 import { qstr } from '~/utils/skewvoirAnalysis/routeQuery'
+import { landingToolType } from '~/utils/measHistCascade'
 
 const props = defineProps<{
   toolLabel: string
@@ -172,9 +173,11 @@ const openSet = () => {
   ws.openAnalysisSet(measHistRowToSelection(first), rows.map(r => r.msr), 'time-series')
 }
 
+// Recent stores full_name. A Hitachi full_name is `class/recipe`, so the class
+// is stripped; an AMAT recipe_name IS the whole recipe_id, slashes included.
 const recentSelection = (measurement: SkewvoirRecentMeasurement): SkewvoirSelection => ({
   lot: measurement.lot,
-  recipe: measurement.recipe.includes('/')
+  recipe: measurement.recipe.includes('/') && !landingToolType(props.toolType)
     ? measurement.recipe.slice(measurement.recipe.indexOf('/') + 1)
     : measurement.recipe,
   eq: measurement.eq,

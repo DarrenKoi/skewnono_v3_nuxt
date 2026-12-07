@@ -338,6 +338,7 @@ import { TREND_LIMIT, isSetCompatibilityKnown, rendersFocusAlone } from '~/utils
 import { formatSelectionSummary } from '~/utils/skewvoirAnalysis/summary'
 import { RECEIPT_CAUTION, buildReviewReceipt, receiptFilename, receiptReady, receiptSheets } from '~/utils/skewvoirAnalysis/receipt'
 import { downloadWorkbook } from '~/utils/xlsx'
+import { SEM_TOOL_TYPES } from '~/utils/toolType'
 
 const props = defineProps<{ ws: SkewvoirWorkspace, analysis: SkewvoirAnalysis }>()
 
@@ -678,12 +679,16 @@ const actions = computed<{ label: string, icon: string, disabled: boolean, title
           : '측정을 불러온 뒤 받을 수 있습니다.'),
     onClick: () => { receiptOpen.value = true }
   },
-  {
-    label: focusFab.value ? `Recipe 열어보기 · ${focusFab.value}` : 'Recipe 열어보기',
-    icon: 'i-lucide-file-search',
-    disabled: !recipeTarget.value,
-    onClick: openRecipe
-  },
+  // The recipe-open page exists for the Hitachi families only; the AMAT
+  // recipe tabs are recipe_usage views with no single-recipe route.
+  ...((SEM_TOOL_TYPES as readonly string[]).includes(props.ws.toolType)
+    ? [{
+        label: focusFab.value ? `Recipe 열어보기 · ${focusFab.value}` : 'Recipe 열어보기',
+        icon: 'i-lucide-file-search',
+        disabled: !recipeTarget.value,
+        onClick: openRecipe
+      }]
+    : []),
   { label: 'Share', icon: 'i-lucide-share-2', disabled: false, onClick: share },
   {
     label: 'MSR 원본 받기',

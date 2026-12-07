@@ -1,4 +1,5 @@
 import type { MeasHistRow, MeasHistToolType } from '~/composables/useMeasHistApi'
+import { hasSkewvoir } from './skewvoirLinks.ts'
 
 export type SkewvoirRecentMode = 'single' | 'time-series'
 
@@ -19,8 +20,10 @@ export interface SkewvoirRecentItem {
   viewedAt: string
 }
 
+// Every family with a 스큐보아 — a closed list would silently drop the AMAT
+// families' history on the next reload.
 const isToolType = (value: unknown): value is MeasHistToolType =>
-  value === 'cd-sem' || value === 'hv-sem'
+  typeof value === 'string' && hasSkewvoir(value)
 
 const normalizeMeasurement = (value: unknown): SkewvoirRecentMeasurement | null => {
   if (typeof value !== 'object' || value === null) return null

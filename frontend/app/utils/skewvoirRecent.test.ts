@@ -60,3 +60,11 @@ test('migrates existing single-measurement localStorage records', () => {
   assert.equal(items[0]?.mode, 'single')
   assert.equal(items[0]?.measurements[0]?.msr, 'MSR-LEGACY')
 })
+
+test('AMAT recent items survive a reload', () => {
+  for (const toolType of ['veritysem', 'provision'] as const) {
+    const item = buildSkewvoirRecentItem(toolType, 'single', [measurement('MSR-AMAT', 'FI/S2/POM/COMMON')], '2026-05-10T01:00:00Z')!
+    const items = normalizeSkewvoirRecentItems(JSON.parse(JSON.stringify([item])))
+    assert.equal(items[0]?.toolType, toolType)
+  }
+})

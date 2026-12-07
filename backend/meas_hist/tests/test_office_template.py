@@ -48,7 +48,7 @@ def _stable_window(monkeypatch):
     monkeypatch.setattr(
         office_example,
         "_retention_window",
-        lambda: (start, end),
+        lambda *_: (start, end),
     )
 
 
@@ -306,7 +306,7 @@ def test_recipe_names_are_incomplete_when_date_range_is_rejected(
 ):
     start = datetime(2026, 6, 1, tzinfo=timezone.utc)
     end = datetime(2026, 7, 1, tzinfo=timezone.utc)
-    monkeypatch.setattr(office_example, "_retention_window", lambda: (start, end))
+    monkeypatch.setattr(office_example, "_retention_window", lambda *_: (start, end))
 
     def unexpected_search(*_args, **_kwargs):
         raise AssertionError("raw search must not run outside retention")

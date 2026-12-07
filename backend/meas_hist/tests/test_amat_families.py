@@ -5,6 +5,8 @@ own alias, ``tool_type=None`` stays the Hitachi pair, and an msr lookup spans
 all four and recovers the family from the hit's ``_index``.
 """
 
+from datetime import datetime, timezone
+
 import pytest
 
 from backend.ebeam import _office_meas_hist
@@ -56,8 +58,28 @@ def test_msr_indices_cover_all_four_families_and_hitachi_pair_is_unchanged():
 def test_office_search_reads_the_family_alias(monkeypatch, tool_type, index):
     calls = _patch_search(monkeypatch, office_example)
     monkeypatch.setattr(office_example, "get_anchor_time", lambda: mock.NOW)
+    monkeypatch.setitem(office_example._AMAT_ANCHOR, "veritysem", lambda: mock.NOW)
+    monkeypatch.setitem(office_example._AMAT_ANCHOR, "provision", lambda: mock.NOW)
     office_example.search_meas_hist(tool_type=tool_type)
     assert calls == [index]
+
+
+def test_office_amat_window_follows_its_own_latest_data(monkeypatch):
+    """A Hitachi anchor older than the AMAT data must not cut the AMAT rows
+    off: the AMAT ceiling is that family's own latest timestamp, while the
+    Hitachi pair keeps the shared anchor its other readers use."""
+    hitachi = datetime(2026, 12, 6, 23, 0, tzinfo=timezone.utc)
+    provision = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(office_example, "get_anchor_time", lambda: hitachi)
+    monkeypatch.setitem(office_example._AMAT_ANCHOR, "provision", lambda: provision)
+    calls = _patch_search(monkeypatch, office_example)
+
+    page = office_example.search_meas_hist(
+        tool_type="provision", date_from="2026-12-07", date_to="2026-12-07"
+    )
+    assert page["out_of_retention"] is False and calls == ["meas_hist_provision"]
+    assert page["range"]["anchor"] == "2026-12-07"
+    assert office_example._retention_window(None)[1] == hitachi
 
 
 @pytest.mark.parametrize(
@@ -78,9 +100,16 @@ def test_office_msr_lookup_spans_every_alias_and_tags_the_family(monkeypatch, in
 
 
 def test_msr_file_parent_lookup_spans_every_alias(monkeypatch):
-    calls = _patch_search(monkeypatch, msr_file_office, [_hit("meas_hist_provision", "M1")])
-    assert msr_file_office._find_parent("M1") is not None
+    """The AMAT parent's minio_pkl reaches the pickle fetch untouched."""
+    pkl = "amat_sem/provision/dict_pkl/2026/12/07/M1.pkl"
+    hit = _hit("meas_hist_provision", "M1")
+    hit["_source"]["minio_pkl"] = pkl
+    calls = _patch_search(monkeypatch, msr_file_office, [hit])
+    fetched: list[str] = []
+    monkeypatch.setattr(msr_file_office, "_fetch_payload", lambda key: fetched.append(key))
+    msr_file_office.get_msr_file("M1")
     assert calls == [_office_meas_hist.MSR_INDICES]
+    assert fetched == [pkl]
 
 
 @pytest.mark.parametrize("family", ["veritysem", "provision"])

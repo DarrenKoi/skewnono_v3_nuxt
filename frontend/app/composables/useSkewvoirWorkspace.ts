@@ -43,7 +43,6 @@ export const SKEWVOIR_VIEW_MODES: readonly SkewvoirViewMode[] = [
 ] as const
 
 export const useSkewvoirWorkspace = (toolType: MeasHistToolType, toolLabel: string) => {
-  const eqType = toolType === 'hv-sem' ? 'HV-CD-SEM' : 'CD-SEM'
   const skRoute = useSkewvoirRoute(toolType)
 
   // selection + active view both derive from the URL (via useSkewvoirRoute).
@@ -61,7 +60,6 @@ export const useSkewvoirWorkspace = (toolType: MeasHistToolType, toolLabel: stri
   return {
     toolType,
     toolLabel,
-    eqType,
     viewModes: SKEWVOIR_VIEW_MODES,
     selection,
     mpParam: skRoute.mpParam,

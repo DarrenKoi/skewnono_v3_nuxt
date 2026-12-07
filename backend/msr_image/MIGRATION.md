@@ -7,6 +7,12 @@ office 어댑터는 계측 장비(HITACHI SEM) FTP 서버에 직접 접속해 �
 가져오는 relay 역할만 수행하며, 어떤 OpenSearch 인덱스도 조회하지 않습니다.
 캐시 계층만 MinIO를 사용합니다.
 
+AMAT(VeritySEM · Provision) 측정은 아직 지원하지 않습니다(2026-12-07). 스큐보아가 AMAT 측정을
+열 수는 있지만, AMAT `class_name`(`recipe_id` 의 마지막 `/` 앞, 예: `FI/S2/POM`)에 `/` 가
+들어가므로 이미지 요청은 라우트의 경로 조각 검사에서 400 이 됩니다. 경로 규칙도 Hitachi
+(`/HITACHI/DEVICE/HD`)뿐입니다. 이미지(C 층)는 Provision 이미지 파일명 확인 뒤 다음 회차에서
+연결합니다. 그때 화면의 class 이름과 이미지 요청 · 캐시의 식별자를 분리합니다.
+
 ## 실측값 (office 확인 2026-08-10)
 
 `scripts.probes.measure_msr_image_ftp` 를 실장비 대상으로 돌려 얻은 값입니다. 추측이던

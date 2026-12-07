@@ -45,7 +45,9 @@ Contract-gap derivations — the office documents lack four MeasHistRow fields
 
 Retention: the mock pins RETENTION_ANCHOR at import; office anchors the same
 60-day window at the shared ``get_anchor_time()`` (latest real data date,
-TTL-cached) so the window follows ingestion in a long-lived process. The
+TTL-cached) so the window follows ingestion in a long-lived process. An AMAT
+family anchors on its OWN alias's latest timestamp instead (``_anchor``): the
+shared anchor is Hitachi-only, and AMAT rows newer than it would vanish. The
 window-resolution semantics are copied from the mock verbatim: a present-but-
 unparseable date or a fully-out-of-window range reports ``out_of_retention``
 with zero rows; it never silently widens.
@@ -87,10 +89,12 @@ from backend.ebeam._office_meas_hist import (
     MSR_KW as _MSR_KW,
     get_anchor_time,
     msr_clause as _msr_clause,
+    parse_dt as _parse_dt,
     msr_of as _msr_of,
     search as _os_search,
     text as _text,
     try_bridge as _try_bridge,
+    ttl_cache as _ttl_cache,
 )
 from backend.meas_hist.contracts import (
     MeasHistFacetsResponse,
@@ -250,8 +254,36 @@ def _total(result: dict[str, Any]) -> int:
 # --- Retention window (semantics copied from the mock verbatim) --------------
 
 
-def _retention_window() -> tuple[datetime, datetime]:
-    end = get_anchor_time()
+def _family_anchor(index: str):
+    """TTL-cached latest ``timestamp`` of one AMAT alias.
+
+    The shared ``get_anchor_time()`` is the latest HITACHI timestamp (its
+    readers are Hitachi-only and must keep it). Used as an AMAT ceiling it
+    would hide every AMAT row newer than the last Hitachi one — a stalled
+    Hitachi loader would blank the AMAT 스큐보아. An empty alias falls back to
+    the shared anchor rather than to wall clock.
+    """
+    def latest() -> datetime:
+        aggs = {"max_ts": {"max": {"field": _TIME_F}}}
+        value = _aggregate(index, aggs, None).get("max_ts", {}).get("value_as_string")
+        return _parse_dt(value) if value else get_anchor_time()
+
+    latest.__name__ = f"anchor_{index}"
+    return _ttl_cache(latest)
+
+
+_AMAT_ANCHOR = {family: _family_anchor(index) for family, index in _AMAT_INDEX.items()}
+
+
+def _anchor(tool_type: ToolType | None) -> datetime:
+    """The data clock for one search scope: an AMAT family's own latest
+    timestamp, otherwise the shared Hitachi anchor."""
+    family_anchor = _AMAT_ANCHOR.get(tool_type or "")
+    return family_anchor() if family_anchor else get_anchor_time()
+
+
+def _retention_window(tool_type: ToolType | None = None) -> tuple[datetime, datetime]:
+    end = _anchor(tool_type)
     return end - timedelta(days=RETENTION_DAYS), end
 
 
@@ -273,6 +305,7 @@ def _parse_date(value: str | None) -> tuple[datetime | None, bool]:
 def _resolve_window(
     date_from: str | None,
     date_to: str | None,
+    tool_type: ToolType | None = None,
 ) -> tuple[datetime, datetime, bool, datetime]:
     """Intersect the caller's range with retention — mirror of the mock.
 
@@ -281,7 +314,7 @@ def _resolve_window(
     ``reported_end`` stays the caller-facing INCLUSIVE date for the response's
     ``range.to``.
     """
-    floor, ceiling = _retention_window()
+    floor, ceiling = _retention_window(tool_type)
 
     requested_start, start_invalid = _parse_date(date_from)
     requested_end, end_invalid = _parse_date(date_to)
@@ -401,7 +434,7 @@ def get_meas_hist(
     # latest ingested data (not wall-clock) for the same reason retention is:
     # an ingestion pause must not silently empty the view. Applied as a filter
     # clause, so it also bounds the `total` count, not just the returned page.
-    floor = get_anchor_time() - timedelta(days=RECIPE_HISTORY_DAYS)
+    floor = _anchor(tool_type) - timedelta(days=RECIPE_HISTORY_DAYS)
     clauses: list[dict[str, Any]] = [
         {"range": {_TIME_F: {"gte": floor.strftime("%Y-%m-%dT%H:%M:%S")}}}
     ]
@@ -515,8 +548,8 @@ def search_meas_hist(
     offset: int = 0,
     limit: int = DEFAULT_LIMIT,
 ) -> MeasHistSearchResponse:
-    start, end, out_of_retention, reported_end = _resolve_window(date_from, date_to)
-    _, ceiling = _retention_window()
+    start, end, out_of_retention, reported_end = _resolve_window(date_from, date_to, tool_type)
+    _, ceiling = _retention_window(tool_type)
 
     offset = max(offset, 0)
     limit = max(1, min(limit, DEFAULT_LIMIT * 10))
@@ -682,7 +715,7 @@ def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsRes
     Recipe is deliberately NOT aggregated (hundreds of values) — recipe
     discovery goes through the search bar, same as the mock.
     """
-    floor, ceiling = _retention_window()
+    floor, ceiling = _retention_window(tool_type)
     query = {"bool": {"filter": [_time_range_clause(floor, ceiling)]}}
 
     aggs = {
