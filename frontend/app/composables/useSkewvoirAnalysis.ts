@@ -75,7 +75,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // whole second fetch never fires for it — the old ternary silently paired
   // every non-CD-SEM family (veritysem, provision, ...) with 'cd-sem'.
   const otherToolType: MeasHistToolType | null = otherSemFamily(ws.toolType)
-  const { data: otherHist, execute: loadOtherHist } = useAsyncData<MeasHistResponse>(
+  const { data: otherHist, status: otherHistStatus, execute: loadOtherHist } = useAsyncData<MeasHistResponse>(
     `skewvoir-meas-hist:${otherToolType ?? 'none'}`,
     () => fetchMeasHist({ toolType: otherToolType as MeasHistToolType }),
     {
@@ -104,8 +104,12 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // one through the search endpoint, which spans the full retention (see
   // unresolvedPicks). Filled by the watcher below focusMsr.
   const pickedRows = ref<MeasHistRow[]>([])
+  // Ids asked for and ANSWERED (found or not). A failed request is not an
+  // answer: its ids leave this set so the next change retries them.
   const pickedTried = new Set<string>()
-  const pickedPending = ref(false)
+  // In-flight lookups, counted rather than flagged: two overlapping lookups
+  // must not let the first one to finish declare the wait over.
+  const pickedInFlight = ref(0)
 
   // Both families' rows, primary first, then the individually resolved picks.
   // Everything that resolves an msr to its history row (focus, curated set,
@@ -117,6 +121,14 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     const seen = new Set(base.map(r => r.msr))
     return [...base, ...pickedRows.value.filter(r => !seen.has(r.msr))]
   })
+
+  // The rows the URL picks resolve against are still arriving: the primary
+  // history, the other family's (when it was asked for), or a pick lookup.
+  const picksResolving = computed(() =>
+    histStatus.value === 'pending'
+    || otherHistStatus.value === 'pending'
+    || pickedInFlight.value > 0
+  )
 
   // The URL-pinned focus msr, independent of whether meas_hist has a matching
   // row (a deep-link msr may not) — the reliable "which chip is active" key
@@ -136,14 +148,24 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     )
     if (!missing.length) return
     for (const id of missing) pickedTried.add(id)
-    pickedPending.value = true
+    pickedInFlight.value++
     try {
-      const res = await searchMeasHist({ toolType: landingToolType(ws.toolType), msr: missing, limit: missing.length })
-      pickedRows.value = [...pickedRows.value, ...res.rows]
+      // The limit leaves room for one id matching in more than one alias, so a
+      // duplicate hit can never push another id's row out of the page.
+      const res = await searchMeasHist({
+        toolType: landingToolType(ws.toolType),
+        msr: missing,
+        limit: Math.min(missing.length * 4, 200)
+      })
+      const have = new Set(pickedRows.value.map(r => r.msr))
+      const fresh = res.rows.filter(r => !have.has(r.msr) && have.add(r.msr))
+      if (fresh.length) pickedRows.value = [...pickedRows.value, ...fresh]
     } catch {
-      // Same as before this lookup existed: an unresolved pick drops out of the set.
+      // Not an answer: forget the ids so the next change asks again. Until
+      // then the pick drops out of the set, as before this lookup existed.
+      for (const id of missing) pickedTried.delete(id)
     } finally {
-      pickedPending.value = false
+      pickedInFlight.value--
     }
   }, { immediate: true })
   const focusRow = computed<MeasHistRow | null>(() =>
@@ -602,7 +624,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   const setColdLoading = computed(() => isSetColdLoading({
     wantSet: wantSet.value,
     loaded: setFiles.value.size,
-    historyPending: histStatus.value === 'pending' || pickedPending.value,
+    historyPending: picksResolving.value,
     filesPending: setPending.value
   }))
 
@@ -625,7 +647,9 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   const writeBackPool = computed(() => activeParamPool({
     ...paramInput.value,
     setComplete: isSetPoolComplete({
-      pending: setPending.value,
+      // A pick still being looked up is a member the set does not hold yet —
+      // canonicalizing `mp` from the part that did load would erase the pick.
+      pending: setPending.value || picksResolving.value,
       loadedKey: setFilesKey.value,
       wantedKey: setKey.value,
       loaded: setFiles.value.size,
