@@ -164,8 +164,9 @@ test('featureSupportsToolType answers for live slugs and unknown strings alike',
   // AMAT H/W 관리 reads {verity,provision}_hw_monitor (2026-11-30).
   assert.equal(featureSupportsToolType('hardware', 'veritysem'), true)
   assert.equal(featureSupportsToolType('hardware', 'provision'), true)
-  // No measurement-value source exists for AMAT, so these stay Hitachi-only.
-  assert.equal(featureSupportsToolType('skewvoir', 'provision'), false)
+  // AMAT has its own measurement-history indices since the 2026-12 loader.
+  assert.equal(featureSupportsToolType('skewvoir', 'veritysem'), true)
+  assert.equal(featureSupportsToolType('skewvoir', 'provision'), true)
   // The rule-less families get tables A–D (FamilyStatisticsView), not the rule screens.
   assert.equal(featureSupportsToolType('device-statistics', 'provision'), true)
   assert.equal(featureSupportsToolType('not-a-feature', 'cd-sem'), false)

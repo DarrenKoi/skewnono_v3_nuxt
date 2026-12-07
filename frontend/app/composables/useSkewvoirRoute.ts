@@ -46,8 +46,9 @@ export const useSkewvoirRoute = (toolType: MeasHistToolType) => {
   const route = useRoute()
   const router = useRouter()
 
-  const tool = toolType === 'hv-sem' ? 'hv-sem' : 'cd-sem'
-  const basePath = skewvoirBasePath(tool)
+  // Every landing keeps its own family in the URL — the old cd-sem/hv-sem
+  // ternary sent a VeritySEM analysis to /ebeam/cd-sem/skewvoir/analysis.
+  const basePath = skewvoirBasePath(toolType)
   const analysisPath = `${basePath}/analysis`
 
   const selection = computed<SkewvoirSelection | null>(() => parseSelection(route.query))

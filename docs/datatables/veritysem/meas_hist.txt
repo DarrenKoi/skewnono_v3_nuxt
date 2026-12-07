@@ -1,0 +1,46 @@
+VeritySEM · Provision 측정 이력 (A 층) — OpenSearch meas_hist_veritysem / meas_hist_provision
+두 계열을 한 문서에 적습니다. 문서 1개 = 측정 1회 입니다.
+
+출처와 상태
+- 적재: office agent 의 AMAT 적재기 (FTP 원시 파일 → MinIO pickle → 이 index).
+- 두 index 에 문서가 적재된 것과 MinIO 원본 · pickle 저장: office 확인 2026-12-07.
+- 규격: Hitachi meas_hist_cdsem 의 mapping 을 그대로 복사합니다(문자열은 text + .keyword,
+  timestamp · start_time · end_time 은 date, meastime 은 long). 필드 · 형식 · 결측 규칙은
+  ../hitachi/meas_hist.txt 와 같고, 아래는 AMAT 에서 달라지는 것만 적습니다.
+- 읽는 곳: meas_hist (tool_type=veritysem / provision 검색 · facets, msr 조회, H/W 시각 창),
+  msr_file (msr → 부모 문서 → minio_pkl). recipe_tat · fail_issue · tttm · lateral_recipe ·
+  get_anchor_time() 은 Hitachi 두 index 만 읽습니다.
+- tool_type 을 지정하지 않은 검색은 Hitachi 두 index 만 봅니다(AMAT 은 계열을 지정해야 나옵니다).
+
+Column -> Type: Value 설명 (Hitachi 와 다른 것)
+
+msr -> string: _id 와 같은 값, 필드로도 저장. 원시 측정 파일 또는 폴더 이름(stem), 장비 사이에
+               겹칠 수 있으면 eqp_id 를 붙입니다. 실제 모양은 OFFICE-VERIFY.
+               mock 은 <eqp_id>_<lot_id>_<yyyymmdd_HHMMSS> (유일하고 `/` 가 없게만 맞춘 것).
+eqp_id, fab_name, fac_id, eqp_model_cd, eqp_ip -> string: 원시 파일에서 파싱하지 않고 접속한
+               host 의 eqp_id 로 v3_df_sem_list 행을 찾아 복사합니다. eqp_ip 는 tool IP 이며
+               Provision 의 data IP 가 아닙니다. 명부에 없는 장비는 적재하지 않습니다.
+eqp_model_cd -> 예: VERITYSEM_4, VERITYSEM_5, PROVISION_10, PROVISION_20
+recipe_name -> string: recipe_id 원문 그대로 (= full_name). 자르지 않습니다 — 스큐보아의 교차
+               MSR 비교 그룹 키입니다.
+               VeritySEM `<TYPE>/<DEVICE>/<LAYER>/<JOB>` (slash 수가 다른 id 도 있음),
+               Provision `<ProductID>/<LayerID>/<RecipeName>` (recipe_usage.txt 와 같은 값).
+full_name -> string: recipe_name 과 같은 값.
+class_name -> string: recipe_id 의 마지막 `/` 앞 부분. 예: FI/S2/POM
+idp_name, idw_name -> string: Hitachi 전용 개념이라 "" (AMAT recipe 파일 경로가 있으면 그 값).
+msr_check -> "Yes" 만 나옵니다. 원본은 있으나 pickle 변환에 실패한 측정은 문서를 만들지 않고
+               적재기 로그에 남깁니다(오류 CSV 는 건별 처리 — office 확인 2026-12-07).
+start_time, end_time, meastime -> 모르면 필드를 뺍니다("" 나 0 을 넣지 않습니다).
+minio_pkl -> string: amat_sem/{veritysem,provision}/dict_pkl/YYYY/MM/DD/<msr>.pkl
+               (user/2067928/ prefix 를 붙이지 않은 상대 key — Hitachi 의 hitachi_sem/... 과 같은 규칙)
+minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<원본 파일명>
+               (폴더 단위면 <msr>.zip)
+
+문서에 없는 것 (조회 시 파생): id(= msr), tool_type(검색한 index 이름), vendor_nm(eqp_model_cd 접두사
+→ AMAT), lot_cd(ebeam_tas_lot_hist bridge).
+
+남은 확인 (office)
+- Provision 좌표 수정: 로컬 표본 5/5 통과, 운영 반영 · 백필 전 (2026-12-07). 백필은 기존 ID 를
+  보존합니다. 웨이퍼 die 위 점 배치는 운영 반영 후 home 과 함께 검증합니다.
+- VeritySEM die 경계, Provision 이미지 파일명: OFFICE-VERIFY. 이미지(C 층)는 다음 회차이며,
+  지금 msr_image 는 AMAT msr 을 찾지 못합니다(Hitachi index 만 조회).

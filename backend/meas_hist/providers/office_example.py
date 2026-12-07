@@ -17,13 +17,23 @@ family from each hit's ``_index`` name on the real cluster. The dropdown
 cascade (FAB → 카테고리 → 장비 모델 → EQ) is frontend-only via sem_list;
 facets stay a single un-cascaded aggregation per scope.
 
+AMAT (VeritySEM / Provision, office 확인 2026-12-07): ``meas_hist_veritysem`` /
+``meas_hist_provision`` carry the same mapping and document rules as the
+Hitachi aliases (docs/datatables/{veritysem,provision}/meas_hist.txt). They are
+read ONLY when asked for by name — ``tool_type=veritysem`` / ``provision``, the
+AMAT 스큐보아 landings — or by msr (``find_meas_hist_by_msr``, the hardware
+window). tool_type=None stays the Hitachi pair: the CD/HV 스큐보아 landings and
+the recipe-search 측정 이력 view must not start listing AMAT rows they cannot
+open.
+
 Contract-gap derivations — the office documents lack four MeasHistRow fields
 (docs/datatables/hitachi/meas_hist.txt office section):
 
 * ``id``        — the datatable pins ``id = msr``; reuse the msr value.
-* ``tool_type`` — from the alias searched; when searching both (tool_type
-                  None) it is derived from each hit's ``_index`` name, which
-                  is assumed to contain the family token (``cdsem``/``hvsem``).
+* ``tool_type`` — from the alias searched; when searching several (tool_type
+                  None, or an msr lookup) it is derived from each hit's
+                  ``_index`` name, which is assumed to contain the family token
+                  (``cdsem``/``hvsem``/``veritysem``/``provision``).
 * ``lot_cd``    — per-row map through the 60-day lot-history bridge; the
                   retention window is also 60 days, so coverage lines up.
                   Unmapped lot_ids surface as ``""``, never dropped — this is
@@ -64,11 +74,13 @@ from typing import Any
 
 from backend.ebeam._office_meas_hist import (
     ALL_INDICES as _ALL_INDICES,
+    AMAT_INDEX as _AMAT_INDEX,
     EQP_ID_KW as _EQP_KW,
     FAB_NAME_KW as _FAB_KW,
     FULL_NAME_KW as _FULL_KW,
     INDEX as _INDEX,
     LOT_ID_KW as _LOT_ID_KW,
+    MSR_INDICES as _MSR_INDICES,
     TIME_FIELD as _TIME_F,
     aggregate as _aggregate,
     composite_buckets as _composite_buckets,
@@ -124,8 +136,21 @@ _FACET_SIZE = 1000
 _RECIPE_FABS_SIZE = 16
 
 
+_FAMILY_INDEX: dict[str, str] = {**_INDEX, **_AMAT_INDEX}
+
+
 def _indices(tool_type: ToolType | None) -> str:
-    return _INDEX[tool_type] if tool_type else _ALL_INDICES
+    return _FAMILY_INDEX[tool_type] if tool_type else _ALL_INDICES
+
+
+# Family token in a backing index name -> tool_type. Every family but cd-sem
+# must be listed: cd-sem is the fallback below, so a family missing here would
+# have its hits silently relabelled CD-SEM.
+_INDEX_TOKENS: tuple[tuple[str, ToolType], ...] = (
+    ("veritysem", "veritysem"),
+    ("provision", "provision"),
+    ("hvsem", "hv-sem"),
+)
 
 
 def _hit_tool_type(hit: dict[str, Any], tool_type: ToolType | None) -> ToolType:
@@ -133,7 +158,8 @@ def _hit_tool_type(hit: dict[str, Any], tool_type: ToolType | None) -> ToolType:
         return tool_type
     # Backing index names carry the family token (alias == index, or rollover
     # names like meas_hist_hvsem-000001). "cd-sem" is the fallback family.
-    return "hv-sem" if "hvsem" in str(hit.get("_index", "")) else "cd-sem"
+    index = str(hit.get("_index", ""))
+    return next((family for token, family in _INDEX_TOKENS if token in index), "cd-sem")
 
 
 _AMAT_MODEL_PREFIXES = ("VERITY", "PROVISION")
@@ -141,10 +167,8 @@ _AMAT_MODEL_PREFIXES = ("VERITY", "PROVISION")
 
 def _vendor(eqp_model_cd: str) -> str:
     # vendor_nm is not stored office-side. AMAT is exactly VeritySEM and
-    # Provision; every other family here — CD-SEM CG/GT and HV-SEM TP — is
-    # HITACHI, as is anything unrecognized on these Hitachi-only aliases.
-    # (Neither AMAT family should reach meas_hist_cdsem/hvsem at all, since
-    # they are separate tool types; the check is defensive.)
+    # Provision (their models are copied from v3_df_sem_list by the loader);
+    # every other family here — CD-SEM CG/GT and HV-SEM TP — is HITACHI.
     return (
         "AMAT"
         if eqp_model_cd.upper().startswith(_AMAT_MODEL_PREFIXES)
@@ -430,7 +454,7 @@ def find_meas_hist_by_msr(msr: str) -> MeasHistRow | None:
         "query": {"bool": {"filter": [clause]}},
         "size": 1,
     }
-    result = _os_search(_ALL_INDICES).search_raw(body)
+    result = _os_search(_MSR_INDICES).search_raw(body)
     rows = _rows(result, None)
     return rows[0] if rows else None  # None (not raise) keeps 404 handling
 
@@ -472,7 +496,8 @@ def find_meas_hist_in_window(eqp_id: str, start: datetime, end: datetime) -> Mea
         "sort": [{_TIME_F: {"order": "asc"}}],
         "track_total_hits": True,
     }
-    result = _os_search(_ALL_INDICES).search_raw(body)
+    # All four aliases: the AMAT H/W 관리 tabs ask the same question.
+    result = _os_search(_MSR_INDICES).search_raw(body)
     return MeasHistWindowRows(rows=_rows(result, None), capped=_total(result) > _WINDOW_SIZE)
 
 
@@ -724,3 +749,18 @@ if __name__ == "__main__":
         print(f"\nfind_by_msr({probe!r}): {'OK' if found else 'MISSING'}")
         missing = find_meas_hist_by_msr("__no_such_msr__")
         print(f"find_by_msr(unknown): {missing!r} (must be None)")
+
+    # AMAT: each family on its own alias, rows tagged with that family, and a
+    # bare msr lookup (no tool_type) must recover the family from `_index`.
+    for amat in ("veritysem", "provision"):
+        amat_page = search_meas_hist(tool_type=amat, limit=3)
+        print(f"\nsearch ({amat}): total={amat_page['total']} range={amat_page['range']}")
+        for row in amat_page["rows"]:
+            print(
+                f"  {row['timestamp']!r}  {row['eqp_id']:<10} {row['eqp_model_cd']:<14} "
+                f"{row['recipe_name']!r} vendor={row['vendor_nm']} msr={row['msr']!r}"
+            )
+        if amat_page["rows"]:
+            hit = find_meas_hist_by_msr(amat_page["rows"][0]["msr"])
+            family = hit["tool_type"] if hit else None
+            print(f"  find_by_msr -> tool_type={family!r} (must be {amat!r})")

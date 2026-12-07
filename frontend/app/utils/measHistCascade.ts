@@ -18,27 +18,45 @@ import type { SemListRow } from '~/composables/useSemListApi'
 import { normalizeFab } from './fab.ts'
 
 // Display labels are the filter values ('CD-SEM'), tool types are the wire
-// values ('cd-sem'). Exactly one picked category scopes the search to one
-// index; zero (or both) means the backend searches both aliases.
-export const SKEWVOIR_CATEGORIES = ['CD-SEM', 'HV-SEM'] as const
+// values ('cd-sem'). On a Hitachi landing exactly one picked category scopes
+// the search to one index; zero (or both) means the backend searches both
+// Hitachi aliases. An AMAT landing is its own family: its search is pinned to
+// that family's index whatever is picked (landingToolType).
+export const SKEWVOIR_CATEGORIES = ['CD-SEM', 'HV-SEM', 'VeritySEM', 'Provision'] as const
 export type SkewvoirCategory = (typeof SKEWVOIR_CATEGORIES)[number]
 
 export const CATEGORY_TO_TOOL_TYPE: Record<SkewvoirCategory, MeasHistToolType> = {
   'CD-SEM': 'cd-sem',
-  'HV-SEM': 'hv-sem'
+  'HV-SEM': 'hv-sem',
+  'VeritySEM': 'veritysem',
+  'Provision': 'provision'
 }
 
-// Mirrors classifyToolType (utils/toolType.ts) / TOOL_SPECS (_tool_specs.py)
-// for the two families skewvoir indexes. Local copy because categoryOfModel
-// is not the same function as classifyToolType: it returns
-// SkewvoirCategory | null and returns null for VeritySEM/Provision, which
-// classifyToolType resolves to 'veritysem' / 'provision'. A mechanical
-// import swap would therefore be a behavior regression (AMAT models would
-// start passing as a skewvoir category); unifying them needs a narrowing
-// map, not an import, and is tracked separately.
+const HITACHI_CATEGORIES: readonly SkewvoirCategory[] = ['CD-SEM', 'HV-SEM']
+
+/** The categories a landing offers. The CD-SEM and HV-SEM landings share one
+ *  search across both Hitachi families; an AMAT landing offers only itself. */
+export const landingCategories = (toolType: MeasHistToolType): readonly SkewvoirCategory[] => {
+  if (toolType === 'veritysem') return ['VeritySEM']
+  if (toolType === 'provision') return ['Provision']
+  return HITACHI_CATEGORIES
+}
+
+/** The tool_type a landing's search is pinned to regardless of picks: the AMAT
+ *  family itself, or undefined on a Hitachi landing (the picks decide there). */
+export const landingToolType = (toolType: MeasHistToolType): MeasHistToolType | undefined =>
+  toolType === 'veritysem' || toolType === 'provision' ? toolType : undefined
+
+// Mirrors classifyToolType (utils/toolType.ts) / TOOL_SPECS (_tool_specs.py).
+// Local copy because the return type is the display category, not the wire
+// tool type. A model is only ever seen on its own family's landing (the
+// facets come from that landing's indices), so an AMAT category here cannot
+// leak into a Hitachi landing's options.
 export const categoryOfModel = (eqpModelCd: string): SkewvoirCategory | null => {
   if (eqpModelCd.startsWith('CG') || eqpModelCd.startsWith('GT')) return 'CD-SEM'
   if (eqpModelCd.startsWith('TP')) return 'HV-SEM'
+  if (eqpModelCd.startsWith('VERITY')) return 'VeritySEM'
+  if (eqpModelCd.startsWith('PROVISION')) return 'Provision'
   return null
 }
 
@@ -55,12 +73,13 @@ export interface CascadedOptions {
 }
 
 const pickedCategories = (values: string[]): Set<SkewvoirCategory> =>
-  new Set(values.filter((v): v is SkewvoirCategory => v === 'CD-SEM' || v === 'HV-SEM'))
+  new Set(values.filter((v): v is SkewvoirCategory => (SKEWVOIR_CATEGORIES as readonly string[]).includes(v)))
 
 export const buildCascadedOptions = (
   facets: { model: MeasHistFacetValue[], eq: MeasHistFacetValue[] },
   semRows: SemListRow[],
-  picked: CascadeSelections
+  picked: CascadeSelections,
+  offered: readonly SkewvoirCategory[] = HITACHI_CATEGORIES
 ): CascadedOptions => {
   // The FAB picks come from the facets endpoint and fab_name from sem_list — different DBs,
   // which report casing differently. Both sides are canonicalized so the join still matches.
@@ -79,9 +98,9 @@ export const buildCascadedOptions = (
     const category = categoryOfModel(opt.value)
     if (category) docCount.set(category, (docCount.get(category) ?? 0) + opt.count)
   }
-  // Both families are always offered: hiding one because the fleet table has
-  // no current tool for it would also hide retired-tool history.
-  const category: MeasHistFacetValue[] = SKEWVOIR_CATEGORIES.map(value => ({
+  // Every offered family is always listed: hiding one because the fleet table
+  // has no current tool for it would also hide retired-tool history.
+  const category: MeasHistFacetValue[] = offered.map(value => ({
     value,
     count: docCount.get(value) ?? 0
   }))

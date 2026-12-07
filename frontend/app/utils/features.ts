@@ -71,7 +71,8 @@ export const FEATURE_TOOL_TYPES: Record<FeatureSlug, readonly ToolType[]> = {
   'live-alarm': ['cd-sem', 'hv-sem'],
   // CD-SEM has the rule screens; the other three show tables A–D (FamilyStatisticsView).
   'device-statistics': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
-  'skewvoir': ['cd-sem', 'hv-sem'],
+  // VeritySEM/Provision: meas_hist_{veritysem,provision} (office 확인 2026-12-07).
+  'skewvoir': ['cd-sem', 'hv-sem', 'veritysem', 'provision'],
   'tttm': ['cd-sem']
 }
 

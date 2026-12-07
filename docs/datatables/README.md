@@ -44,6 +44,7 @@
 | `provision/provision_hosts.txt` | Redis `v3_df_provision_hosts`(30분 주기) + `v3_df_provision_version`(하루 1회), 읽기 전용 | `sem_list` (Provision 장비 리스트·미연결 장비) | 구현완료(사무실 검증 대기) |
 | `veritysem/verity_hosts.txt` | Redis `v3_df_verity_hosts` + `v3_df_verity_version`, 읽기 전용 | `sem_list` (VeritySEM 장비 리스트·미연결 장비) | 구현완료(사무실 검증 대기) |
 | `veritysem/recipe_usage.txt` | Redis `v3_df_{verity,provision}_recipes`(recipe 목록, VeritySEM 은 `in_mes` · `in_snapshot` 포함) + `v3_df_{verity,provision}_recipe_usage`(일별 사용량) + hash `v3_provision_unique_rcp_list`(Provision 장비 상주 recipe) + `v3_df_verity_tool_meas`(VeritySEM lot 단위 작업), 읽기 전용. 두 계열을 한 문서에 적습니다 | `ebeam/recipe_usage` (VeritySEM · Provision 의 recipe 검색 · recipe 현황) | 구현완료(명세 user-confirmed 2026-11-12, 2026-11-30 갱신, 사무실 검증 대기) |
+| `veritysem/meas_hist.txt` | OpenSearch `meas_hist_veritysem` / `meas_hist_provision` (Hitachi `meas_hist_cdsem` 과 같은 mapping). 두 계열을 한 문서에 적습니다 | `meas_hist` (계열 지정 검색 · msr 조회), `msr_file` (부모 문서 → `minio_pkl`) | 구현완료(적재 office 확인 2026-12-07, 조회 사무실 검증 대기) |
 | `veritysem/verity_hw_monitor.txt` | OpenSearch `verity_hw_monitor` (doc = eqp_id × family × 10분 ts) | `hardware/hw_monitor` (VeritySEM H/W 관리) | 구현완료(사무실 검증 대기) |
 | `provision/provision_hw_monitor.txt` | OpenSearch `provision_hw_monitor` (mapping 은 verity 와 같음) | `hardware/hw_monitor` (Provision H/W 관리) | 구현완료(사무실 검증 대기) |
 | `afm/afm_redis.txt` | Redis hash `afm_d1_tools` + `afm_d2_measurements`, MinIO `2067928/afm/<TOOL>/<측정키>/` | `afm` | 구현완료(명세 user-confirmed 2026-10-06, 사무실 검증 대기) |

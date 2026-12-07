@@ -19,7 +19,9 @@ Data layout (see ``docs/datatables/hitachi/meas_hist.txt`` for the full mapping)
 
 * ``meas_hist_cdsem`` / ``meas_hist_hvsem`` — one document per measurement
   execution, alias per tool family. Text fields aggregate/filter through
-  their ``.keyword`` sub-fields.
+  their ``.keyword`` sub-fields. ``meas_hist_veritysem`` /
+  ``meas_hist_provision`` are the AMAT siblings (``AMAT_INDEX``), read only by
+  meas_hist and the msr_file parent lookup.
 * ``ebeam_tas_lot_hist`` — the fab-system lot history. meas_hist documents
   carry ``lot_id`` but NOT ``lot_cd``; this index carries both, so its
   last-60-day slice is the ``lot_id <-> lot_cd`` bridge and, implicitly,
@@ -75,8 +77,21 @@ INDEX: dict[ToolType, str] = {
     "cd-sem": "meas_hist_cdsem",
     "hv-sem": "meas_hist_hvsem",
 }
-# Both aliases together — used only to anchor on the global latest timestamp.
+# Both Hitachi aliases together — the shared anchor and the no-tool_type search.
 ALL_INDICES = ",".join(INDEX.values())
+
+# AMAT 측정 이력 (office 확인 2026-12-07: 두 index 에 문서가 적재됨). 매핑과
+# 문서 규칙은 meas_hist_cdsem 과 같습니다(docs/datatables/{veritysem,provision}/
+# meas_hist.txt). INDEX / ALL_INDICES 에는 넣지 않습니다: 그 둘을 읽는
+# recipe_tat · fail_issue · tttm · lateral_recipe 는 Hitachi 전용이고,
+# get_anchor_time() 이 AMAT 의 최신 시각을 따라가면 Recipe 현황의 기준 날짜가
+# 움직입니다. 측정 이력(meas_hist)과 MSR 부모 조회만 이 둘을 읽습니다.
+AMAT_INDEX: dict[str, str] = {
+    "veritysem": "meas_hist_veritysem",
+    "provision": "meas_hist_provision",
+}
+# 측정 1건(msr)이 있을 수 있는 모든 alias — msr 로 부모 문서를 찾는 조회용.
+MSR_INDICES = ",".join([*INDEX.values(), *AMAT_INDEX.values()])
 
 # Time / metric fields (both are proper numeric/date types — no .keyword).
 TIME_FIELD = "timestamp"   # date: drives the range filter, histogram, anchor

@@ -8,10 +8,12 @@ import type { SkewvoirSelection } from '../composables/useSkewvoirWorkspace.ts'
 import { hasMsrIdentity } from './measHistSelection.ts'
 import { toAnalysisQuery } from './skewvoirAnalysis/routeQuery.ts'
 
-export const SKEWVOIR_TOOL_TYPES = ['cd-sem', 'hv-sem'] as const
+export const SKEWVOIR_TOOL_TYPES = ['cd-sem', 'hv-sem', 'veritysem', 'provision'] as const
 export type SkewvoirToolType = typeof SKEWVOIR_TOOL_TYPES[number]
 
-/** 스큐보아 exists for the two SEM families only — no link for the others. */
+/** 스큐보아 exists for every family that has a measurement-history index:
+ *  the two Hitachi SEMs and, since the AMAT loader (2026-12), VeritySEM and
+ *  Provision. Anything else gets no link. */
 export const hasSkewvoir = (toolType: string): toolType is SkewvoirToolType =>
   (SKEWVOIR_TOOL_TYPES as readonly string[]).includes(toolType)
 

@@ -4,7 +4,10 @@ Spec: docs/datatables/hitachi/meas_hist.txt
 Each row = "장비가 특정 lot에 특정 recipe를 실행한 1회 측정 이력".
 
 Office counterpart: OpenSearch, one alias per tool family — `meas_hist_cdsem`
-and `meas_hist_hvsem`, one document per measurement execution. This is the most
+and `meas_hist_hvsem`, one document per measurement execution. The AMAT
+families have their own pair, `meas_hist_veritysem` / `meas_hist_provision`
+(office 확인 2026-12-07; docs/datatables/{veritysem,provision}/meas_hist.txt),
+written by the office agent's loader under the same mapping and rules. This is the most
 widely read office source in the project (`meas_hist`, `recipe_tat`,
 `fail_issue`, `msr_file`, `lateral_recipe`), so the mock↔office gaps below
 matter well beyond this module.
@@ -44,6 +47,24 @@ Other office properties this mock cannot demonstrate:
 * every mock row carries a nonblank `fab_name`, so the office dirty-data path
   where documents LACK the field — surfacing in the `recipe_names` snapshot as
   `fab_name: ""` ("owner unknown", OFFICE-VERIFY) — never exercises at home.
+
+AMAT rows (`_amat_rows`): a separately seeded block appended last, so the
+Hitachi rows and every fixture downstream of them stay byte-identical. They
+carry the loader's AMAT conventions (03-loader-spec / 01 A 표):
+`recipe_name == full_name ==` the raw `recipe_id` (slashes and all — it is the
+comparison key, so it is never cut), `class_name` = everything before the last
+`/`, `idp_name`/`idw_name` = "" (a Hitachi-only concept), `msr_check` always
+"Yes" (no raw file -> no document) and `meastime` always present. Deliberate
+gaps: the msr shape is OFFICE-VERIFY (the loader uses the raw file/folder stem;
+`<eqp_id>_<lot_id>_<yyyymmdd_HHMMSS>` here only keeps it unique and slash-free),
+and every AMAT tool in the fleet gets rows, whereas the office loader reads only
+`available == "On"` VeritySEM hosts and `data-ip confirmed` Provision hosts.
+
+tool_type=None means the HITACHI PAIR here exactly as at the office, where it
+searches `meas_hist_cdsem,meas_hist_hvsem`: the CD/HV 스큐보아 landing, the
+recipe-search 측정 이력 view and the tttm / lateral_recipe mocks all ask with
+None or a Hitachi family, and must not start seeing AMAT rows. AMAT rows are
+reached by naming the family, or by msr.
 
 Recipe vocabulary: the seeded universe draws from RECIPE_CATALOG (a small,
 fixture-pinned list). Recipe 현황 (recipe_tat / fail_issue) ranks a DIFFERENT,
@@ -117,6 +138,28 @@ RECIPE_CATALOG: dict[str, tuple[str, ...]] = {
     "DEF": ("DEF_REVIEW_001",),
     "EDGE": ("EDGE_PROFILE_001", "EDGE_PROFILE_SCAN_ABC123_STD_00010")
 }
+
+# AMAT recipe ids, shaped like the real ones (docs/datatables/veritysem/
+# recipe_usage.txt): VeritySEM `<TYPE>/<DEVICE>/<LAYER>/<JOB>` plus one id with
+# a different slash count, which the office also has; Provision
+# `<ProductID>/<LayerID>/<RecipeName>`.
+AMAT_RECIPES: dict[str, tuple[str, ...]] = {
+    "veritysem": (
+        "FI/S2/POM/S2_POM",
+        "FI/S2/POM/COMMON",
+        "FI/S3/OTHER/COMMON",
+        "ADI/T5/BL/T5_BL_V2",
+        "AEI/H7/CT/H7_CT_HR",
+        "MON/S2/DAILY",
+    ),
+    "provision": (
+        "P1A/P1A_GT_01_STD/LINE_CD",
+        "P1A/P1A_BL_03_STD/PITCH",
+        "P2B/P2B_CT_02_HR/HOLE_CD",
+        "P2B/P2B_CT_02_HR/HOLE_CD_EDGE",
+    ),
+}
+AMAT_ROWS_PER_TOOL = (6, 14)
 
 NOW = datetime(2026, 5, 10, tzinfo=timezone.utc)
 HISTORY_DAYS = 60
@@ -273,6 +316,10 @@ def _build_row(
     fail_images = int(total_images * fail_ratio / 100)
     fail_ratio = fail_ratio_percent(fail_images, total_images)
 
+    if tool_type not in SEM_TOOL_TYPES:
+        return _amat_row(eqp, tool_type, rng, lot_cd, lot_id, start_time, end_time,
+                         align_fail, total_images, fail_images, fail_ratio)
+
     date_str = end_time.strftime("%Y%m%d")
     # ★ 이 mock 은 여기서 office 와 어긋나 있습니다 (office 확인 2026-08-20,
     # docs/datatables/hitachi/meas_hist.txt 참고). 실데이터는 msr_check 가 2,250,652 건
@@ -325,9 +372,81 @@ def _build_row(
     )
 
 
+def _amat_row(
+    eqp: SemListRow,
+    tool_type: ToolType,
+    rng: random.Random,
+    lot_cd: str,
+    lot_id: str,
+    start_time: datetime,
+    end_time: datetime,
+    align_fail: Literal["Pass", "Fail", "NA"],
+    total_images: int,
+    fail_images: int,
+    fail_ratio: float,
+) -> MeasHistRow:
+    """The AMAT shape of one measurement — see the module docstring. Reached
+    only for AMAT tools, so the Hitachi rng streams never pass through it."""
+    recipe_id = rng.choice(AMAT_RECIPES[tool_type])
+    msr = f"{eqp['eqp_id']}_{lot_id}_{end_time:%Y%m%d_%H%M%S}"
+    return MeasHistRow(
+        id=msr,
+        fac_id=eqp["fac_id"],
+        fab_name=eqp["fab_name"],
+        vendor_nm=eqp["vendor_nm"],
+        eqp_id=eqp["eqp_id"],
+        eqp_ip=eqp["eqp_ip"],
+        eqp_model_cd=eqp["eqp_model_cd"],
+        tool_type=tool_type,
+        lot_cd=lot_cd,
+        lot_id=lot_id,
+        class_name=recipe_id.rsplit("/", 1)[0],
+        recipe_name=recipe_id,
+        full_name=recipe_id,
+        timestamp=end_time.isoformat().replace("+00:00", "Z"),
+        start_time=start_time.isoformat().replace("+00:00", "Z"),
+        end_time=end_time.isoformat().replace("+00:00", "Z"),
+        meastime=int((end_time - start_time).total_seconds()),
+        msr=msr,
+        msr_check="Yes",
+        align_fail=align_fail,
+        total_images=total_images,
+        fail_images=fail_images,
+        fail_ratio=fail_ratio,
+        idp_name="",
+        idw_name="",
+    )
+
+
+def _in_scope(row: MeasHistRow, tool_type: ToolType | None) -> bool:
+    """None = the Hitachi pair, as at the office (module docstring)."""
+    return row["tool_type"] == tool_type if tool_type else row["tool_type"] in SEM_TOOL_TYPES
+
+
+@lru_cache(maxsize=1)
+def _amat_sem_rows() -> tuple[SemListRow, ...]:
+    """VeritySEM / Provision tools with a fab — the ones a loader can place."""
+    return tuple(
+        row for row in get_sem_list()
+        if model_to_tool_type(row["eqp_model_cd"]) in AMAT_RECIPES and row["fab_name"]
+    )
+
+
+@lru_cache(maxsize=1)
+def _amat_rows() -> tuple[MeasHistRow, ...]:
+    rng = random.Random(_seed("meas_hist", "amat", "v1"))
+    rows: list[MeasHistRow] = []
+    for eqp in _amat_sem_rows():
+        for index in range(rng.randint(*AMAT_ROWS_PER_TOOL)):
+            row = _build_row(eqp, rng, index)
+            if row is not None:
+                rows.append(row)
+    return tuple(rows)
+
+
 @lru_cache(maxsize=1)
 def _eligible_sem_rows() -> tuple[SemListRow, ...]:
-    """CD-SEM / HV-SEM 장비만. AMAT 은 measurement 소스가 없다.
+    """CD-SEM / HV-SEM 장비만. AMAT 측정 이력은 `_amat_rows` 가 따로 만든다.
 
     예전에는 `model_to_tool_type(...) is not None` 이었다. 그때는 분류기가
     AMAT 에 None 을 돌려주어 결과가 같았지만, 그것은 의도가 아니라 우연이었다.
@@ -354,6 +473,7 @@ def _all_rows() -> tuple[MeasHistRow, ...]:
     # Appended AFTER the seeded universe, from its own rng: the 600 rows above
     # stay byte-identical (their fixtures and downstream seeds do not move).
     rows.extend(_recipe_status_rows())
+    rows.extend(_amat_rows())
     return tuple(rows)
 
 
@@ -490,7 +610,7 @@ def get_meas_hist(
 
     matched: list[MeasHistRow] = [
         row for row in _all_rows()
-        if (not tool_type or row["tool_type"] == tool_type)
+        if _in_scope(row, tool_type)
         and (not fab_normalized or row["fab_name"].upper() == fab_normalized)
         and (not recipe_name or _matches_recipe(row, recipe_name))
     ]
@@ -673,7 +793,7 @@ def search_meas_hist(
     rows: list[MeasHistRow] = []
     if not out_of_retention:
         for row in _all_rows():
-            if tool_type and row["tool_type"] != tool_type:
+            if not _in_scope(row, tool_type):
                 continue
 
             ts = _row_time(row)
@@ -772,7 +892,7 @@ def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsRes
 
     rows = tuple(
         row for row in _all_rows()
-        if (not tool_type or row["tool_type"] == tool_type)
+        if _in_scope(row, tool_type)
         and start <= _row_time(row) <= end
     )
 
@@ -801,7 +921,10 @@ def find_meas_hist_in_window(eqp_id: str, start: datetime, end: datetime) -> Mea
     ``start``/``end`` are naive KST wall clock; rows carry it with a Z tag,
     like every other row here (the office's KST-wearing-UTC convention).
     """
-    eqp = next((row for row in _eligible_sem_rows() if row["eqp_id"] == eqp_id), None)
+    eqp = next(
+        (row for row in (*_eligible_sem_rows(), *_amat_sem_rows()) if row["eqp_id"] == eqp_id),
+        None,
+    )
     if eqp is None:
         return MeasHistWindowRows(rows=[], capped=False)
     rows: list[MeasHistRow] = []

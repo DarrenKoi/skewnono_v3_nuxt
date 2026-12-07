@@ -2,6 +2,8 @@ import type { MeasHistFacetValue, MeasHistRow } from '~/composables/useMeasHistA
 import {
   buildCascadedOptions,
   CATEGORY_TO_TOOL_TYPE,
+  landingCategories,
+  landingToolType,
   pruneCascadedFilters,
   reconcileCascadedFilters,
   type SkewvoirCategory
@@ -49,16 +51,20 @@ export interface MeasHistFilterOptions {
 
 const PAGE_SIZE = 50
 
-// `toolType` keys the session state and NOTHING else — it never reaches
-// buildParams. The search itself still always spans both SEM families unless
-// the 카테고리 filter narrows it (the per-route tool type only scopes the
-// workspace shell — recent items, selection — not the search itself). It is
-// taken here for the same reason useSkewvoirSearchSelection takes it: the
-// CD-SEM and HV-SEM landings are separate screens, and arriving at one should
-// not show a session the user built on the other.
+// `toolType` keys the session state. On a Hitachi landing it never reaches
+// buildParams: the search spans both Hitachi families unless the 카테고리
+// filter narrows it (the per-route tool type only scopes the workspace shell
+// — recent items, selection — not the search itself). It is taken here for the
+// same reason useSkewvoirSearchSelection takes it: the CD-SEM and HV-SEM
+// landings are separate screens, and arriving at one should not show a session
+// the user built on the other. On an AMAT landing it DOES scope the search and
+// the facets: VeritySEM and Provision each have their own index and are
+// searched alone (landingToolType).
 export const useMeasHistSearch = (toolType: MeasHistToolType) => {
   const { searchMeasHist } = useMeasHistApi()
-  const { facets, pending: facetsPending, error: facetsError, known, anchor, retentionDays } = useMeasHistFacets()
+  const pinnedToolType = landingToolType(toolType)
+  const offeredCategories = landingCategories(toolType)
+  const { facets, pending: facetsPending, error: facetsError, known, anchor, retentionDays } = useMeasHistFacets(pinnedToolType)
   // Fleet table powering the dropdown cascade. Shares the app-wide 'sem-list'
   // cache; an empty list just degrades the cascade to un-narrowed options.
   const { data: semRows } = useSemList()
@@ -125,7 +131,8 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
     const cascaded = buildCascadedOptions(
       { model: facets.value.model, eq: facets.value.eq },
       semRows.value,
-      { fab: filters.value.fab, category: filters.value.category, model: filters.value.model }
+      { fab: filters.value.fab, category: filters.value.category, model: filters.value.model },
+      offeredCategories
     )
     return { fab: facets.value.fab, ...cascaded }
   })
@@ -197,14 +204,15 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
     const p = parsed.value
     const { start: from, end: to } = resolvedRange.value
 
-    // Exactly one 카테고리 pick scopes to that index; zero or both means the
-    // backend searches meas_hist_cdsem AND meas_hist_hvsem together.
+    // An AMAT landing is pinned to its own index. On a Hitachi landing exactly
+    // one 카테고리 pick scopes to that index; zero or both means the backend
+    // searches meas_hist_cdsem AND meas_hist_hvsem together.
     const pickedTools = filters.value.category
       .map(category => CATEGORY_TO_TOOL_TYPE[category as SkewvoirCategory])
       .filter(Boolean)
 
     return {
-      toolType: pickedTools.length === 1 ? pickedTools[0] : undefined,
+      toolType: pinnedToolType ?? (pickedTools.length === 1 ? pickedTools[0] : undefined),
       fab: filters.value.fab,
       model: filters.value.model,
       eq: union(filters.value.eq, p.eq),

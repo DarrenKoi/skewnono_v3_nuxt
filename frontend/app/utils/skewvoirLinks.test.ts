@@ -52,9 +52,11 @@ test('omits absent parts so the URL stays clean', () => {
   assert.deepEqual(skewvoirSearchRoute('hv-sem', {}).query, {})
 })
 
-test('only the two SEM families have 스큐보아', () => {
+test('every family with a measurement-history index has 스큐보아', () => {
   assert.equal(hasSkewvoir('cd-sem'), true)
-  assert.equal(hasSkewvoir('provision'), false)
+  assert.equal(hasSkewvoir('veritysem'), true)
+  assert.equal(hasSkewvoir('provision'), true)
+  assert.equal(hasSkewvoir('afm'), false)
 })
 
 test('maps a measurement row to the selection used by search and analysis links', () => {
@@ -99,8 +101,15 @@ test('analysis links use the requested SEM family path', () => {
   assert.equal(skewvoirAnalysisRouteForRow('hv-sem', { ...row, tool_type: 'hv-sem' })?.path, '/ebeam/hv-sem/skewvoir/analysis')
 })
 
+test('analysis links keep an AMAT family in the path', () => {
+  assert.equal(
+    skewvoirAnalysisRouteForRow('provision', { ...row, tool_type: 'provision' })?.path,
+    '/ebeam/provision/skewvoir/analysis'
+  )
+})
+
 test('analysis links reject tool families without skewvoir', () => {
-  assert.equal(skewvoirAnalysisRouteForRow('provision', row), null)
+  assert.equal(skewvoirAnalysisRouteForRow('afm', row), null)
 })
 
 test('analysis links read back as a single-MSR selection', () => {

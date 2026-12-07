@@ -5,6 +5,10 @@
 - `GET /api/msr-file`, `POST /api/msr-files`: 구현완료 — meas_hist 문서의
   `minio_pkl` 경로에서 후처리 pickle을 읽어 계약 형태로 정규화합니다. 사내
   데이터 검증 전입니다.
+- AMAT (2026-12-07): 부모 문서 조회가 VeritySEM · Provision index 까지 봅니다
+  (`MSR_INDICES`). AMAT 의 `minio_pkl` 도 같은 PREFIX 상대 key(`amat_sem/...`)
+  라 경로 분기는 없습니다. AMAT 전용 각도 · 비율 parameter 의 단위 규칙과 die 위
+  점 배치는 office 좌표 확인 뒤의 일입니다.
 
 ## Rules
 

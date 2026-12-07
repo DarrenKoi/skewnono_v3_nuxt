@@ -60,6 +60,7 @@ from typing import Any
 
 from backend.ebeam._office_meas_hist import (
     ALL_INDICES as _ALL_INDICES,
+    MSR_INDICES as _MSR_INDICES,
     msr_clause as _msr_clause,
     search as _os_search,
     text as _text,
@@ -143,7 +144,12 @@ def _float_list(value: Any) -> list[float]:
 
 
 def _find_parent(msr: str) -> dict[str, Any] | None:
-    """The meas_hist _source for this MSR — searched across BOTH aliases.
+    """The meas_hist _source for this MSR — searched across every alias.
+
+    Hitachi (cdsem/hvsem) and AMAT (veritysem/provision, office 확인
+    2026-12-07) alike: the AMAT loader writes ``minio_pkl`` in the same
+    PREFIX-relative form (``amat_sem/...``), so the fetch below needs no
+    family branch.
 
     Matching goes through the shared msr_clause because the id lives in the
     ``msr`` field on some documents and only in ``_id`` on others. Querying the
@@ -157,7 +163,7 @@ def _find_parent(msr: str) -> dict[str, Any] | None:
         "query": {"bool": {"filter": [clause]}},
         "size": 1,
     }
-    hits = _os_search(_ALL_INDICES).search_raw(body).get("hits", {}).get("hits", [])
+    hits = _os_search(_MSR_INDICES).search_raw(body).get("hits", {}).get("hits", [])
     return hits[0].get("_source", {}) if hits else None
 
 

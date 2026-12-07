@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildCascadedOptions,
+  landingCategories,
+  landingToolType,
   pruneCascadedFilters,
   reconcileCascadedFilters
 } from './measHistCascade.ts'
@@ -193,4 +195,27 @@ test('the fleet join tolerates the two backends disagreeing on fab casing', () =
   const upper = buildCascadedOptions(facets, rows, { fab: ['M16A'], category: [], model: [] })
   assert.deepEqual(upper.model.map(o => o.value), ['TP2000'])
   assert.deepEqual(upper.eq.map(o => o.value), ['EQP2'])
+})
+
+test('an AMAT landing offers and pins only its own family', () => {
+  assert.equal(landingToolType('veritysem'), 'veritysem')
+  assert.equal(landingToolType('provision'), 'provision')
+  // Hitachi landings are not pinned: the 카테고리 picks decide there.
+  assert.equal(landingToolType('cd-sem'), undefined)
+  assert.equal(landingToolType('hv-sem'), undefined)
+  assert.deepEqual(landingCategories('hv-sem'), ['CD-SEM', 'HV-SEM'])
+
+  // The AMAT landing's facets hold only that family's models (tool_type=veritysem).
+  const facets = {
+    model: [{ value: 'VERITYSEM_4', count: 3 }, { value: 'VERITYSEM_5', count: 2 }],
+    eq: [{ value: 'VCD1', count: 3 }, { value: 'VCD2', count: 2 }]
+  }
+  const rows = [sem('VCD1', 'VERITYSEM_4', 'M16A'), sem('VCD2', 'VERITYSEM_5', 'R3')]
+  const offered = landingCategories('veritysem')
+  const r = buildCascadedOptions(facets, rows, NO_PICKS, offered)
+  assert.deepEqual(r.category, [{ value: 'VeritySEM', count: 5 }])
+  // Picking the family keeps every model and tool rather than emptying them.
+  const picked = buildCascadedOptions(facets, rows, { ...NO_PICKS, category: ['VeritySEM'] }, offered)
+  assert.deepEqual(picked.model.map(o => o.value), ['VERITYSEM_4', 'VERITYSEM_5'])
+  assert.deepEqual(picked.eq.map(o => o.value), ['VCD1', 'VCD2'])
 })

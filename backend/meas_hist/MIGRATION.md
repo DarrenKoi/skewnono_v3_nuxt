@@ -20,6 +20,14 @@
   sidebar's selection down to `useFabRoute().primaryFab` before calling
   `/api/meas-hist` — intentional for Phase 1, revisit only if Phase B widens
   this endpoint too.
+- AMAT (2026-12-07): `tool_type=veritysem` / `provision` reads
+  `meas_hist_veritysem` / `meas_hist_provision` alone; `find_meas_hist_by_msr`
+  and `/meas-hist/window` read all four aliases (`MSR_INDICES`) and recover the
+  family from each hit's `_index`. `tool_type=None` stays the Hitachi pair —
+  do not widen it: the CD/HV 스큐보아 landings and recipe-search 측정 이력 must
+  not list AMAT rows. Schema: `docs/datatables/veritysem/meas_hist.txt`. After
+  copying, the `__main__` smoke prints one page per AMAT family and checks that
+  a bare msr lookup comes back with that family.
 - Definition of done: the Verify command at the bottom is green.
 
 ## Endpoint: GET /api/meas-hist
