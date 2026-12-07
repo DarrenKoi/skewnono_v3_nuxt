@@ -536,7 +536,8 @@ def find_meas_hist_in_window(eqp_id: str, start: datetime, end: datetime) -> Mea
         "sort": [{_TIME_F: {"order": "asc"}}],
         "track_total_hits": True,
     }
-    # All four aliases: the AMAT H/W 관리 tabs ask the same question.
+    # All four aliases: eqp_id already picks one tool, so an AMAT tool resolves
+    # too (only the Hitachi H/W 관리 tab calls this today).
     result = _os_search(_MSR_INDICES).search_raw(body)
     return MeasHistWindowRows(rows=_rows(result, None), capped=_total(result) > _WINDOW_SIZE)
 

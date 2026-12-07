@@ -16,6 +16,7 @@
 | 2 | [02-raw-data-search.md](02-raw-data-search.md) | FTP 원시 파일을 찾아 형식을 확인하는 작업 + 답안지 |
 | 3 | [03-loader-spec.md](03-loader-spec.md) | 확인이 끝난 뒤 만들 적재기의 출력 규격 |
 | 4 | [04-loader-checklist.md](04-loader-checklist.md) | 적재기를 만들면서 · 만든 뒤 확인할 항목과 회신 답안지 |
+| 5 | [05-home-connection-check.md](05-home-connection-check.md) | Home 연결(측정 이력 · 스큐보아) 뒤 Office 에서 확인할 항목과 회신 답안지 |
 | - | [reply-log.md](reply-log.md) | 받은 회신 원문과 home 이 반영한 내용 |
 
 02 의 답이 오기 전에는 03 을 구현하지 않습니다. 03 의 이름 · 경로는 **제안**이며 02 의 답으로

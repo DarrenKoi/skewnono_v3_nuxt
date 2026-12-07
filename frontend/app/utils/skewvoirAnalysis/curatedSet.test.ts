@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet } from './curatedSet.ts'
+import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet, unresolvedPicks } from './curatedSet.ts'
 
 interface MeasHistRowFixture { msr: string, msr_check: 'Yes' | 'No' }
 
@@ -174,4 +174,13 @@ test('setComparedMembers: in set scope, included members that are in the set fil
   assert.deepEqual(setComparedMembers(['M1', 'M3'], loaded, 'set'), ['M1', 'M3'])
   // Single scope has no set files: the focus is all there is.
   assert.deepEqual(setComparedMembers(['FOCUS'], new Set(), 'single'), ['FOCUS'])
+})
+
+test('unresolvedPicks asks once for each pick the history lacks', () => {
+  const known = new Set(['M-RECENT'])
+  assert.deepEqual(
+    unresolvedPicks(['M-OLD', null, 'M-RECENT', 'M-OLD', '', 'M-TRIED'], known, new Set(['M-TRIED'])),
+    ['M-OLD']
+  )
+  assert.deepEqual(unresolvedPicks(['M-RECENT'], known, new Set()), [])
 })

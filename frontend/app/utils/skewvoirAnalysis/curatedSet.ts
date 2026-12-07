@@ -106,6 +106,21 @@ export const resolveSetRows = <T>(
     .filter((r): r is T => r != null)
     .slice(0, TREND_LIMIT)
 
+/** URL picks (focus + set) the loaded history has no row for and that were not
+ *  looked up yet — the ids to resolve one by one.
+ *
+ *  The loaded history is the 측정 이력 window (30 days), but the search a pick
+ *  came from spans the whole 60-day retention, so a hand-picked measurement
+ *  from days 31–60 used to fall out of the set silently. Each id is asked for
+ *  once: an id that still has no row after its lookup is a genuinely unknown
+ *  msr, and asking again on every re-render would only repeat the miss. */
+export const unresolvedPicks = (
+  picks: readonly (string | null | undefined)[],
+  known: ReadonlySet<string>,
+  tried: ReadonlySet<string>
+): string[] =>
+  [...new Set(picks.filter((id): id is string => !!id && !known.has(id) && !tried.has(id)))]
+
 /** How many RESOLVABLE picks the TREND_LIMIT cap left out of the set. Unknown
  *  ids are not counted — those are a different fact (not in the search window),
  *  and the cap is the one that drops real measurements without saying so. */

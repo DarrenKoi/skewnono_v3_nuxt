@@ -27,7 +27,8 @@ import {
   type TrendPoint
 } from '~/utils/skewvoirAnalysis/timeSeries'
 import { splitBaseline } from '~/utils/skewvoirAnalysis/baselineCompare'
-import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet } from '~/utils/skewvoirAnalysis/curatedSet'
+import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
+import { landingToolType } from '~/utils/measHistCascade'
 import { cacheFocusFile, isFocusStillCurrent, lookupFocusFile } from '~/utils/skewvoirAnalysis/focusCache'
 import { focusIdentityFromRow } from '~/utils/skewvoirAnalysis/routeQuery'
 import { toggleKey, siteKey } from '~/utils/mpSelection'
@@ -41,7 +42,7 @@ import { SK_SITE, SK_SITE_OVERFLOW } from '~/utils/chartPalette'
 // The active parameter is the URL `mp`. The trend fetch is lazy (only on the
 // Time-Series view) so the Dashboard never pays for the set fan-out.
 export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
-  const { fetchMeasHist } = useMeasHistApi()
+  const { fetchMeasHist, searchMeasHist } = useMeasHistApi()
   const { fetchMsrFile, fetchMsrFiles } = useMsrFileApi()
 
   // Active scoring method + thresholds for every anomaly verdict. Range is the
@@ -99,17 +100,52 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     }
   }, { immediate: true })
 
-  // Both families' rows, primary first. Everything that resolves an msr to its
-  // history row (focus, curated set, picker candidates) reads THIS list.
+  // Rows for URL picks older than the 30-day history above — looked up one by
+  // one through the search endpoint, which spans the full retention (see
+  // unresolvedPicks). Filled by the watcher below focusMsr.
+  const pickedRows = ref<MeasHistRow[]>([])
+  const pickedTried = new Set<string>()
+  const pickedPending = ref(false)
+
+  // Both families' rows, primary first, then the individually resolved picks.
+  // Everything that resolves an msr to its history row (focus, curated set,
+  // picker candidates) reads THIS list.
   const allRows = computed<MeasHistRow[]>(() => {
     const other = otherHist.value?.rows ?? []
-    return other.length ? [...rows.value, ...other] : rows.value
+    const base = other.length ? [...rows.value, ...other] : rows.value
+    if (!pickedRows.value.length) return base
+    const seen = new Set(base.map(r => r.msr))
+    return [...base, ...pickedRows.value.filter(r => !seen.has(r.msr))]
   })
 
   // The URL-pinned focus msr, independent of whether meas_hist has a matching
   // row (a deep-link msr may not) — the reliable "which chip is active" key
   // for the focus-switcher chip strip.
   const focusMsr = computed<string | null>(() => ws.selection.value?.msr ?? null)
+
+  // Resolve the picks the history does not hold. Waits for the primary history
+  // (otherwise every pick looks unresolved). No tool_type on a Hitachi landing
+  // = both Hitachi families, matching the search the picks came from; an AMAT
+  // landing is pinned to its own family.
+  watch([() => ws.msrList.value, focusMsr, allRows, histStatus], async () => {
+    if (histStatus.value !== 'success') return
+    const missing = unresolvedPicks(
+      [focusMsr.value, ...ws.msrList.value],
+      new Set(allRows.value.map(r => r.msr)),
+      pickedTried
+    )
+    if (!missing.length) return
+    for (const id of missing) pickedTried.add(id)
+    pickedPending.value = true
+    try {
+      const res = await searchMeasHist({ toolType: landingToolType(ws.toolType), msr: missing, limit: missing.length })
+      pickedRows.value = [...pickedRows.value, ...res.rows]
+    } catch {
+      // Same as before this lookup existed: an unresolved pick drops out of the set.
+    } finally {
+      pickedPending.value = false
+    }
+  }, { immediate: true })
   const focusRow = computed<MeasHistRow | null>(() =>
     allRows.value.find(r => r.msr === focusMsr.value) ?? null
   )
@@ -566,7 +602,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   const setColdLoading = computed(() => isSetColdLoading({
     wantSet: wantSet.value,
     loaded: setFiles.value.size,
-    historyPending: histStatus.value === 'pending',
+    historyPending: histStatus.value === 'pending' || pickedPending.value,
     filesPending: setPending.value
   }))
 
