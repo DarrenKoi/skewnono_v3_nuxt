@@ -266,7 +266,14 @@ def _family_anchor(index: str):
     def latest() -> datetime:
         aggs = {"max_ts": {"max": {"field": _TIME_F}}}
         value = _aggregate(index, aggs, None).get("max_ts", {}).get("value_as_string")
-        return _parse_dt(value) if value else get_anchor_time()
+        if not value:
+            return get_anchor_time()
+        latest_ts = _parse_dt(value)
+        # Range bounds go out at whole seconds (_ts); a fractional max would
+        # sit just past `lte` and drop the newest row. Round up instead.
+        if latest_ts.microsecond:
+            latest_ts = latest_ts.replace(microsecond=0) + timedelta(seconds=1)
+        return latest_ts
 
     latest.__name__ = f"anchor_{index}"
     return _ttl_cache(latest)

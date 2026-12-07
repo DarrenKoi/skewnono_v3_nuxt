@@ -152,3 +152,13 @@ def test_mock_no_tool_type_stays_the_hitachi_pair():
     assert {r["tool_type"] for r in mock.get_meas_hist()["rows"]} <= {"cd-sem", "hv-sem"}
     models = {f["value"] for f in mock.get_meas_hist_facets()["model"]}
     assert not any(m.startswith(("VERITY", "PROVISION")) for m in models)
+
+
+def test_office_amat_anchor_rounds_a_fractional_max_up(monkeypatch):
+    """The ceiling is sent at whole seconds; a .500 max must not fall past it."""
+    monkeypatch.setattr(
+        office_example, "_aggregate",
+        lambda *_a: {"max_ts": {"value_as_string": "2026-12-07T09:00:00.500"}},
+    )
+    anchor = office_example._family_anchor("meas_hist_provision")()
+    assert office_example._ts(anchor) == "2026-12-07T09:00:01"
