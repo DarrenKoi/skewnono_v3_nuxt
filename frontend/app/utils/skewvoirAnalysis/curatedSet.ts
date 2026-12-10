@@ -134,17 +134,18 @@ export type SetLoadIssue = 'lookup-failed' | 'history-missing' | 'files-failed' 
 export const setLoadIssues = (input: {
   /** URL `msrs` ids with no history row. */
   unresolved: number
+  /** How many of those are unresolved because their lookup request failed. */
+  failed: number
   /** Set rows resolved (capped at TREND_LIMIT). */
   resolved: number
   /** Resolved rows whose file is loaded. */
   loaded: number
-  /** The pick lookup request failed. */
-  lookupFailed: boolean
   /** The msr_file batch request failed. */
   filesFailed: boolean
 }): SetLoadIssue[] => {
   const issues: SetLoadIssue[] = []
-  if (input.unresolved > 0) issues.push(input.lookupFailed ? 'lookup-failed' : 'history-missing')
+  if (input.failed > 0) issues.push('lookup-failed')
+  if (input.unresolved > input.failed) issues.push('history-missing')
   if (input.filesFailed) issues.push('files-failed')
   else if (input.resolved > input.loaded) issues.push('files-missing')
   return issues

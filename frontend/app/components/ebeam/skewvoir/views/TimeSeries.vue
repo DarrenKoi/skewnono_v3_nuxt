@@ -222,7 +222,7 @@
         </template>
 
         <AppLoadingState
-          v-if="analysis.setPending.value"
+          v-if="analysis.setBusy.value"
           variant="inline"
           class="h-72"
           title="추이 데이터를 불러오는 중입니다."
@@ -395,14 +395,15 @@ const stageCounts = computed(() => {
 // One alert per stage that lost members. A request that FAILED carries a retry;
 // one that answered without the member does not — asking again repeats the miss.
 const issueAlerts = computed(() => props.analysis.setIssues.value.map((kind) => {
-  const unresolved = props.analysis.setUnresolvedCount.value
+  const failed = props.analysis.setLookupFailedCount.value
+  const notFound = props.analysis.setUnresolvedCount.value - failed
   const counts = stageCounts.value
   switch (kind) {
     case 'lookup-failed':
       return {
         kind,
         icon: 'i-lucide-search-x',
-        title: `선택한 측정 ${unresolved}개의 이력 조회에 실패했습니다.`,
+        title: `선택한 측정 ${failed}개의 이력 조회에 실패했습니다.`,
         description: `이력 조회 요청이 실패했습니다 · ${counts}`,
         retry: props.analysis.retryPicks
       }
@@ -410,7 +411,7 @@ const issueAlerts = computed(() => props.analysis.setIssues.value.map((kind) => 
       return {
         kind,
         icon: 'i-lucide-search-x',
-        title: `선택한 측정 ${unresolved}개의 이력을 찾지 못했습니다.`,
+        title: `선택한 측정 ${notFound}개의 이력을 찾지 못했습니다.`,
         description: `보관 기간이 지났거나 없는 MSR ID입니다 · ${counts}`,
         retry: null
       }
@@ -499,6 +500,14 @@ const blocked = computed<{ title: string, hint: string }>(() => {
   if (lost && integrity.value.loaded < 2) {
     return { title: lost.title, hint: stageCounts.value }
   }
+  // Files loaded, and none of them has a value to draw for this parameter:
+  // the selection is not short, so "add measurements" would be wrong again.
+  if (comparableCount.value === 0 && integrity.value.loaded >= 2) {
+    return {
+      title: `불러온 측정 ${integrity.value.loaded}개에 ${props.analysis.activeParamLabel.value} 측정값이 없습니다.`,
+      hint: stageCounts.value
+    }
+  }
   if (comparableCount.value !== 1) {
     return { title: '비교할 측정을 추가하세요.', hint: '' }
   }
@@ -528,7 +537,7 @@ const blocked = computed<{ title: string, hint: string }>(() => {
 const hasComparableSetData = computed(() => comparableCount.value >= 2)
 
 const lensTabsVisible = computed(() =>
-  !props.analysis.setPending.value && hasComparableSetData.value
+  !props.analysis.setBusy.value && hasComparableSetData.value
 )
 
 // Views whose numbers are attributed to a tool: the skew lens (every row is a

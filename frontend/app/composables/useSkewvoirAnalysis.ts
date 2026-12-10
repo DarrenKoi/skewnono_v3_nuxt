@@ -181,7 +181,10 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
       for (const id of missing) pickedPending.value.delete(id)
     }
   }
-  watch([() => ws.msrList.value, focusMsr], lookupPicks, { immediate: true })
+  // Watched as a joined string: every URL write (axis, parameter, lens) hands
+  // out a fresh `msrList` array, and waking on identity would silently re-ask
+  // for failed ids — and re-hold the batch — on each of them.
+  watch([() => ws.msrList.value.join('|'), focusMsr], lookupPicks, { immediate: true })
   const focusRow = computed<MeasHistRow | null>(() =>
     allRows.value.find(r => r.msr === focusMsr.value) ?? null
   )
@@ -745,20 +748,27 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // requested / resolved / loaded counts + the confounding recipe count.
   const integrity = computed(() => setIntegrity(ws.msrList.value, trendRowInputs.value, setFiles.value))
 
-  // URL picks with no history row from any source.
-  const setUnresolvedCount = computed(() =>
-    ws.msrList.value.filter(id => !setHistoryByMsr.value.has(id)).length
+  // URL picks with no history row from any source, and how many of those
+  // are missing because their lookup request failed (the rest were answered).
+  const unresolvedIds = computed(() => ws.msrList.value.filter(id => !setHistoryByMsr.value.has(id)))
+  const setUnresolvedCount = computed(() => unresolvedIds.value.length)
+  const setLookupFailedCount = computed(() =>
+    unresolvedIds.value.filter(id => pickedFailed.value.has(id)).length
   )
+
+  // A lookup or a batch is out for the CURRENT set. Wider than `setPending`:
+  // during a lookup the batch is held, so that flag alone reads "settled".
+  const setBusy = computed(() => picksResolving.value || setPending.value)
 
   // Where the set lost members (setLoadIssues). Empty while anything is still
   // in flight: a count taken mid-load accuses a request that has not answered.
-  const setIssues = computed(() => (picksResolving.value || setPending.value)
+  const setIssues = computed(() => setBusy.value
     ? []
     : setLoadIssues({
         unresolved: setUnresolvedCount.value,
         resolved: integrity.value.resolved,
         loaded: integrity.value.loaded,
-        lookupFailed: lookupFailed.value,
+        failed: setLookupFailedCount.value,
         filesFailed: setError.value
       }))
 
@@ -901,6 +911,8 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     retryPicks: lookupPicks,
     setIssues,
     setUnresolvedCount,
+    setLookupFailedCount,
+    setBusy,
     setOverflowCount,
     activeParam,
     activeParamLabel,

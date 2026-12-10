@@ -188,17 +188,20 @@ test('unresolvedPicks asks once for each pick the history lacks', () => {
 // The office report this guards: 7 picked, none resolved, and the panel said
 // "비교할 측정을 추가하세요" — an instruction, where the fact was a failed stage.
 test('setLoadIssues names the stage a set was lost at', () => {
-  const clean = { unresolved: 0, resolved: 7, loaded: 7, lookupFailed: false, filesFailed: false }
+  const clean = { unresolved: 0, failed: 0, resolved: 7, loaded: 7, filesFailed: false }
   assert.deepEqual(setLoadIssues(clean), [])
   // Picks the search answered for and did not find.
   assert.deepEqual(setLoadIssues({ ...clean, unresolved: 7, resolved: 0, loaded: 0 }), ['history-missing'])
   // The search itself failed: not the same fact as "not found".
   assert.deepEqual(
-    setLoadIssues({ ...clean, unresolved: 7, resolved: 0, loaded: 0, lookupFailed: true }),
+    setLoadIssues({ ...clean, unresolved: 7, failed: 7, resolved: 0, loaded: 0 }),
     ['lookup-failed']
   )
-  // A failed lookup that the cached history covered anyway is not an issue.
-  assert.deepEqual(setLoadIssues({ ...clean, lookupFailed: true }), [])
+  // One confirmed miss and one failed request are two facts, not two failures.
+  assert.deepEqual(
+    setLoadIssues({ ...clean, unresolved: 2, failed: 1, resolved: 0, loaded: 0 }),
+    ['lookup-failed', 'history-missing']
+  )
   // The batch request failed vs. the batch answered short.
   assert.deepEqual(setLoadIssues({ ...clean, loaded: 0, filesFailed: true }), ['files-failed'])
   assert.deepEqual(setLoadIssues({ ...clean, loaded: 5 }), ['files-missing'])
