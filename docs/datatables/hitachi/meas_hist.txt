@@ -181,6 +181,8 @@ Field(mapping) -> Type: 설명
   recipe_name   -> text: 집계는 recipe_name.keyword 사용
   start_time    -> date: 측정 시작 시각
   timestamp     -> date: 측정 대표 시각. 기간(range) 필터/일자 histogram/anchor 기준
+                   초 아래 자리 없음(초 단위) — office 확인 2026-12-10, cdsem/hvsem 최신 각 200건 표본.
+                   그래서 검색 창의 상한을 초 단위로 내보내도 가장 최근 문서가 빠지지 않습니다.
   total_images  -> float
 
 사무실 사용 주의사항

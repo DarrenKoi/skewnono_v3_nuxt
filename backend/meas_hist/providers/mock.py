@@ -32,6 +32,9 @@ Other office properties this mock cannot demonstrate:
 * timestamps are offset-less KST wall clock, treated as UTC consistently
   throughout — range filters, day histograms (no `time_zone`), and the max-
   timestamp anchor all operate on the same values.
+* Hitachi timestamps carry no sub-second digits (office 확인 2026-12-10, latest
+  200 documents of each alias), as here — so a whole-second range ceiling never
+  drops the newest document. AMAT anchors can be fractional and are rounded up.
 * the date-picker ceiling is the anchor = max(timestamp) across BOTH aliases —
   the latest data date, not wall clock — and recipe_tat and fail_issue share one
   cached anchor so the recipe-status tabs always agree on 데이터 기준 날짜.
