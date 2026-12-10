@@ -27,7 +27,7 @@ import {
   type TrendPoint
 } from '~/utils/skewvoirAnalysis/timeSeries'
 import { splitBaseline } from '~/utils/skewvoirAnalysis/baselineCompare'
-import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
+import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
 import { landingToolType } from '~/utils/measHistCascade'
 import { cacheFocusFile, isFocusStillCurrent, lookupFocusFile } from '~/utils/skewvoirAnalysis/focusCache'
 import { focusIdentityFromRow } from '~/utils/skewvoirAnalysis/routeQuery'
@@ -52,10 +52,12 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   const histKey = `skewvoir-meas-hist:${ws.toolType}`
 
-  // Shares the search landing's cached meas-hist payload (same key). `status`
-  // is read (not just `data`) because the curated set cannot even be NAMED
-  // until this answers — see setColdLoading below.
-  const { data: hist, status: histStatus } = useAsyncData<MeasHistResponse>(
+  // Shares the search landing's cached meas-hist payload (same key). It is the
+  // picker's candidate pool and a fallback for the pick lookup below — never
+  // the thing a selected msr must be found in. It holds the latest N rows of
+  // one family (10,000 at the office), so a set resolved against it lost every
+  // pick outside that slice, and a slow or failed fetch blocked the whole set.
+  const { data: hist } = useAsyncData<MeasHistResponse>(
     histKey,
     () => fetchMeasHist({ toolType: ws.toolType }),
     {
@@ -66,16 +68,13 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   const rows = computed<MeasHistRow[]>(() => hist.value?.rows ?? [])
 
-  // The OTHER SEM family's history, fetched lazily the first time the URL set
-  // holds an msr the primary family cannot resolve. Search spans both families,
-  // so a curated set may legitimately mix them — the analysis resolves against
-  // both instead of excluding the other family's picks (the old behavior, which
-  // surfaced as a "이 장비군 검색 결과에 없어 제외되었습니다" alert). Only
-  // CD-SEM/HV-SEM have a pair (otherSemFamily); an AMAT family has none, so this
-  // whole second fetch never fires for it — the old ternary silently paired
-  // every non-CD-SEM family (veritysem, provision, ...) with 'cd-sem'.
+  // The OTHER SEM family's history — picker candidates only, fetched lazily the
+  // first time a looked-up pick turns out to belong to that family (search
+  // spans both, so a curated set may legitimately mix them). Only CD-SEM/HV-SEM
+  // have a pair (otherSemFamily); an AMAT family has none, so this never fires
+  // for it.
   const otherToolType: MeasHistToolType | null = otherSemFamily(ws.toolType)
-  const { data: otherHist, status: otherHistStatus, execute: loadOtherHist } = useAsyncData<MeasHistResponse>(
+  const { data: otherHist, execute: loadOtherHist } = useAsyncData<MeasHistResponse>(
     `skewvoir-meas-hist:${otherToolType ?? 'none'}`,
     () => fetchMeasHist({ toolType: otherToolType as MeasHistToolType }),
     {
@@ -85,89 +84,104 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     }
   )
 
-  // One-shot trigger: fires only once the PRIMARY history has answered (an
-  // empty primary list would otherwise call every id unresolved and fetch the
-  // other family on every screen), and never re-fires after it has fired. Never
-  // fires at all when the family has no pair (otherToolType is null) — there is
-  // no "other family" to resolve unmatched picks against.
-  const otherHistWanted = ref(false)
-  watch([() => ws.msrList.value, rows], ([list, primary]) => {
-    if (otherToolType === null || otherHistWanted.value || primary.length === 0) return
-    const known = new Set(primary.map(r => r.msr))
-    if (list.some(id => !known.has(id))) {
-      otherHistWanted.value = true
-      loadOtherHist()
-    }
-  }, { immediate: true })
-
-  // Rows for URL picks older than the 30-day history above — looked up one by
-  // one through the search endpoint, which spans the full retention (see
-  // unresolvedPicks). Filled by the watcher below focusMsr.
+  // The URL picks' own history rows, asked for BY ID through the search
+  // endpoint (full retention, both Hitachi families) — see unresolvedPicks.
   const pickedRows = ref<MeasHistRow[]>([])
-  // Ids asked for and ANSWERED (found or not). A failed request is not an
-  // answer: its ids leave this set so the next change retries them.
+  const pickFallbacks = ref(new Map<string, MeasHistRow>())
+  // Failed IDs leave the tried set so the next selection change or retry can ask again.
   const pickedTried = new Set<string>()
-  // In-flight lookups, counted rather than flagged: two overlapping lookups
-  // must not let the first one to finish declare the wait over.
-  const pickedInFlight = ref(0)
+  const pickedFailed = ref(new Set<string>())
+  const pickedPending = ref(new Set<string>())
+  const historyRows = computed(() => [...rows.value, ...(otherHist.value?.rows ?? [])])
 
-  // Both families' rows, primary first, then the individually resolved picks.
-  // Everything that resolves an msr to its history row (focus, curated set,
-  // picker candidates) reads THIS list.
+  // The histories, with each looked-up pick's own row taking the place of the
+  // history's copy (the exact answer for that id is what the file batch should
+  // be built from), then the picks no history holds. Everything that resolves
+  // an msr to its history row (focus, curated set, picker candidates) reads
+  // THIS list.
   const allRows = computed<MeasHistRow[]>(() => {
-    const other = otherHist.value?.rows ?? []
-    const base = other.length ? [...rows.value, ...other] : rows.value
+    const base = historyRows.value
     if (!pickedRows.value.length) return base
-    const seen = new Set(base.map(r => r.msr))
-    return [...base, ...pickedRows.value.filter(r => !seen.has(r.msr))]
+    const picked = new Map(pickedRows.value.map(r => [r.msr, r]))
+    const seen = new Set<string>()
+    const merged = base.map((r) => {
+      seen.add(r.msr)
+      return picked.get(r.msr) ?? r
+    })
+    return [...merged, ...pickedRows.value.filter(r => !seen.has(r.msr))]
   })
-
-  // The rows the URL picks resolve against are still arriving: the primary
-  // history, the other family's (when it was asked for), or a pick lookup.
-  const picksResolving = computed(() =>
-    histStatus.value === 'pending'
-    || otherHistStatus.value === 'pending'
-    || pickedInFlight.value > 0
-  )
 
   // The URL-pinned focus msr, independent of whether meas_hist has a matching
   // row (a deep-link msr may not) — the reliable "which chip is active" key
   // for the focus-switcher chip strip.
   const focusMsr = computed<string | null>(() => ws.selection.value?.msr ?? null)
 
-  // Resolve the picks the history does not hold. Waits for the primary history
-  // (otherwise every pick looks unresolved). No tool_type on a Hitachi landing
-  // = both Hitachi families, matching the search the picks came from; an AMAT
-  // landing is pinned to its own family.
-  watch([() => ws.msrList.value, focusMsr, allRows, histStatus], async () => {
-    if (histStatus.value !== 'success') return
+  let otherHistWanted = false
+  watch([pickedRows, () => ws.msrList.value], ([picked, ids]) => {
+    if (otherToolType === null || otherHistWanted) return
+    if (picked.some(r => r.tool_type === otherToolType && ids.includes(r.msr))) {
+      otherHistWanted = true
+      loadOtherHist()
+    }
+  })
+
+  const lookupFailed = computed(() => ws.msrList.value.some(id => pickedFailed.value.has(id)))
+  const picksResolving = computed(() =>
+    ws.msrList.value.some(id => pickedPending.value.has(id))
+  )
+
+  // Ask the search for every pick it has not answered for. No tool_type on a
+  // Hitachi landing = both Hitachi families, matching the search the picks came
+  // from; an AMAT landing is pinned to its own family.
+  const lookupPicks = async () => {
     const missing = unresolvedPicks(
       [focusMsr.value, ...ws.msrList.value],
-      new Set(allRows.value.map(r => r.msr)),
+      new Set(pickedRows.value.map(r => r.msr)),
       pickedTried
     )
     if (!missing.length) return
-    for (const id of missing) pickedTried.add(id)
-    pickedInFlight.value++
-    try {
-      // The limit leaves room for one id matching in more than one alias, so a
-      // duplicate hit can never push another id's row out of the page.
-      const res = await searchMeasHist({
-        toolType: landingToolType(ws.toolType),
-        msr: missing,
-        limit: Math.min(missing.length * 4, 200)
-      })
-      const have = new Set(pickedRows.value.map(r => r.msr))
-      const fresh = res.rows.filter(r => !have.has(r.msr) && have.add(r.msr))
-      if (fresh.length) pickedRows.value = [...pickedRows.value, ...fresh]
-    } catch {
-      // Not an answer: forget the ids so the next change asks again. Until
-      // then the pick drops out of the set, as before this lookup existed.
-      for (const id of missing) pickedTried.delete(id)
-    } finally {
-      pickedInFlight.value--
+    for (const id of missing) {
+      pickedTried.add(id)
+      pickedFailed.value.delete(id)
+      pickedPending.value.add(id)
     }
-  }, { immediate: true })
+    const remaining = new Set(missing)
+    const found: MeasHistRow[] = []
+    try {
+      let offset = 0
+      while (remaining.size) {
+        const res = await searchMeasHist({
+          toolType: landingToolType(ws.toolType),
+          msr: [...remaining],
+          offset,
+          limit: 500
+        })
+        const before = remaining.size
+        for (const row of res.rows) {
+          if (remaining.delete(row.msr)) found.push(row)
+        }
+        offset += res.rows.length
+        if (offset >= res.total) break
+        // Drop resolved IDs from the next query so their duplicate hits cannot fill it.
+        if (remaining.size < before) offset = 0
+        else if (!res.rows.length) throw new Error('MSR lookup exceeded the search window')
+      }
+    } catch {
+      for (const id of remaining) {
+        pickedTried.delete(id)
+        pickedFailed.value.add(id)
+      }
+    } finally {
+      if (found.length) pickedRows.value = [...pickedRows.value, ...found]
+      // Snapshot cached fallbacks at settlement. Later candidate updates must
+      // not change the membership of a batch that has already started.
+      for (const row of historyRows.value) {
+        if (remaining.delete(row.msr)) pickFallbacks.value.set(row.msr, row)
+      }
+      for (const id of missing) pickedPending.value.delete(id)
+    }
+  }
+  watch([() => ws.msrList.value, focusMsr], lookupPicks, { immediate: true })
   const focusRow = computed<MeasHistRow | null>(() =>
     allRows.value.find(r => r.msr === focusMsr.value) ?? null
   )
@@ -512,9 +526,11 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   // The EXPLICIT curated comparison set, resolved from the URL `msrs` list (in
   // its authored order, capped defensively at TREND_LIMIT).
-  const setRows = computed<MeasHistRow[]>(() =>
-    resolveSetRows(ws.msrList.value, rowByMsr.value)
-  )
+  const setHistoryByMsr = computed(() => new Map([
+    ...pickFallbacks.value,
+    ...pickedRows.value.map(row => [row.msr, row] as const)
+  ]))
+  const setRows = computed(() => resolveSetRows(ws.msrList.value, setHistoryByMsr.value))
 
   // setFiles itself is declared earlier (ahead of loadFocus's TDZ boundary);
   // this watcher is its only populating side effect.
@@ -534,7 +550,13 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // a set that simply has fewer loadable members.
   const setError = ref(false)
 
+  // The key of the batch in flight, so the gate below does not start a second
+  // copy of it when only the lookup flag changed.
+  let loadingBatch: { key: string } | undefined
+
   const loadSet = async (key: string) => {
+    if (key && (picksResolving.value || loadingBatch?.key === key)) return
+    loadingBatch = undefined
     setError.value = false
     if (!key) {
       // scope flipped away from 'set' (or the set key is otherwise empty): drop
@@ -571,6 +593,8 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     }
 
     setPending.value = true
+    const batch = { key }
+    loadingBatch = batch
     try {
       const res = await fetchMsrFiles(missing.map(r => ({
         msr: r.msr,
@@ -582,7 +606,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
       // the empty-key branch already cleared — and activeParam (and the URL it
       // writes back) would then judge against a set the screen is not showing.
       // fetchMsrFiles retries on 429, so that window is seconds, not microtasks.
-      if (key !== setKey.value) return
+      if (loadingBatch !== batch || key !== setKey.value) return
       const next = new Map(carried)
       for (const f of res) next.set(f.msr, f)
       setFiles.value = next
@@ -590,24 +614,25 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     } catch {
       // Leave the previous map in place on failure rather than blanking the
       // chart — but say so: setError drives the rail's retry notice.
-      if (key === setKey.value) setError.value = true
+      if (loadingBatch === batch && key === setKey.value) setError.value = true
     } finally {
-      // Only the CURRENT batch owns the flag — the same rule loadFocus applies
-      // via isFocusStillCurrent. A superseded run clearing it would report "not
-      // loading" while its replacement is still in flight, and the integrity
-      // alert (gated on !setPending) would then read the incoming set's rows
-      // against the outgoing set's files and cry failure for the seconds the
-      // replacement takes. The flag is never stranded: whichever invocation is
-      // last to be current is by definition the one whose `key === setKey.value`
-      // holds when it settles, so it does clear it.
-      if (key === setKey.value) setPending.value = false
+      if (loadingBatch === batch) {
+        loadingBatch = undefined
+        setPending.value = false
+      }
     }
   }
-  watch(setKey, loadSet, { immediate: true })
+  // Held while a pick lookup is out: the cached history can name PART of the
+  // set before the lookup names the rest, and a batch fired then would load
+  // the set in two requests and draw a partial chart in between. An empty key
+  // (scope left `set`) is never held — clearing needs no rows.
+  watch([setKey, picksResolving], ([key]) => {
+    void loadSet(key)
+  }, { immediate: true })
   const retrySet = () => loadSet(setKey.value)
 
   // Picks the 30-member cap dropped (see setOverflow).
-  const setOverflowCount = computed(() => setOverflow(ws.msrList.value, rowByMsr.value))
+  const setOverflowCount = computed(() => setOverflow(ws.msrList.value, setHistoryByMsr.value))
 
   // The whole-view waiting state for the set-scope views (Time-Series, Position
   // Stack, FDC): nothing of the current selection is on screen yet AND a fetch
@@ -616,9 +641,9 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // this is the reactive binding of it.
   //
   // `setPending` alone is not that flag. It covers the msr_file batch only, and
-  // the batch is the SECOND half of the wait — the first half is the meas_hist
-  // round-trip the set rows resolve against, during which there is no set key,
-  // so `setPending` is (correctly) false and the views render their empty
+  // the batch is the SECOND half of the wait — the first half is the pick
+  // lookup the set rows resolve against, during which the batch is held, so
+  // `setPending` is (correctly) false and the views would render their empty
   // states. Eight measurements at office latency spent that whole first stretch
   // telling the user their set was empty.
   const setColdLoading = computed(() => isSetColdLoading({
@@ -649,7 +674,8 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     setComplete: isSetPoolComplete({
       // A pick still being looked up is a member the set does not hold yet —
       // canonicalizing `mp` from the part that did load would erase the pick.
-      pending: setPending.value || picksResolving.value,
+      // Nor is a set whose lookup failed: the history may hold only part.
+      pending: setPending.value || picksResolving.value || lookupFailed.value,
       loadedKey: setFilesKey.value,
       wantedKey: setKey.value,
       loaded: setFiles.value.size,
@@ -718,6 +744,23 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   // requested / resolved / loaded counts + the confounding recipe count.
   const integrity = computed(() => setIntegrity(ws.msrList.value, trendRowInputs.value, setFiles.value))
+
+  // URL picks with no history row from any source.
+  const setUnresolvedCount = computed(() =>
+    ws.msrList.value.filter(id => !setHistoryByMsr.value.has(id)).length
+  )
+
+  // Where the set lost members (setLoadIssues). Empty while anything is still
+  // in flight: a count taken mid-load accuses a request that has not answered.
+  const setIssues = computed(() => (picksResolving.value || setPending.value)
+    ? []
+    : setLoadIssues({
+        unresolved: setUnresolvedCount.value,
+        resolved: integrity.value.resolved,
+        loaded: integrity.value.loaded,
+        lookupFailed: lookupFailed.value,
+        filesFailed: setError.value
+      }))
 
   // Distinct equipment in the trend — lets the skew panel tell "one tool" apart
   // from "no data", both of which yield no skew rows.
@@ -855,6 +898,9 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     retryFocus,
     setError,
     retrySet,
+    retryPicks: lookupPicks,
+    setIssues,
+    setUnresolvedCount,
     setOverflowCount,
     activeParam,
     activeParamLabel,

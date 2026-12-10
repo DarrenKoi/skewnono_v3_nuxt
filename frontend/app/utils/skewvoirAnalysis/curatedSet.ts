@@ -106,20 +106,49 @@ export const resolveSetRows = <T>(
     .filter((r): r is T => r != null)
     .slice(0, TREND_LIMIT)
 
-/** URL picks (focus + set) the loaded history has no row for and that were not
- *  looked up yet — the ids to resolve one by one.
+/** URL picks (focus + set) the pick lookup holds no row for and has not asked
+ *  about yet — the ids to resolve through the search endpoint.
  *
- *  The loaded history is the 측정 이력 window (30 days), but the search a pick
- *  came from spans the whole 60-day retention, so a hand-picked measurement
- *  from days 31–60 used to fall out of the set silently. Each id is asked for
- *  once: an id that still has no row after its lookup is a genuinely unknown
- *  msr, and asking again on every re-render would only repeat the miss. */
+ *  `known` is what the LOOKUP returned, never the default history: that list is
+ *  the latest N rows of one family (10,000 at the office), so a hand-picked
+ *  measurement outside it used to fall out of the set silently — and waiting
+ *  for it made a slow or failed history fetch block a set the search could
+ *  name on its own. Each id is asked for once: an id that still has no row
+ *  after its lookup is a genuinely unknown msr, and asking again on every
+ *  re-render would only repeat the miss. */
 export const unresolvedPicks = (
   picks: readonly (string | null | undefined)[],
   known: ReadonlySet<string>,
   tried: ReadonlySet<string>
 ): string[] =>
   [...new Set(picks.filter((id): id is string => !!id && !known.has(id) && !tried.has(id)))]
+
+/** Where a set lost members, in pipeline order (history lookup, then files). */
+export type SetLoadIssue = 'lookup-failed' | 'history-missing' | 'files-failed' | 'files-missing'
+
+/** Which stage(s) dropped members of the set — so a view can say WHAT failed
+ *  instead of rendering the empty state, which reads as "you picked nothing".
+ *
+ *  Two facts per stage, kept apart because the fix differs: a request that
+ *  failed is retried, a request that answered without the member is not. */
+export const setLoadIssues = (input: {
+  /** URL `msrs` ids with no history row. */
+  unresolved: number
+  /** Set rows resolved (capped at TREND_LIMIT). */
+  resolved: number
+  /** Resolved rows whose file is loaded. */
+  loaded: number
+  /** The pick lookup request failed. */
+  lookupFailed: boolean
+  /** The msr_file batch request failed. */
+  filesFailed: boolean
+}): SetLoadIssue[] => {
+  const issues: SetLoadIssue[] = []
+  if (input.unresolved > 0) issues.push(input.lookupFailed ? 'lookup-failed' : 'history-missing')
+  if (input.filesFailed) issues.push('files-failed')
+  else if (input.resolved > input.loaded) issues.push('files-missing')
+  return issues
+}
 
 /** How many RESOLVABLE picks the TREND_LIMIT cap left out of the set. Unknown
  *  ids are not counted — those are a different fact (not in the search window),

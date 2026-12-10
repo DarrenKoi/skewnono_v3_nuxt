@@ -28,24 +28,23 @@
     v-else-if="analysis.scope.value === 'set'"
     class="space-y-3"
   >
-    <!-- Integrity. Cross-family picks now resolve like any other (the analysis
-         reads BOTH families' histories), so the only failure left to report is
-         a resolved measurement whose file the batch endpoint skipped: POST
-         /api/msr-files silently skips MSRs it cannot find, so without this the
-         miss would masquerade as “이 파라미터가 없다” and quietly shrink every
-         denominator on the page.
+    <!-- Integrity: WHERE the set lost members, one alert per stage. The set is
+         built in two requests — the selected ids' history lookup, then POST
+         /api/msr-files (which silently skips MSRs it cannot find) — and either
+         can fail outright or answer short. Unreported, a loss masquerades as
+         “이 파라미터가 없다” or, with nothing left, as an empty selection.
 
-         Gated on `setPending` — this compares against the batch's result.
-         While the batch is in flight `loaded` is 0, so an ungated alert
-         accuses the request of failing every single time, for as long as it
-         takes. -->
+         `setIssues` is empty while either request is in flight, so no alert
+         accuses a request that has not answered yet. -->
     <UAlert
-      v-if="!analysis.setPending.value && integrity.resolved > integrity.loaded"
+      v-for="alert in issueAlerts"
+      :key="alert.kind"
       color="warning"
       variant="soft"
-      icon="i-lucide-file-x"
-      :title="`${integrity.resolved - integrity.loaded}개 측정의 파일을 불러오지 못했습니다.`"
-      description="아래 집계의 분모에서 빠져 있습니다."
+      :icon="alert.icon"
+      :title="alert.title"
+      :description="alert.description"
+      :actions="alert.retry ? [{ label: '다시 시도', onClick: alert.retry }] : undefined"
     />
 
     <EbeamSkewvoirTimeseriesParamCoverageList
@@ -384,6 +383,56 @@ const AXIS_OPTIONS: readonly { value: TsAxisMode, label: string, hint: string }[
 
 const integrity = computed(() => props.analysis.integrity.value)
 
+// 선택 → 이력 조회 → 파일 로드: the three counts that locate a loss. 이력 조회
+// is every pick with a history row, so it is not shortened by the 30-member cap
+// the way `integrity.resolved` is.
+const stageCounts = computed(() => {
+  const { requested, loaded } = integrity.value
+  const found = requested - props.analysis.setUnresolvedCount.value
+  return `선택 ${requested} · 이력 조회 ${found} · 파일 로드 ${loaded}`
+})
+
+// One alert per stage that lost members. A request that FAILED carries a retry;
+// one that answered without the member does not — asking again repeats the miss.
+const issueAlerts = computed(() => props.analysis.setIssues.value.map((kind) => {
+  const unresolved = props.analysis.setUnresolvedCount.value
+  const counts = stageCounts.value
+  switch (kind) {
+    case 'lookup-failed':
+      return {
+        kind,
+        icon: 'i-lucide-search-x',
+        title: `선택한 측정 ${unresolved}개의 이력 조회에 실패했습니다.`,
+        description: `이력 조회 요청이 실패했습니다 · ${counts}`,
+        retry: props.analysis.retryPicks
+      }
+    case 'history-missing':
+      return {
+        kind,
+        icon: 'i-lucide-search-x',
+        title: `선택한 측정 ${unresolved}개의 이력을 찾지 못했습니다.`,
+        description: `보관 기간이 지났거나 없는 MSR ID입니다 · ${counts}`,
+        retry: null
+      }
+    case 'files-failed':
+      return {
+        kind,
+        icon: 'i-lucide-file-x',
+        title: '측정 파일 로드에 실패했습니다.',
+        description: `파일 요청이 실패했습니다 · ${counts}`,
+        retry: props.analysis.retrySet
+      }
+    default:
+      return {
+        kind,
+        icon: 'i-lucide-file-x',
+        title: `${integrity.value.resolved - integrity.value.loaded}개 측정의 파일을 불러오지 못했습니다.`,
+        description: `아래 집계의 분모에서 빠져 있습니다 · ${counts}`,
+        retry: null
+      }
+  }
+}))
+
 // What the residual is measured FROM. With one recipe in the set it is the
 // set-wide median, as before; with more, each measurement is centered on its
 // own recipe's median so a residual is a distance from measurements taken the
@@ -443,6 +492,13 @@ const bestShared = computed(() => {
 })
 
 const blocked = computed<{ title: string, hint: string }>(() => {
+  // Too few files to compare AND a stage that lost some: the loss is the
+  // reason, not the selection. "비교할 측정을 추가하세요" on 선택 7 / 이력 조회
+  // 0 told the user to add what they had already added.
+  const lost = issueAlerts.value[0]
+  if (lost && integrity.value.loaded < 2) {
+    return { title: lost.title, hint: stageCounts.value }
+  }
   if (comparableCount.value !== 1) {
     return { title: '비교할 측정을 추가하세요.', hint: '' }
   }

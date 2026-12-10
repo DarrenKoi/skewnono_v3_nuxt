@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setOverflow, shouldLoadSet, unresolvedPicks } from './curatedSet.ts'
+import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, unresolvedPicks } from './curatedSet.ts'
 
 interface MeasHistRowFixture { msr: string, msr_check: 'Yes' | 'No' }
 
@@ -183,4 +183,28 @@ test('unresolvedPicks asks once for each pick the history lacks', () => {
     ['M-OLD']
   )
   assert.deepEqual(unresolvedPicks(['M-RECENT'], known, new Set()), [])
+})
+
+// The office report this guards: 7 picked, none resolved, and the panel said
+// "비교할 측정을 추가하세요" — an instruction, where the fact was a failed stage.
+test('setLoadIssues names the stage a set was lost at', () => {
+  const clean = { unresolved: 0, resolved: 7, loaded: 7, lookupFailed: false, filesFailed: false }
+  assert.deepEqual(setLoadIssues(clean), [])
+  // Picks the search answered for and did not find.
+  assert.deepEqual(setLoadIssues({ ...clean, unresolved: 7, resolved: 0, loaded: 0 }), ['history-missing'])
+  // The search itself failed: not the same fact as "not found".
+  assert.deepEqual(
+    setLoadIssues({ ...clean, unresolved: 7, resolved: 0, loaded: 0, lookupFailed: true }),
+    ['lookup-failed']
+  )
+  // A failed lookup that the cached history covered anyway is not an issue.
+  assert.deepEqual(setLoadIssues({ ...clean, lookupFailed: true }), [])
+  // The batch request failed vs. the batch answered short.
+  assert.deepEqual(setLoadIssues({ ...clean, loaded: 0, filesFailed: true }), ['files-failed'])
+  assert.deepEqual(setLoadIssues({ ...clean, loaded: 5 }), ['files-missing'])
+  // Both stages can lose members at once, reported in pipeline order.
+  assert.deepEqual(
+    setLoadIssues({ ...clean, unresolved: 2, resolved: 5, loaded: 4 }),
+    ['history-missing', 'files-missing']
+  )
 })
