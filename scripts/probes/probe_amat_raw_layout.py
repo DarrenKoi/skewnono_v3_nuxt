@@ -17,9 +17,14 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path, PurePosixPath
 
-from backend._runtime.office_redis import load_env_file
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from backend._runtime.office_redis import load_env_file  # noqa: E402
 
 load_env_file("REDIS_HOST")
 
@@ -73,7 +78,7 @@ def _walk(tool, path, start, depth, args, tag) -> bool:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(ftp.download(f.path, max_bytes=MAX_BYTES))
                 print(f"{pad}  saved {_show(f.path, start, args.raw)} size={f.size}")
-    except Exception as exc:  # noqa: BLE001 — 실패도 답의 일부입니다
+    except Exception as exc:  # noqa: BLE001 - 실패도 답의 일부입니다
         # 550 은 "없음" 과 "권한 없음" 을 구분하지 않습니다.
         msg = str(exc) if args.raw else str(exc).replace(path, "<path>")
         print(f"{pad}{_show(path, start, args.raw)} FAIL {msg[:60]}")
