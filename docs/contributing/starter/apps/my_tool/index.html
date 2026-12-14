@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>작업 공간</title>
+  </head>
+  <body>
+    <main class="sk-page">
+      <header style="display: flex; align-items: center; gap: 12px;">
+        <span class="sk-eyebrow">WORKSPACE</span>
+        <h1 class="sk-page-title">작업 공간 이름</h1>
+        <a class="sk-btn" href="/" style="margin-left: auto;">SKEWNONO로 돌아가기</a>
+      </header>
+
+      <section class="dashboard-surface">
+        <p class="sk-meta">요청한 사용자 <span id="user" class="sk-value-num">-</span></p>
+        <p id="status" class="sk-status-line" role="status"></p>
+        <table id="items" class="sk-table" hidden>
+          <thead><tr><th>ID</th><th>이름</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

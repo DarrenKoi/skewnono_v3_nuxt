@@ -225,7 +225,7 @@ git check-ignore -v backend/contrib/zz_probe/routes.py frontend/.output/public/w
 | --- | --- | --- | --- |
 | 4-1 | Office 작업 폴더에 Home 업데이트를 받는 방법 | 같은 폴더에서 `git pull` 만 합니다 | 폴더를 새로 받거나 `git clean` 을 씁니다(한 줄) |
 | 4-2 | 사내 Git 에 동료 코드 보관용 저장소를 새로 만들 수 있습니까 | 있습니다 | 없습니다(대신 쓸 보관 수단의 종류 한 줄) |
-| 4-3 | 동료 PC 에서 SKEWNONO 를 받아 Flask 와 Nuxt 를 띄울 수 있습니까(Python 3.11, Node, 사내 npm·pip 저장소) | 있습니다 | 없습니다(무엇이 막히는지 한 줄) |
+| 4-3 | 동료 PC 에서 Node 와 사내 npm 저장소로 `npm install` 이 됩니까(Python 패키지 설치는 된다고 확인했습니다) | 됩니다 | 안 됩니다(무엇이 막히는지 한 줄) |
 | 4-4 | 운영 배포는 지금도 배포용 폴더에서 회사 Git 으로 push 하는 방식입니까 | 그렇습니다 | 아닙니다(한 줄) |
 
 4-1 이 B 이면 무시된 동료 폴더가 업데이트 때 함께 지워지므로 Home 에서 절차를 바꿉니다.

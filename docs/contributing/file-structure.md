@@ -1,6 +1,6 @@
 # 작업 공간 파일 구조와 소유권
 
-예시 기능은 `my_tool`입니다. **링크만 연결하면 Office에서 필요한 파일은
+예시 기능은 `my_tool`입니다. 같은 구조의 복사용 파일이 [시작 템플릿](starter/README.md)에 있습니다. **링크만 연결하면 Office에서 필요한 파일은
 `apps/my_tool/workspace.json` 하나입니다.** 코드를 통합할 때만 나머지를 추가합니다.
 
 ```text

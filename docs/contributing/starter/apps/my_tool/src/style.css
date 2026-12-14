@@ -1,0 +1,198 @@
+/* DESIGN.md §Building a Page That Merges Cleanly 의 1~3단계를 그대로 옮긴 것입니다.
+   값을 고치지 말고, DESIGN.md 가 바뀌면 이 블록을 다시 복사합니다. */
+
+:root {
+  --sk-canvas: oklch(0.96 0.012 80);
+  --sk-surface: oklch(0.99 0.006 80);
+  --sk-muted-surface: oklch(0.97 0.01 80);
+  --sk-border: oklch(0.91 0.014 80);
+  --sk-border-soft: oklch(0.94 0.01 80);
+  --sk-nav-bg: oklch(0.97 0.01 80 / 0.82);
+  --sk-nav-border: oklch(0.90 0.014 80);
+  --sk-ink-muted: oklch(0.47 0.014 60);
+  --sk-ink-subtle: oklch(0.66 0.012 70);
+  --sk-chip-bg: oklch(0.95 0.014 80);
+  --sk-chip-text: oklch(0.45 0.014 60);
+  --sk-on-bg: #d9f5e8;
+  --sk-on-fg: #0f5132;
+  --sk-off-bg: oklch(0.95 0.014 80);
+  --sk-off-fg: oklch(0.45 0.014 60);
+  --sk-field: oklch(0.21 0.008 70);
+  --sk-field-ink: oklch(0.94 0.008 80);
+  --sk-field-core: oklch(0.40 0.014 60);
+  --sk-accent: oklch(0.58 0.13 35);
+  --sk-accent-soft: oklch(0.95 0.025 60);
+  --sk-accent-border: oklch(0.58 0.13 35 / 0.22);
+  --sk-accent-tint: oklch(0.58 0.13 35 / 0.06);
+  --sk-ok: oklch(0.62 0.13 145);
+  --sk-ok-soft: oklch(0.94 0.05 145);
+  --sk-ok-border: oklch(0.62 0.13 145 / 0.32);
+  --sk-bad: oklch(0.58 0.18 28);
+  --sk-bad-soft: oklch(0.94 0.04 30);
+  --sk-bad-border: oklch(0.58 0.18 28 / 0.32);
+  --sk-bad-soft-hover: oklch(0.89 0.07 30);
+  --sk-bad-tint: oklch(0.58 0.18 28 / 0.06);
+  --sk-warn: oklch(0.70 0.15 75);
+  --sk-warn-soft: oklch(0.94 0.06 85);
+  --sk-warn-border: oklch(0.70 0.15 75 / 0.32);
+  --sk-ink: #15110D;
+  --sk-ink-fg: #F8F4EC;
+  --sk-brand: #C75A3C;
+  --sk-brand-fg: #FFF7F1;
+  --sk-brand-soft: #F3DCD2;
+  --sk-brand-ink: #8A3D27;
+  --sk-corp-red: #EA002C;
+  --sk-corp-orange: #FF7A00;
+  --sk-r-sidebar: 6px;
+  --sk-r-chip: 8px;
+  --sk-r-nav: 10px;
+  --sk-r-card: 14px;
+  --sk-focus-ring: oklch(0.58 0.13 35 / 0.45);
+}
+
+.dark {
+  --sk-canvas: oklch(0.21 0.008 70);
+  --sk-surface: oklch(0.245 0.008 70);
+  --sk-muted-surface: oklch(0.225 0.008 70);
+  --sk-border: oklch(0.295 0.008 70);
+  --sk-border-soft: oklch(0.265 0.008 70);
+  --sk-nav-bg: oklch(0.225 0.008 70 / 0.78);
+  --sk-nav-border: oklch(0.30 0.008 70);
+  --sk-ink-muted: oklch(0.74 0.008 70);
+  --sk-ink-subtle: oklch(0.56 0.008 70);
+  --sk-chip-bg: oklch(0.285 0.008 70);
+  --sk-chip-text: oklch(0.74 0.008 70);
+  --sk-on-bg: #052e16;
+  --sk-on-fg: #bbf7d0;
+  --sk-off-bg: oklch(0.285 0.008 70);
+  --sk-off-fg: oklch(0.74 0.008 70);
+  --sk-accent: oklch(0.74 0.14 38);
+  --sk-accent-soft: oklch(0.34 0.05 38);
+  --sk-accent-border: oklch(0.74 0.14 38 / 0.32);
+  --sk-accent-tint: oklch(0.74 0.14 38 / 0.10);
+  --sk-ok: oklch(0.78 0.14 150);
+  --sk-ok-soft: oklch(0.32 0.06 150);
+  --sk-ok-border: oklch(0.78 0.14 150 / 0.32);
+  --sk-bad: oklch(0.72 0.17 28);
+  --sk-bad-soft: oklch(0.32 0.06 28);
+  --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
+  --sk-bad-soft-hover: oklch(0.38 0.08 28);
+  --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
+  --sk-warn: oklch(0.80 0.15 78);
+  --sk-warn-soft: oklch(0.34 0.06 78);
+  --sk-warn-border: oklch(0.80 0.15 78 / 0.32);
+  --sk-ink: #F4EFE6;
+  --sk-ink-fg: #15110D;
+  --sk-brand: #E0553F;
+  --sk-brand-fg: #FFF7F1;
+  --sk-brand-soft: oklch(0.30 0.05 38);
+  --sk-brand-ink: #F3DCD2;
+  --sk-focus-ring: oklch(0.74 0.14 38 / 0.45);
+}
+
+:root {
+  --font-sans: 'Spoqa Han Sans Neo', 'Public Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', 'Segoe UI Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+html { scrollbar-gutter: stable; }
+body {
+  margin: 0;
+  background: var(--sk-canvas);
+  color: var(--sk-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+:focus-visible { outline: 2px solid var(--sk-focus-ring); outline-offset: 2px; }
+button:not(:disabled) { cursor: pointer; }
+
+/* Page container — 1280px, centered. Do not go full-bleed. */
+.sk-page { max-width: 1280px; margin: 0 auto; padding: 32px; display: grid; gap: 24px; }
+
+/* Card — the only elevated surface. One border, one loose shadow, 14px radius. */
+.dashboard-surface {
+  border: 1px solid var(--sk-border);
+  border-radius: var(--sk-r-card);
+  background: var(--sk-surface);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02), 0 8px 22px -18px rgba(0, 0, 0, 0.18);
+  padding: 16px;
+}
+.dark .dashboard-surface {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 22px -18px rgba(0, 0, 0, 0.6);
+}
+
+/* NAVIGATE — anything that changes the view. Active = ink. */
+.sk-nav-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px; font: 500 14px var(--font-sans); white-space: nowrap;
+  border: 1px solid var(--sk-border); border-radius: var(--sk-r-nav);
+  background: transparent; color: var(--sk-ink-muted);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.sk-nav-pill:hover { background: var(--sk-muted-surface); color: var(--sk-ink); }
+.sk-nav-pill[aria-pressed='true'] {
+  background: var(--sk-ink); color: var(--sk-ink-fg); border-color: var(--sk-ink); font-weight: 600;
+}
+
+/* FILTER — anything that narrows the data on the same view. Active = terracotta. */
+.sk-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; font: 500 13px var(--font-sans); white-space: nowrap;
+  border: 1px solid var(--sk-border); border-radius: var(--sk-r-chip);
+  background: var(--sk-surface); color: var(--sk-ink-muted);
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.sk-chip:hover { background: var(--sk-muted-surface); color: var(--sk-ink); }
+.sk-chip[aria-pressed='true'] {
+  background: var(--sk-brand); color: var(--sk-brand-fg); border-color: var(--sk-brand); font-weight: 600;
+}
+
+/* ACTION — a button that does something. Primary = ink fill; everything else is quiet. */
+.sk-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; font: 500 14px var(--font-sans);
+  border: 1px solid var(--sk-border); border-radius: var(--sk-r-nav);
+  background: var(--sk-surface); color: var(--sk-ink);
+}
+.sk-btn:hover { background: var(--sk-muted-surface); }
+.sk-btn--primary { background: var(--sk-ink); color: var(--sk-ink-fg); border-color: var(--sk-ink); }
+.sk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Inputs share the button's radius and the card's border. */
+.sk-input {
+  padding: 8px 12px; font: 400 14px var(--font-sans);
+  border: 1px solid var(--sk-border); border-radius: var(--sk-r-nav);
+  background: var(--sk-surface); color: var(--sk-ink);
+}
+
+/* Type roles — values are ink, labels are muted. A value is never below 12px. */
+.sk-page-title { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--sk-ink); }
+.sk-heading    { font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--sk-ink); }
+.sk-body       { font-size: 14px; font-weight: 400; line-height: 1.5; color: var(--sk-ink); }
+.sk-meta       { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--sk-ink-muted); }
+.sk-label      { font-size: 11px; font-weight: 600; line-height: 1.35; color: var(--sk-ink-muted); }
+.sk-value      { font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--sk-ink); }
+.sk-value-num  { font: 500 12px/1.35 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sk-ink); }
+.sk-eyebrow    { font: 600 10px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--sk-ink-muted); }
+
+/* Table — quiet. Headers are labels, cells are values, numbers are mono and right-aligned. */
+.sk-table { width: 100%; border-collapse: collapse; }
+.sk-table th { text-align: left; padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid var(--sk-border);
+               font-size: 11px; font-weight: 600; color: var(--sk-ink-muted); }
+.sk-table td { padding: 8px 12px; border-bottom: 1px solid var(--sk-border-soft); font-size: 12px; color: var(--sk-ink); }
+.sk-table td.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sk-table tbody tr:hover { background: var(--sk-muted-surface); }
+
+/* Status — always with a text label, never color alone. */
+.sk-status { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid; border-radius: var(--sk-r-sidebar);
+             font-size: 12px; font-weight: 600; }
+.sk-status--ok   { background: var(--sk-ok-soft);   border-color: var(--sk-ok-border);   color: var(--sk-ok); }
+.sk-status--warn { background: var(--sk-warn-soft); border-color: var(--sk-warn-border); color: var(--sk-warn); }
+.sk-status--bad  { background: var(--sk-bad-soft);  border-color: var(--sk-bad-border);  color: var(--sk-bad); }
+
+/* 아래는 이 시작 템플릿에만 있습니다. 링크로 쓴 버튼, 로딩·빈 결과·오류 문구 한 줄, 로딩 아이콘입니다. */
+a.sk-btn { text-decoration: none; }
+.sk-status-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 12px; color: var(--sk-ink-muted); }
+.sk-status-line:empty { display: none; }
+.sk-spin { animation: sk-spin 0.8s linear infinite; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
