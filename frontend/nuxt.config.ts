@@ -129,7 +129,9 @@ export default defineNuxtConfig({
             meta: { workspaceCategory: category, workspaceLabel: label, workspaceTarget: target }
           })
         } catch (error) {
-          console.warn(`[office] Skipping ${manifest} — ${error instanceof Error ? error.message : error}`)
+          // SyntaxError.message quotes the file's text; keep manifest contents out of build logs.
+          const reason = error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Invalid JSON'
+          console.warn(`[office] Skipping ${manifest} — ${reason}`)
         }
       }
     }

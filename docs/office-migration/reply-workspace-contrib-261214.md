@@ -29,7 +29,8 @@ workspace.json은 UTF-8 BOM 없이 저장.  office에서 windows powershell에�
 
 - `parseWorkspace`가 맨 앞의 UTF-8 BOM을 무시합니다. BOM이 붙은 등록 파일을 읽는 테스트를 추가했습니다.
 - `[office] Skipping` 로그가 건너뛴 사유(JSON 오류, 경로 충돌, 빌드 결과 없음 등)를 함께 출력합니다.
-  줄의 시작 문구는 그대로이므로 1-7의 기대는 바뀌지 않습니다.
+  줄의 시작 문구는 그대로이므로 1-7의 기대는 바뀌지 않습니다. JSON 오류는 `Invalid JSON`으로만
+  적습니다. 파서의 원래 오류 문구는 파일 내용 일부를 인용하므로 사내 주소가 로그에 남을 수 있습니다.
 - `docs/contributing/file-structure.md`와 질문 문서의 저장 안내를 "BOM 없는 UTF-8"로 고쳤습니다.
 
 ## 5. Office에서 남은 일
