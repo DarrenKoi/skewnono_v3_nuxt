@@ -11,13 +11,14 @@ SKEWNONO에 붙여넣을 작업 공간을 처음부터 맞는 구조로 만들�
 
 ```text
 docs/contributing/starter/
-├── apps/my_tool/                    화면 (Vite 앱)
+├── apps/my_tool/                    화면 (Vite + Vue 3 앱)
 │   ├── workspace.json               랜딩 카드의 카테고리, 이름, 주소
-│   ├── package.json                 의존성은 Vite 하나
+│   ├── package.json                 Vue 3, Vite, Vue 플러그인
 │   ├── vite.config.js               경로와 /api 프록시. 폴더 이름에서 슬러그를 읽습니다
 │   ├── index.html                   페이지 뼈대
 │   └── src/
-│       ├── main.js                  API 호출, 로딩·빈 결과·오류 표시
+│       ├── main.js                  앱을 띄우고 SKEWNONO의 테마를 따릅니다
+│       ├── App.vue                  API 호출, 로딩·빈 결과·오류 표시
 │       └── style.css                DESIGN.md의 토큰과 기본 스타일
 └── backend/contrib/my_tool/         API (Flask 패키지)
     ├── __init__.py
@@ -28,6 +29,23 @@ docs/contributing/starter/
 ```
 
 화면은 `/api/<slug>/items`를 불러 표로 보여 주는 한 장입니다. 여기서 시작해 고쳐 나갑니다.
+
+## Nuxt가 아니라 순수 Vue로 만듭니다
+
+SKEWNONO는 Nuxt로 만들었지만 작업 공간은 순수 Vue 3로 만들어도 문제가 없습니다.
+작업 공간은 따로 빌드한 정적 파일이고, SKEWNONO에서 넘어올 때 페이지 전체가 바뀝니다.
+두 앱이 한 화면에서 함께 실행되지 않으므로 버전이나 라이브러리가 서로 부딪히지 않습니다.
+
+대신 Nuxt가 주던 것은 없습니다. 아래는 직접 준비합니다.
+
+| Nuxt에 있던 것 | 순수 Vue에서 |
+| --- | --- |
+| `ref`, `computed` 등의 자동 import | `import { ref } from 'vue'`로 직접 가져옵니다 |
+| `useFetch`, `useAsyncData` | `fetch`를 직접 부릅니다 |
+| 폴더 기반 라우팅 | 화면이 여러 장이면 `vue-router`를 추가하고 해시 방식(`createWebHashHistory`)을 씁니다 |
+| NuxtUI 컴포넌트, 헤더, 장비·Fab 선택 | 없습니다. `style.css`의 `sk-*` 클래스로 만듭니다 |
+
+Vue 단일 파일 컴포넌트로 만들어 두면 나중에 SKEWNONO의 Nuxt 화면으로 옮길 때도 그대로 쓸 수 있습니다.
 
 ## 1. 받아서 복사합니다
 
@@ -52,7 +70,7 @@ docs/contributing/starter/
 
 ## 2. 백엔드를 띄웁니다
 
-Python 3.11을 씁니다. 패키지 설치는 동료 PC에서 됩니다(소유자 확인 2026-12-14).
+Python 3.11을 씁니다. 동료 PC에는 Python 패키지 설치 환경과 Node, npm이 준비되어 있습니다(소유자 확인 2026-12-14).
 저장소 루트에서 실행합니다. Windows 기준이며, macOS·Linux에서는 `.venv/bin/python`을 씁니다.
 
 ```bat
@@ -118,11 +136,11 @@ Nuxt는 시작할 때만 등록 파일을 읽으므로 `workspace.json`을 고�
 | `data.py` | 예시 값을 사내 조회로 바꿉니다. 연결은 함수 안에서 열고, 읽지 못하면 `RuntimeError`를 던집니다 |
 | `routes.py` | 엔드포인트를 추가합니다. 경로는 모두 `/<slug>/`로 시작합니다 |
 | `tests/test_routes.py` | 엔드포인트마다 정상 응답과 503을 하나씩 둡니다 |
-| `index.html`, `src/main.js` | 화면을 만듭니다. 화면이 여러 장이면 해시 라우터(`#/...`)를 씁니다 |
+| `src/App.vue` | 화면을 만듭니다. 컴포넌트는 `src/` 아래에 추가합니다 |
 | `src/style.css` | 위쪽 토큰과 기본 스타일은 고치지 않습니다. 자기 스타일은 아래에 덧붙이고 색은 `--sk-*`만 씁니다 |
 | `MIGRATION.md` | 소유자, 읽는 사내 소스, 공통 파일 변경 요청을 채웁니다 |
 
-Vue 같은 프레임워크는 `apps/<slug>/package.json`에 직접 추가합니다. 글꼴 파일과 화면 점검표는
+필요한 npm 패키지는 `apps/<slug>/package.json`에 직접 추가합니다. 글꼴 파일과 화면 점검표는
 [DESIGN.md](../../../DESIGN.md#building-a-page-that-merges-cleanly)의 2단계와 5단계에 있습니다.
 백엔드에서 지켜야 할 규칙 전체는 [코드 통합 안내](../in-repo/README.md#백엔드)에 있습니다.
 
@@ -149,4 +167,5 @@ npm --prefix apps/<slug> run build
 
 Home에서 2026-12-14에 확인했습니다. 템플릿을 다른 이름으로 복사해 테스트 3개, ruff, 빌드,
 개발 서버의 `/api` 프록시, 일반·차단 신원, 밝은·어두운 테마, 오류 표시가 동작했습니다.
+기존 기능과 같은 폴더 이름을 썼을 때 동료 패키지만 빠지는 것도 확인했습니다.
 Windows와 사내 npm 저장소에서의 동작은 Office에서 확인합니다.

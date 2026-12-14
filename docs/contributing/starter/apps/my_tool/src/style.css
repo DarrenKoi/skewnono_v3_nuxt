@@ -193,6 +193,5 @@ button:not(:disabled) { cursor: pointer; }
 /* 아래는 이 시작 템플릿에만 있습니다. 링크로 쓴 버튼, 로딩·빈 결과·오류 문구 한 줄, 로딩 아이콘입니다. */
 a.sk-btn { text-decoration: none; }
 .sk-status-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 12px; color: var(--sk-ink-muted); }
-.sk-status-line:empty { display: none; }
 .sk-spin { animation: sk-spin 0.8s linear infinite; }
 @keyframes sk-spin { to { transform: rotate(360deg); } }

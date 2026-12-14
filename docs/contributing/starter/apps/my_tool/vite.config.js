@@ -1,10 +1,12 @@
 import { basename } from 'node:path'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 // 폴더 이름이 곧 슬러그입니다. 폴더 이름을 바꾸면 아래 경로가 함께 바뀝니다.
 const slug = basename(import.meta.dirname)
 
 export default defineConfig({
+  plugins: [vue()],
   base: `/ws/${slug}/`,
   build: {
     outDir: `../../frontend/public/ws/${slug}`,
