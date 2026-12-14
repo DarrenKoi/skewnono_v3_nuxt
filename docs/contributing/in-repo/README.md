@@ -57,7 +57,10 @@ backend/contrib/<slug>/
   선택에 포함되지 않으므로 `SKEWNONO_<FEATURE>_PROVIDER` 로 바꿀 수 없습니다.
 - 모든 경로는 `/<slug>/...` 로 시작합니다. 폴더 이름 밖의 경로를 하나라도 등록하면
   패키지 전체가 등록에서 빠지고 부팅 로그에 남습니다. 다른 기능의 경로를 가리지
-  않게 하기 위해서입니다.
+  않게 하기 위해서입니다. 기존 기능이 이미 쓰는 API 첫 경로(`chat`, `afm` 등)와 같은
+  폴더 이름도 같은 이유로 빠집니다.
+- 요청 전후 처리는 `@bp.before_request` 처럼 Blueprint 범위로만 겁니다.
+  `before_app_request`, `app_errorhandler` 같은 앱 전체 훅을 등록한 패키지는 빠집니다.
 - 새 pip 의존성은 `backend/requirements.txt` 편집이므로 소유자와 상의합니다.
 - 요청 제한은 사용자당 `/api/*` 전체 공유 예산(50 req / 5 s)입니다. 한 화면이 그
   예산을 넘는 작업 공간은 먼저 요청 수를 줄이고, 그래도 안 되면 소유자가

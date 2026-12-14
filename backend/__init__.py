@@ -182,15 +182,24 @@ def _install_json_error_handlers(app: Flask) -> None:
         pass
 
 
-def _check_contrib_routes(bp: Blueprint, slug: str) -> None:
-    """Refuse a teammate blueprint that reaches outside /api/<slug>/.
+def _check_contrib_routes(app: Flask, bp: Blueprint, slug: str) -> None:
+    """Refuse a teammate blueprint that can affect anything but /api/<slug>/.
 
-    Dry-run on a throwaway app, because Flask cannot take a rule back out of
-    the real one: a blueprint that raises halfway (an endpoint reused for a
-    second function) would leave its first rules live, and a static rule under
-    another feature's path (/chat/threads/demo) would outrank that feature's
-    dynamic one.
+    Dry-run on a throwaway app, because Flask cannot take a registration back
+    out of the real one. Three ways a teammate package reaches past itself:
+
+    - the folder claims a path a feature already serves (contrib/chat): a
+      static rule there outranks that feature's dynamic one, whatever the
+      blueprint is named;
+    - a rule outside /api/<slug>/, or a blueprint that raises halfway (an
+      endpoint reused for a second function) and leaves its first rules live;
+    - an app-wide hook (before_app_request, app_errorhandler, ...), which
+      runs for every request rather than the package's own.
     """
+    taken = {r.rule.split("/")[2] for r in app.url_map.iter_rules() if r.rule.startswith("/api/")}
+    if slug in taken:
+        raise RuntimeError(f"contrib/{slug}: /api/{slug}/ already belongs to another feature")
+
     probe = Flask(__name__, static_folder=None)
     probe.register_blueprint(bp, url_prefix="/api")
     stray = sorted(
@@ -200,6 +209,12 @@ def _check_contrib_routes(bp: Blueprint, slug: str) -> None:
     )
     if stray:
         raise RuntimeError(f"contrib/{slug} registers routes outside /api/{slug}/: {stray}")
+    app_wide = (
+        probe.before_request_funcs, probe.after_request_funcs,
+        probe.teardown_request_funcs, probe.error_handler_spec,
+    )
+    if any(hooks.get(None) for hooks in app_wide):
+        raise RuntimeError(f"contrib/{slug} registers an app-wide hook; use the blueprint-scoped form")
 
 
 def create_app() -> Flask:
@@ -335,7 +350,7 @@ def create_app() -> Flask:
                     f"{module_path} has routes.py but does not export a Blueprint named 'bp'"
                 )
             if rel_parts[0] == CONTRIB_DIR:
-                _check_contrib_routes(bp, rel_parts[1])
+                _check_contrib_routes(app, bp, rel_parts[1])
             app.register_blueprint(bp, url_prefix="/api")
         except (Exception, SystemExit):
             # contrib/<slug>/ is the teammates' area (docs/contributing/

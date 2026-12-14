@@ -38,7 +38,8 @@ def contrib_package():
     yield make
     for pkg in made:
         shutil.rmtree(pkg)
-        for name in [m for m in sys.modules if m.startswith(f"backend.contrib.{pkg.name}")]:
+        module = f"backend.contrib.{pkg.name}"
+        for name in [m for m in sys.modules if m == module or m.startswith(module + ".")]:
             del sys.modules[name]
 
 
@@ -122,7 +123,7 @@ def test_contrib_that_fails_halfway_leaves_no_route_behind(contrib_package):
 
 
 def test_well_formed_contrib_package_is_served(contrib_package):
-    contrib_package("zz_fine", """
+    module = contrib_package("zz_fine", """
         from flask import Blueprint
         bp = Blueprint("zz_fine", __name__)
 
@@ -131,5 +132,42 @@ def test_well_formed_contrib_package_is_served(contrib_package):
             return "pong"
     """)
     app = create_app()
-    assert "SKEWNONO_CONTRIB_FAILED" not in app.config
-    assert "/api/zz_fine/ping" in _rules(app)
+    assert module not in app.config.get("SKEWNONO_CONTRIB_FAILED", [])
+    assert app.test_client().get("/api/zz_fine/ping").get_data(as_text=True) == "pong"
+
+
+def test_contrib_folder_named_after_a_core_api_path_is_refused(contrib_package):
+    """The blueprint NAME is free ("chat_reports"), so the duplicate-name
+    check never fires — but the folder claims /api/chat/, where a static rule
+    outranks core's /chat/threads/<thread_id>."""
+    module = contrib_package("chat", """
+        from flask import Blueprint
+        bp = Blueprint("chat_reports", __name__)
+
+        @bp.get("/chat/threads/demo")
+        def shadow():
+            return "shadow"
+    """)
+    app = create_app()
+    assert module in app.config["SKEWNONO_CONTRIB_FAILED"]
+    assert "/api/chat/threads/demo" not in _rules(app)
+
+
+def test_contrib_app_wide_hook_is_refused(contrib_package):
+    """before_app_request runs for EVERY request, not just the package's own:
+    one early return there answers core endpoints too."""
+    module = contrib_package("zz_hook", """
+        from flask import Blueprint
+        bp = Blueprint("zz_hook", __name__)
+
+        @bp.before_app_request
+        def maintenance():
+            return "down", 503
+
+        @bp.get("/zz_hook/ping")
+        def ping():
+            return "pong"
+    """)
+    app = create_app()
+    assert module in app.config["SKEWNONO_CONTRIB_FAILED"]
+    assert app.test_client().get("/api/health/services").status_code == 200
