@@ -182,6 +182,26 @@ def _install_json_error_handlers(app: Flask) -> None:
         pass
 
 
+def _check_contrib_routes(bp: Blueprint, slug: str) -> None:
+    """Refuse a teammate blueprint that reaches outside /api/<slug>/.
+
+    Dry-run on a throwaway app, because Flask cannot take a rule back out of
+    the real one: a blueprint that raises halfway (an endpoint reused for a
+    second function) would leave its first rules live, and a static rule under
+    another feature's path (/chat/threads/demo) would outrank that feature's
+    dynamic one.
+    """
+    probe = Flask(__name__, static_folder=None)
+    probe.register_blueprint(bp, url_prefix="/api")
+    stray = sorted(
+        rule.rule
+        for rule in probe.url_map.iter_rules()
+        if not f"{rule.rule}/".startswith(f"/api/{slug}/")
+    )
+    if stray:
+        raise RuntimeError(f"contrib/{slug} registers routes outside /api/{slug}/: {stray}")
+
+
 def create_app() -> Flask:
     load_dotenv(Path(__file__).parent / ".env")
     # static_folder=None: Flask otherwise registers /static/<filename> against
@@ -284,6 +304,14 @@ def create_app() -> Flask:
         from .activity.data import seed_demo_users
         seed_demo_users()
 
+    # Identity exists in every phase, so /api/me does too — a home session that
+    # could not answer it would develop against a screen the cloud never shows.
+    # Registered by hand because the factory's rglob skips _-prefixed folders,
+    # and BEFORE the discovery loop so a teammate package cannot take the
+    # "auth" name first (that duplicate would raise out here, uncaught).
+    from ._auth.routes import bp as auth_bp
+    app.register_blueprint(auth_bp, url_prefix="/api")
+
     package_root = Path(__file__).parent
     # contrib/ registers LAST. Path order alone would put it ahead of every
     # core folder that sorts after "contrib" (ebeam/, sem_list/, ...), so a
@@ -306,23 +334,21 @@ def create_app() -> Flask:
                 raise RuntimeError(
                     f"{module_path} has routes.py but does not export a Blueprint named 'bp'"
                 )
+            if rel_parts[0] == CONTRIB_DIR:
+                _check_contrib_routes(bp, rel_parts[1])
             app.register_blueprint(bp, url_prefix="/api")
-        except Exception:
+        except (Exception, SystemExit):
             # contrib/<slug>/ is the teammates' area (docs/contributing/
             # in-repo/README.md). A broken package there must not take the
             # app down with it: log it, list it, serve everything else. Core
             # features keep failing loud — a boot error is cheaper than a
-            # request-time one.
+            # request-time one. SystemExit is caught for the same reason: a
+            # teammate module that calls sys.exit() at import must not be the
+            # thing that ends the process.
             if rel_parts[0] != CONTRIB_DIR:
                 raise
             app.logger.exception("contrib feature %s failed to load, skipped", module_path)
             app.config.setdefault("SKEWNONO_CONTRIB_FAILED", []).append(module_path)
-
-    # Identity exists in every phase, so /api/me does too — a home session that
-    # could not answer it would develop against a screen the cloud never shows.
-    # Registered by hand because the factory's rglob skips _-prefixed folders.
-    from ._auth.routes import bp as auth_bp
-    app.register_blueprint(auth_bp, url_prefix="/api")
 
     if is_cloud():
         from ._spa.serving import register_spa

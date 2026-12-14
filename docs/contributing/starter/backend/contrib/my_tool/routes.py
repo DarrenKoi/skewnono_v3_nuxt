@@ -13,7 +13,12 @@ bp = Blueprint(SLUG, __name__)
 
 @bp.get(f"/{SLUG}/items")
 def items():
-    limit = request.args.get("limit", default=20, type=int)
+    # request.args.get(..., type=int) 는 숫자가 아닌 값을 기본값으로 바꿔 200 을
+    # 돌려주므로 쓰지 않습니다. 잘못된 값은 400 입니다.
+    try:
+        limit = int(request.args.get("limit", 20))
+    except ValueError:
+        abort(400)
     if not 1 <= limit <= 100:
         abort(400)
     # 요청한 사용자는 g.user_id 입니다. 권한 검사가 필요하면 여기서 합니다.

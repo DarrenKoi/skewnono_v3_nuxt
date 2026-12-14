@@ -43,6 +43,19 @@ def test_per_tab_adapters_never_enter_the_global_registry(fake_tree):
     assert "fdc" not in office_registry.features()
 
 
+def test_contrib_packages_never_enter_the_registry(fake_tree):
+    """contrib/<slug>/ is the teammates' area and loads fail-soft. A providers/
+    dir there must not be able to stop boot: a folder named after a core
+    feature would be a duplicate slug, and a lone office.py an unpaired seam."""
+    fake_tree({
+        "sem_list": ["mock.py"],
+        "contrib/sem_list": ["mock.py"],
+        "contrib/my_tool": ["office.py"],
+    })
+    assert set(office_registry.features()) == {"sem_list"}
+    assert set(office_registry.office_ready()) == set()
+
+
 def test_underscore_prefixed_directories_are_skipped(fake_tree):
     fake_tree({"_internal/scratch": ["mock.py"], "sem_list": ["mock.py"]})
     assert set(office_registry.features()) == {"sem_list"}

@@ -33,7 +33,8 @@
 3. **슬러그.** 백엔드 폴더와 API 접두어는 `<slug>` (snake_case), 페이지 경로는
    `/<slug-kebab>` 입니다. 바꾸지 않습니다.
 4. **패키지 모양.** `__init__.py` 에 `from .routes import bp`, `routes.py` 에
-   `bp = Blueprint("<slug>", __name__)`, 모든 경로는 `/<slug>/...` 로 시작,
+   `bp = Blueprint("<slug>", __name__)`, 모든 경로는 `/<slug>/...` 로 시작
+   (하나라도 벗어나면 패키지 전체가 등록에서 빠집니다),
    `tests/__init__.py` 가 있어야 합니다.
 5. **import 시점에 사내 자원을 만지지 않습니다.** 연결은 첫 호출에서 엽니다.
 6. **에러.** 사내 소스를 못 읽으면 `raise RuntimeError("...")` (정확히 이 클래스),

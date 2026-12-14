@@ -41,6 +41,12 @@ def _discover(filename: str) -> dict[str, Path]:
         relative = feature_dir.relative_to(_ROOT)
         if any(part.startswith("_") for part in relative.parts):
             continue  # mirrors the blueprint scan in __init__.py
+        if relative.parts[0] == "contrib":
+            # The teammates' area loads fail-soft (__init__.py). Counting its
+            # providers/ here would let a folder name stop boot: one named
+            # after a core feature is a duplicate slug, and a lone office.py
+            # an unpaired seam. A teammate package owns its own data access.
+            continue
         if _nested_inside_a_feature(feature_dir):
             # A providers/ dir INSIDE another feature (chat/answer) is that
             # feature's private sub-seam with its own selector — registering

@@ -16,8 +16,13 @@ def test_items_shape():
     assert [set(item) for item in body["items"]] == [{"id", "name"}] * 3
 
 
+def test_limit_defaults_when_omitted():
+    assert len(_client().get(URL).get_json()["items"]) == 20
+
+
 def test_bad_limit_is_400():
-    assert _client().get(f"{URL}?limit=0").status_code == 400
+    for bad in ("0", "101", "abc", ""):
+        assert _client().get(f"{URL}?limit={bad}").status_code == 400
 
 
 def test_unreadable_source_is_503(monkeypatch):
