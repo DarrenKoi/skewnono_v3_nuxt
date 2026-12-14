@@ -26,8 +26,10 @@ skewnono_v3_nuxt/
 
 - 폴더 이름은 영문 소문자로 시작하고 소문자·숫자 단어를 밑줄 하나로 구분합니다.
   `my_tool`은 페이지 `/my-tool`, Flask Blueprint `my_tool`, API `/api/my_tool/...`에 대응합니다.
-- 등록 전에 기존 페이지, 다른 앱 이름, Blueprint 이름과 API 첫 경로를 대조합니다.
+- 이름은 동료가 정합니다. 등록 전에 기존 페이지, 다른 앱 이름, Blueprint 이름과 API 첫 경로를 대조합니다.
   프런트엔드 경로 검사만으로 API 충돌을 찾을 수 없습니다.
+- 기존 기능과 같은 이름(`storage`, `sem_list` 등)을 쓰면 동료 패키지가 등록에서 빠지고
+  부팅 로그에 `contrib feature ... failed to load`가 남습니다. 기존 기능은 그대로 동작합니다.
 - `workspace.json`은 BOM 없는 UTF-8 JSON으로 저장합니다. Windows PowerShell 5.1의
   `Set-Content -Encoding UTF8`과 `Out-File -Encoding utf8`은 BOM을 붙이고, `>`는 UTF-16으로 씁니다.
   PowerShell에서는 `[IO.File]::WriteAllText($path, $json)`을 사용하고 `$path`에는 절대 경로를 줍니다.

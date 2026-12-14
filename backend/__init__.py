@@ -285,7 +285,16 @@ def create_app() -> Flask:
         seed_demo_users()
 
     package_root = Path(__file__).parent
-    for routes_file in sorted(package_root.rglob("routes.py")):
+    # contrib/ registers LAST. Path order alone would put it ahead of every
+    # core folder that sorts after "contrib" (ebeam/, sem_list/, ...), so a
+    # teammate package named after one of them would take the blueprint name
+    # first and make the CORE feature the duplicate — a boot failure caused
+    # by a folder name. Registered last, the teammate package is the one that
+    # collides, and the fail-soft branch below skips it.
+    for routes_file in sorted(
+        package_root.rglob("routes.py"),
+        key=lambda p: (p.relative_to(package_root).parts[0] == CONTRIB_DIR, p),
+    ):
         rel_parts = routes_file.relative_to(package_root).parts[:-1]
         if any(part.startswith("_") for part in rel_parts):
             continue
