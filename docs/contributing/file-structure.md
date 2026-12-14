@@ -28,7 +28,12 @@ skewnono_v3_nuxt/
   `my_tool`은 페이지 `/my-tool`, Flask Blueprint `my_tool`, API `/api/my_tool/...`에 대응합니다.
 - 등록 전에 기존 페이지, 다른 앱 이름, Blueprint 이름과 API 첫 경로를 대조합니다.
   프런트엔드 경로 검사만으로 API 충돌을 찾을 수 없습니다.
-- `workspace.json`은 UTF-8 JSON입니다. `category`는 랜딩 카드 제목입니다.
+- `workspace.json`은 BOM 없는 UTF-8 JSON으로 저장합니다. Windows PowerShell 5.1의
+  `Set-Content -Encoding UTF8`과 `Out-File -Encoding utf8`은 BOM을 붙이고, `>`는 UTF-16으로 씁니다.
+  PowerShell에서는 `[IO.File]::WriteAllText($path, $json)`을 사용하고 `$path`에는 절대 경로를 줍니다.
+  읽는 쪽은 UTF-8 BOM을 무시하지만 UTF-16은 읽지 못합니다.
+  건너뛴 파일은 Nuxt 시작 로그의 `[office] Skipping` 줄에 사유와 함께 나옵니다.
+- `category`는 랜딩 카드 제목입니다.
   앞뒤 공백을 제거한 뒤 대소문자까지 같으면 같은 카드로 묶습니다. 생략하면 `작업 공간`을 사용합니다.
   `label`은 카드 안에 표시할 페이지 이름이고,
   `url`은 사내 HTTP(S) 절대 주소 또는 정확히 `/ws/my_tool/index.html`입니다.

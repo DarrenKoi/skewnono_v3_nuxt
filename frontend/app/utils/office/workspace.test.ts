@@ -15,6 +15,12 @@ test('linked and bundled workspaces keep the same entry path', () => {
   assert.equal(linked.path, '/my-tool')
 })
 
+test('a UTF-8 BOM in front of valid JSON is ignored', () => {
+  // Windows PowerShell 5.1's `Set-Content -Encoding UTF8` prepends one (office 확인 2026-12-14).
+  const json = '\uFEFF' + JSON.stringify({ label: '도구', url: 'https://tool.example' })
+  assert.equal(parseWorkspace('my_tool', json, reserved).label, '도구')
+})
+
 test('rejects conflicting routes, malformed manifests and unsafe redirects', () => {
   for (const slug of ['chat', 'my-tool', '../other', '_private']) {
     assert.throws(() => parse('https://tool.example', slug))

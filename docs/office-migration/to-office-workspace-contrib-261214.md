@@ -43,7 +43,7 @@ Home 에서 확인한 것은 macOS 에서의 빌드, 임시 앱의 랜딩 카드
 
 ## 1. 링크형 (주소만 등록)
 
-저장소 루트에 `apps/zz_probe/workspace.json` 을 UTF-8 로 만듭니다. `url` 에는 사내에서 열리는 아무
+저장소 루트에 `apps/zz_probe/workspace.json` 을 BOM 없는 UTF-8 로 만듭니다. `url` 에는 사내에서 열리는 아무
 사내 페이지 주소를 넣습니다. 그 주소는 회신에 적지 않습니다.
 
 ```json

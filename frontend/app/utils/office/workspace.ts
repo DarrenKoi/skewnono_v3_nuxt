@@ -3,7 +3,8 @@ export function parseWorkspace(slug: string, json: string, reserved: Set<string>
   if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(slug) || reserved.has(path)) {
     throw new Error('Invalid or reserved workspace path')
   }
-  const { category = '작업 공간', label, url } = JSON.parse(json)
+  // Windows editors and PowerShell 5.1 prepend a UTF-8 BOM, which JSON.parse rejects.
+  const { category = '작업 공간', label, url } = JSON.parse(json.replace(/^\uFEFF/, ''))
   if (typeof label !== 'string' || !label.trim()) throw new Error('Missing workspace label')
   if (typeof category !== 'string' || !category.trim()) throw new Error('Invalid workspace category')
   const entry = { path, category: category.trim(), label: label.trim() }

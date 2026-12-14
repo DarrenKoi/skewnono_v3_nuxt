@@ -128,8 +128,8 @@ export default defineNuxtConfig({
             file: join(import.meta.dirname, 'app/WorkspaceRedirect.vue'),
             meta: { workspaceCategory: category, workspaceLabel: label, workspaceTarget: target }
           })
-        } catch {
-          console.warn(`[office] Skipping ${manifest} — check workspace.json, route and build output`)
+        } catch (error) {
+          console.warn(`[office] Skipping ${manifest} — ${error instanceof Error ? error.message : error}`)
         }
       }
     }
