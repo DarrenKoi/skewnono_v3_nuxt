@@ -1,3 +1,7 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseWorkspace } from './app/utils/office/workspace'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 const portFromEnv = Number.parseInt(import.meta.env.NUXT_PORT || '', 10)
 const apiTarget = import.meta.env.NUXT_API_TARGET || 'http://localhost:5050'
@@ -101,6 +105,32 @@ export default defineNuxtConfig({
       compilerOptions: {
         // anomaly utils/tests import siblings with explicit .ts extensions (node --test needs them)
         allowImportingTsExtensions: true
+      }
+    }
+  },
+
+  hooks: {
+    'pages:extend'(pages) {
+      const apps = join(import.meta.dirname, '../apps')
+      if (!existsSync(apps)) return
+
+      const reserved = new Set(['/api', '/ws', ...pages.map(page => '/' + page.path.split('/')[1])])
+      for (const slug of readdirSync(apps).sort()) {
+        const manifest = join(apps, slug, 'workspace.json')
+        if (!existsSync(manifest)) continue
+        try {
+          const { path, label, category, target } = parseWorkspace(slug, readFileSync(manifest, 'utf8'), reserved)
+          if (target.startsWith('/') && !existsSync(join(import.meta.dirname, 'public', target))) {
+            throw new Error('Build the workspace before Nuxt')
+          }
+          pages.push({
+            path,
+            file: join(import.meta.dirname, 'app/WorkspaceRedirect.vue'),
+            meta: { workspaceCategory: category, workspaceLabel: label, workspaceTarget: target }
+          })
+        } catch {
+          console.warn(`[office] Skipping ${manifest} — check workspace.json, route and build output`)
+        }
       }
     }
   },

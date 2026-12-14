@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { workspaceGroups } from '~/utils/office/workspace'
+
 definePageMeta({
   layout: 'hub'
 })
 
+const categories = workspaceGroups(useRouter().getRoutes())
 const { toolTypes } = useToolData()
 // The AFM card follows the AFM_ENABLED switch — see useAfmAvailability.ts.
 const afmEnabled = useAfmEnabled()
@@ -152,7 +155,7 @@ const systemStatus = computed(() => {
     <!-- Category Cards -->
     <div
       class="grid gap-6"
-      :class="afmEnabled ? 'md:grid-cols-2' : 'md:grid-cols-1'"
+      :class="afmEnabled || categories.size ? 'md:grid-cols-2' : 'md:grid-cols-1'"
     >
       <!-- E-Beam Metrology Card -->
       <UCard
@@ -246,6 +249,40 @@ const systemStatus = computed(() => {
         </div>
 
         <AfmToolList />
+      </UCard>
+
+      <UCard
+        v-for="[category, links] in categories"
+        :key="category"
+        class="dashboard-surface rounded-3xl min-w-0"
+        :ui="{ body: 'p-6' }"
+      >
+        <div class="flex items-start justify-between gap-2 mb-4">
+          <h2 class="text-xl font-semibold wrap-anywhere">
+            {{ category }}
+          </h2>
+          <UIcon
+            name="i-lucide-panels-top-left"
+            class="w-6 h-6 shrink-0 text-zinc-700 dark:text-zinc-300"
+          />
+        </div>
+        <nav
+          :aria-label="category"
+          class="space-y-2"
+        >
+          <NuxtLink
+            v-for="link in links"
+            :key="link.path"
+            :to="link.path"
+            class="flex items-center gap-2 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors"
+          >
+            <UIcon
+              name="i-lucide-arrow-right"
+              class="w-4 h-4 shrink-0 text-(--sk-ink-muted)"
+            />
+            <span class="font-medium wrap-anywhere">{{ link.label }}</span>
+          </NuxtLink>
+        </nav>
       </UCard>
     </div>
 

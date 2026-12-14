@@ -69,6 +69,9 @@ node_modules/
 # the SPA build ships them. Built at the office before `nuxt generate`, never
 # committed -- docs/contributing/in-repo/README.md.
 frontend/public/ws/
+# Office-only copies. Keep their source history in the internal repository.
+/apps/*/
+/backend/contrib/*/
 .nitro/
 .cache/
 .data/

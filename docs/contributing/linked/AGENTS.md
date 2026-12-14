@@ -7,11 +7,11 @@
 
 # SKEWNONO 와의 관계
 
-이 저장소는 SKEWNONO(장비 작업 공간 허브)의 실험실 메뉴에서 링크로 연결되는
+이 저장소는 SKEWNONO(장비 작업 공간 허브)의 랜딩 페이지에서 링크로 연결되는
 **독립 앱**입니다. SKEWNONO 의 코드는 이 저장소에 없고, 이 저장소의 코드도 SKEWNONO 에
 들어가지 않습니다.
 
-- SKEWNONO 쪽 진입 주소: `/<slug>` (SKEWNONO 소유자가 관리)
+- SKEWNONO 쪽 진입 주소: `/<slug-kebab>` (SKEWNONO 소유자가 관리)
 - 이 앱의 실제 URL: `<URL>`
 - 소유자: `<이름>`
 - SKEWNONO API 사용: `<안 함 / 서버에서 토큰으로>`
@@ -30,7 +30,10 @@
 4. **요청 수.** 토큰 소유자 기준 SKEWNONO `/api/*` 예산이 50 req / 5 s 입니다. 서버에서
    캐시하고, 화면 렌더마다 SKEWNONO 를 두드리지 않습니다.
 5. **진입 주소를 퍼뜨리지 않습니다.** 사용자에게 알려 주는 주소는 SKEWNONO 의
-   `/<slug>` 이고 이 앱의 URL 은 그 뒤에 숨습니다. 나중에 위치가 바뀌어도 링크가
+   `/<slug-kebab>` 이고 이 앱의 URL 은 그 뒤에 숨습니다. 나중에 위치가 바뀌어도 링크가
    살아남게 하기 위해서입니다.
-6. **SKEWNONO 저장소를 고치지 않습니다.** 진입 페이지와 메뉴 한 줄은 SKEWNONO
-   소유자에게 patch 로 넘깁니다 (SKEWNONO 저장소의 `docs/contributing/linked/README.md`).
+6. **연결 정보.** 소유자에게 사내 URL, 카테고리와 페이지 이름을 전달합니다. 소유자가 Office의
+   `apps/<slug>/workspace.json`에 등록합니다. 폴더 이름은 `my_tool`처럼 밑줄로 쓰고,
+   `my-tool`처럼 하이픈을 넣은 폴더는 등록에서 제외됩니다. SKEWNONO 공통 파일은 수정하지 않습니다.
+7. **화면.** 공유받은 `DESIGN.md`의 독립 앱용 CSS와 병합 전 점검표를 적용합니다.
+   `CLAUDE.md`와 `AGENTS.md`는 SKEWNONO와 연동할 때 참고합니다.
