@@ -100,8 +100,8 @@ VeritySEM 의 recipe_id 는 4조각을 통짜로 저장합니다. **무조건 4�
 않습니다** — 4조각으로 자르면 10 행이 깨집니다. 적재기는 "/" 가 2개 미만인 행만 버리므로,
 "/" 가 2개이거나 4개 이상인 VeritySEM id 가 key 에 남아 있습니다. SKEWNONO 는 정확히 4조각인
 VeritySEM id 만 화면의 Product(=DEVICE) / Layer(=LAYER) / Recipe name(=JOB) 칸으로 나누고,
-나머지는 세 칸을 비웁니다. TYPE 은 recipe_id 칸에서만 보입니다(사용자 요청 2026-12-16,
-DEVICE=Product · JOB=Recipe name 대응은 OFFICE-VERIFY).
+나머지는 세 칸을 비웁니다. TYPE 은 recipe_id 칸에서만 보입니다(DEVICE=Product ·
+JOB=Recipe name 대응까지 user-confirmed 2026-12-16).
 recipe_id 원문은 항상 그대로 둡니다. Provision 의 세 조각은 key 가 준 split 컬럼을 쓰고, key 에 행이
 없는 장비 상주 전용 recipe 만 "/" 로 정확히 3조각일 때 잘라 채웁니다(user-confirmed 2026-11-16).
 

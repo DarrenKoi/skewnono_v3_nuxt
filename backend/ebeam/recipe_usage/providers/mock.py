@@ -36,7 +36,8 @@ Properties copied from the office, each of which a tidier mock would hide:
 * `(eqp_id, recipe_id)` is NOT unique in the list keys: some pairs appear
   under two `fab_id`s. `fab_id` is MES history and includes C2 / X1, which are
   no `fab_name`.
-* VeritySEM `recipe_id` is `<TYPE>/<DEVICE>/<LAYER>/<JOB>` -- except for a
+* VeritySEM `recipe_id` is `<TYPE>/<DEVICE>/<LAYER>/<JOB>` (DEVICE is the
+  product, JOB the recipe name; user-confirmed 2026-12-16) -- except for a
   handful that do not have exactly 3 slashes (10 rows at the office). Provision
   is `<ProductID>/<LayerID>/<RecipeName>` and ships those three as columns.
 * The roster's `fac_id=R3, fab_name=R4` tools are kept as they are.

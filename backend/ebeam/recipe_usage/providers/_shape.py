@@ -19,8 +19,8 @@ provider 는 raw 로더만 제공합니다 -- `load_list_rows`, `load_usage_rows
   유일하지 않으므로 fab_id 를 가로질러 n_uses 는 더하고 first/last 는 min/max
   합니다. fab_id 는 응답에 나가지 않습니다.
 * VeritySEM 은 키에 split 컬럼이 없으므로 recipe_id 가 "/" 로 정확히 4조각일 때만
-  <TYPE>/<Product>/<Layer>/<RecipeName> 으로 잘라 세 칸을 채웁니다 (사용자 요청
-  2026-12-16, DEVICE=Product · JOB=RecipeName 대응은 OFFICE-VERIFY). 4조각이 아닌 id 가 실재하며, 그런 id 는 비워 둡니다. recipe_id 자체는
+  <TYPE>/<Product>/<Layer>/<RecipeName> 으로 잘라 세 칸을 채웁니다 (DEVICE=Product ·
+  JOB=RecipeName 대응까지 user-confirmed 2026-12-16). 4조각이 아닌 id 가 실재하며, 그런 id 는 비워 둡니다. recipe_id 자체는
   언제나 원문 그대로입니다.
   Provision 의 split 컬럼은 키가 준 값을 우선 옮기고, 키에 행이 없는 장비 상주
   전용 recipe 만 "/" 로 정확히 3조각일 때 잘라 채웁니다 (user-confirmed 2026-11-16,
