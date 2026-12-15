@@ -193,7 +193,8 @@ export const missingParamsMessage = (status: FamilyRecipeStatus | null, fabName:
 
 /**
  * The fac-level fab a 표 A `fab_name` or 표 D `fac_id` belongs to — the unit the
- * fab selector offers. Every R fab folds into R3: R7QA / R7QC are "R4" in 표 A
+ * fab selector offers. Every R fab folds into R3 (user-confirmed 2026-12-16: on
+ * 디바이스 통계, R3 and R4 are both under R3): R7QA / R7QC are "R4" in 표 A
  * and "R3" in 표 D, so keeping R4 apart would split one device's two halves.
  */
 export const familyFac = (fab: string): string => {
