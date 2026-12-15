@@ -529,22 +529,26 @@ const statusByRecipe = computed(() => new Map(statuses.value.map(s => [s.recipe_
 
 // 카테고리 · Tech · 설명은 계열 표에 없어 CD-SEM 과 같은 디바이스 카탈로그에서
 // lot_cd 로 붙입니다. 없어도 목록은 살아야 하므로 기다리지도, 실패를 loadError 로
-// 올리지도 않습니다. key 가 fab 마다 달라 이전 fab 의 카탈로그가 칩으로 남지 않습니다.
+// 올리지도 않습니다. Nuxt 는 새 요청이 끝날 때까지 이전 key 의 값을 보여 주므로,
+// 응답에 fab 을 함께 담아 지금 fab 의 것일 때만 씁니다.
 const { fetchR3DeviceGrp, fetchDeviceDesc } = useDeviceStatisticsApi()
 const { data: catalogData, error: catalogError } = useAsyncData(
   () => `family-device-catalog-${fab.value}`,
-  async (): Promise<[string, FamilyDeviceInfo][]> => {
+  async (): Promise<{ fab: string, rows: [string, FamilyDeviceInfo][] }> => {
+    const requested = fab.value
     const [r3, desc] = await Promise.all([
       isMFab.value ? [] : fetchR3DeviceGrp(),
       isR3.value ? [] : fetchDeviceDesc(fab.value === 'all' ? [] : [fab.value])
     ])
-    return [
+    const rows = [
       ...desc.map((row): [string, FamilyDeviceInfo] => [row.lot_cd, { category: '', tech: row.tech_nm, desc: row.ctn_desc }]),
       ...r3.map((row): [string, FamilyDeviceInfo] => [row.lot_cd, { category: row.prod_catg_cd, tech: row.tech_cd, desc: row.ctn_desc }])
     ]
+    return { fab: requested, rows }
   }
 )
-const catalog = computed(() => new Map(catalogData.value ?? []))
+const catalog = computed(() =>
+  new Map(catalogData.value?.fab === fab.value ? catalogData.value.rows : []))
 const categoryOrTech = (lot: string) => catalog.value.get(lot)?.category || catalog.value.get(lot)?.tech || ''
 
 const metaStats = computed<MetaBarStat[]>(() => {
