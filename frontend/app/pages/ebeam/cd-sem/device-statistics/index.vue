@@ -439,6 +439,7 @@ const text = {
 const sortCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const {
   selectedFab,
+  showAllFabs,
   selectedProdCategories,
   selectedLots,
   selectedTechs
@@ -1033,6 +1034,8 @@ const syncSelectionWithOptions = (selectedValues: string[], options: string[]) =
 // are pruned by the watcher on `pending`/`sortedRows` below.
 watch(selectedFab, () => {
   selectedDeviceLots.value = []
+  // 여기서 고른 fab 이 다른 모델 화면의 '전체' 에 가려지지 않게 합니다.
+  showAllFabs.value = false
   // Grade(plan_grade_cd)는 R3 전용 열 — fab 이 바뀌면 정렬 축 자체가 사라질 수
   // 있으니 기본 정렬로 되돌립니다.
   tableSort.value = null

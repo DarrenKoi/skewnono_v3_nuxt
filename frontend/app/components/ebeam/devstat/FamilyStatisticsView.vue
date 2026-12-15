@@ -472,6 +472,7 @@ import {
   familyFac,
   filterFamilyDevices,
   missingParamsMessage,
+  okRecipes,
   paramsForStep,
   STATUS_LABELS,
   summarizeFamilyDevices,
@@ -503,9 +504,8 @@ const reloadAll = () => Promise.all([stepsReq.refresh(), statusReq.refresh(), ac
 
 // Fab 은 CD-SEM 화면과 같은 저장값을 씁니다 — 모델을 바꿔도 보던 fab 이 유지됩니다.
 // '전체' 는 이 세 모델에만 있는 선택이라 저장값과 따로 둡니다.
-const { selectedFab } = useDeviceStatisticsPreferences()
+const { selectedFab, showAllFabs } = useDeviceStatisticsPreferences()
 const { clearDeviceSelection } = useDeviceCart()
-const showAllFabs = useState('device-stats:familyAllFabs', () => false)
 const fabOptions: { label: string, value: DeviceFab | 'all' }[] = [{ label: '전체', value: 'all' }, ...DEVICE_FAB_OPTIONS]
 const fab = computed<DeviceFab | 'all'>({
   get: () => showAllFabs.value ? 'all' : selectedFab.value,
@@ -529,10 +529,10 @@ const statusByRecipe = computed(() => new Map(statuses.value.map(s => [s.recipe_
 
 // 카테고리 · Tech · 설명은 계열 표에 없어 CD-SEM 과 같은 디바이스 카탈로그에서
 // lot_cd 로 붙입니다. 없어도 목록은 살아야 하므로 기다리지도, 실패를 loadError 로
-// 올리지도 않습니다.
+// 올리지도 않습니다. key 가 fab 마다 달라 이전 fab 의 카탈로그가 칩으로 남지 않습니다.
 const { fetchR3DeviceGrp, fetchDeviceDesc } = useDeviceStatisticsApi()
 const { data: catalogData, error: catalogError } = useAsyncData(
-  'family-device-catalog',
+  () => `family-device-catalog-${fab.value}`,
   async (): Promise<[string, FamilyDeviceInfo][]> => {
     const [r3, desc] = await Promise.all([
       isMFab.value ? [] : fetchR3DeviceGrp(),
@@ -542,20 +542,19 @@ const { data: catalogData, error: catalogError } = useAsyncData(
       ...desc.map((row): [string, FamilyDeviceInfo] => [row.lot_cd, { category: '', tech: row.tech_nm, desc: row.ctn_desc }]),
       ...r3.map((row): [string, FamilyDeviceInfo] => [row.lot_cd, { category: row.prod_catg_cd, tech: row.tech_cd, desc: row.ctn_desc }])
     ]
-  },
-  { watch: [fab] }
+  }
 )
 const catalog = computed(() => new Map(catalogData.value ?? []))
 const categoryOrTech = (lot: string) => catalog.value.get(lot)?.category || catalog.value.get(lot)?.tech || ''
 
 const metaStats = computed<MetaBarStat[]>(() => {
   if (loadError.value) return []
-  const recipes = [...new Set(fabSteps.value.map(s => s.recipe_id).filter(Boolean))]
-  const ok = recipes.filter(r => statusByRecipe.value.get(r)?.status === 'ok').length
+  const recipes = new Set(fabSteps.value.map(s => s.recipe_id).filter(Boolean))
+  const ok = okRecipes(fabSteps.value, statuses.value).size
   return [
     { key: 'devices', value: devices.value.filter(d => d.has_steps).length.toLocaleString(), label: '디바이스' },
     { key: 'steps', value: fabSteps.value.length.toLocaleString(), label: 'step' },
-    { key: 'recipes', value: `${ok.toLocaleString()} / ${recipes.length.toLocaleString()}`, label: '파라미터 확보 recipe' },
+    { key: 'recipes', value: `${ok.toLocaleString()} / ${recipes.size.toLocaleString()}`, label: '파라미터 확보 recipe' },
     { key: 'active', value: new Set(fabActivity.value.map(a => a.lot_cd)).size.toLocaleString(), label: '90일 측정 디바이스' }
   ]
 })

@@ -49,6 +49,9 @@ export const useDeviceStatisticsPreferences = () => {
       deserialize: raw => raw
     }
   )
+  // HV-SEM / VeritySEM / Provision 에만 있는 '전체' Fab 선택. 저장하지 않으며,
+  // 어느 화면에서든 fab 을 새로 고르면 풀립니다.
+  const showAllFabs = useState('device-stats:showAllFabs', () => false)
   const selectedProdCategories = stringArrayPref('device-stats:prodCategories', STORAGE_KEYS.categories)
   const selectedLots = stringArrayPref('device-stats:lots', STORAGE_KEYS.lots)
   const selectedTechs = stringArrayPref('device-stats:techs', STORAGE_KEYS.techs)
@@ -72,6 +75,7 @@ export const useDeviceStatisticsPreferences = () => {
 
   return {
     selectedFab,
+    showAllFabs,
     selectedProdCategories,
     selectedLots,
     selectedTechs,

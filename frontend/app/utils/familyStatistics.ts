@@ -93,6 +93,22 @@ export const STATUS_LABELS: Record<FamilyRecipeStatusValue, string> = {
   failed: '읽기 실패'
 }
 
+/** JSON so no fab or recipe name can collide with the separator. */
+const recipeFabKey = (recipe: string, fab: string) => JSON.stringify([recipe, fab])
+
+const okPairs = (statuses: FamilyRecipeStatus[]) => new Set(statuses.flatMap(s =>
+  s.fabs.filter(f => f.status === 'ok').map(f => recipeFabKey(s.recipe_id, f.fab_name))))
+
+/**
+ * Recipes whose parameters exist in the fab of at least one of `steps`. The
+ * recipe-level status is ok when ANY fab is, so counting by it would promise
+ * parameters the step's own fab does not have (표 B joins on recipe and fab).
+ */
+export const okRecipes = (steps: FamilyStep[], statuses: FamilyRecipeStatus[]): Set<string> => {
+  const ok = okPairs(statuses)
+  return new Set(steps.filter(s => ok.has(recipeFabKey(s.recipe_id, s.fab_name))).map(s => s.recipe_id))
+}
+
 /**
  * One row per device across 표 A and 표 D. The two join on lot_cd ALONE: 표 A's
  * fab is the tool's fab_name and 표 D's is lot_hist's fac-level fab_id, so
@@ -104,12 +120,12 @@ export const summarizeFamilyDevices = (
   statuses: FamilyRecipeStatus[],
   activity: FamilyActivity[]
 ): FamilyDeviceRow[] => {
-  const ok = new Set(statuses.filter(s => s.status === 'ok').map(s => s.recipe_id))
-  const byLot = new Map<string, { fabs: Set<string>, recipes: Set<string>, steps: number, normal: number, sample: number, meas: number | null, catalog: boolean | null }>()
+  const ok = okPairs(statuses)
+  const byLot = new Map<string, { fabs: Set<string>, recipes: Set<string>, ok: Set<string>, steps: number, normal: number, sample: number, meas: number | null, catalog: boolean | null }>()
   const entry = (lot: string) => {
     let found = byLot.get(lot)
     if (!found) {
-      found = { fabs: new Set(), recipes: new Set(), steps: 0, normal: 0, sample: 0, meas: null, catalog: null }
+      found = { fabs: new Set(), recipes: new Set(), ok: new Set(), steps: 0, normal: 0, sample: 0, meas: null, catalog: null }
       byLot.set(lot, found)
     }
     return found
@@ -122,6 +138,7 @@ export const summarizeFamilyDevices = (
     if (s.sample) e.sample += 1
     if (s.fab_name) e.fabs.add(s.fab_name)
     if (s.recipe_id) e.recipes.add(s.recipe_id)
+    if (ok.has(recipeFabKey(s.recipe_id, s.fab_name))) e.ok.add(s.recipe_id)
   }
   for (const a of activity) {
     const e = entry(a.lot_cd)
@@ -136,7 +153,7 @@ export const summarizeFamilyDevices = (
       normal: e.normal,
       sample: e.sample,
       recipes: e.recipes.size,
-      recipes_ok: [...e.recipes].filter(r => ok.has(r)).length,
+      recipes_ok: e.ok.size,
       meas_count: e.meas,
       has_steps: e.steps > 0,
       in_catalog: e.catalog
