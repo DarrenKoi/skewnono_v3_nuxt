@@ -5,6 +5,11 @@ export type DeviceFab = 'R3' | 'M10' | 'M11' | 'M14' | 'M15' | 'M16'
 export const DEFAULT_DEVICE_FAB: DeviceFab = 'R3'
 
 const DEVICE_FABS = new Set<DeviceFab>(['R3', 'M10', 'M11', 'M14', 'M15', 'M16'])
+
+/** Fab selector options, shared by all four tool families of 디바이스 통계. */
+export const DEVICE_FAB_OPTIONS: readonly { label: string, value: DeviceFab }[]
+  = (['R3', 'M16', 'M15', 'M14', 'M11', 'M10'] as const).map(fab => ({ label: fab, value: fab }))
+
 const STORAGE_KEYS = {
   fab: 'skewnono:deviceStatistics.selectedFab',
   categories: 'skewnono:deviceStatistics.selectedProdCategories',

@@ -1,5 +1,7 @@
 <template>
   <div class="space-y-3">
+    <EbeamDevstatToolFamilyNav current="cd-sem" />
+
     <EbeamMetaBar
       eyebrow="CD-SEM"
       :title="text.title"
@@ -8,27 +10,10 @@
     >
       <template #toggle>
         <div class="flex flex-wrap items-center gap-2">
-          <EbeamDevstatToolFamilyNav current="cd-sem" />
-          <div
-            role="radiogroup"
-            :aria-label="text.fabSelect"
-            class="inline-flex flex-wrap items-center gap-1 rounded-lg bg-zinc-100/70 p-1 dark:bg-zinc-800/60"
-          >
-            <button
-              v-for="option in deviceFabOptions"
-              :key="option.value"
-              type="button"
-              role="radio"
-              :aria-checked="selectedFab === option.value"
-              class="inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors"
-              :class="selectedFab === option.value
-                ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:text-zinc-50 dark:ring-zinc-700/80'
-                : 'text-(--sk-ink-muted) hover:text-(--sk-ink)'"
-              @click="selectedFab = option.value"
-            >
-              {{ option.label }}
-            </button>
-          </div>
+          <EbeamDevstatFabSelect
+            v-model="selectedFab"
+            :options="DEVICE_FAB_OPTIONS"
+          />
           <UButton
             v-if="hasRSelection"
             to="/ebeam/cd-sem/device-statistics/measurement-rules"
@@ -47,15 +32,11 @@
          mono 필드명을 되짚어야 알 수 있었습니다. -->
     <div class="dashboard-surface rounded-2xl px-4 py-3.5">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-(--sk-accent) font-mono text-[13px] font-bold text-white">1</span>
-          <h3 class="sk-panel-title">
-            {{ text.step1Title }}
-          </h3>
-          <span class="sk-hint">
-            {{ hasRSelection ? text.step1HintR : text.step1HintM }}
-          </span>
-        </div>
+        <EbeamDevstatStepHeading
+          :step="1"
+          :title="text.step1Title"
+          :hint="hasRSelection ? text.step1HintR : text.step1HintM"
+        />
         <div class="flex items-center gap-2">
           <!-- "디바이스가 안 보인다" 가 데이터 문제인지 필터 문제인지 가르는
                표시입니다. 바로 옆 건수 배지는 세션 한정 조건(측정 상위·검색·
@@ -95,104 +76,42 @@
           ? 'xl:grid-cols-[minmax(220px,0.8fr)_minmax(220px,0.8fr)_2fr]'
           : 'xl:grid-cols-[minmax(220px,0.8fr)_3fr]'"
       >
-        <div
-          class="filter-card"
-          :title="text.topNHint"
-        >
-          <div class="filter-card__head">
-            <span class="filter-card__title">{{ text.topNTitle }}</span>
-            <span class="sk-field-name">{{ text.topNScope }}</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              :class="[CHIP_BASE, chipClass(selectedTopN === null)]"
-              @click="selectedTopN = null"
-            >
-              {{ text.topNAll }}
-            </button>
-            <button
-              v-for="option in topNOptions"
-              :key="option"
-              type="button"
-              :class="[CHIP_BASE_MONO, chipClass(selectedTopN === option)]"
-              @click="selectedTopN = selectedTopN === option ? null : option"
-            >
-              {{ option }}
-            </button>
-          </div>
-        </div>
+        <EbeamDevstatTopNFilter v-model="selectedTopN" />
 
-        <div
+        <EbeamDevstatFilterCard
           v-if="hasRSelection"
-          class="filter-card"
+          :title="text.categoryTitle"
+          field="prod_catg_cd"
         >
-          <div class="filter-card__head">
-            <span class="filter-card__title">{{ text.categoryTitle }}</span>
-            <span class="sk-field-name">prod_catg_cd</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              v-for="category in prodCategoryOptions"
-              :key="category"
-              type="button"
-              :class="[CHIP_BASE, chipClass(isProdCategorySelected(category))]"
-              @click="toggleProdCategory(category)"
-            >
-              {{ category }}
-            </button>
-          </div>
-        </div>
+          <button
+            v-for="category in prodCategoryOptions"
+            :key="category"
+            type="button"
+            :class="[CHIP_BASE, chipClass(isProdCategorySelected(category))]"
+            @click="toggleProdCategory(category)"
+          >
+            {{ category }}
+          </button>
+        </EbeamDevstatFilterCard>
 
-        <div class="filter-card">
-          <div class="filter-card__head">
-            <span class="filter-card__title">{{ identityFilter.title }}</span>
-            <span class="sk-field-name">{{ identityFilter.fieldName }} · {{ identityFilter.total }}개 중 {{ identityFilter.strip.chips.length }}개 표시</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <UInput
-              v-model="identitySearch"
-              class="w-48 shrink-0"
-              size="md"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-search"
-              :placeholder="identityFilter.placeholder"
-            />
-            <button
-              v-for="value in identityFilter.strip.chips"
-              :key="value"
-              type="button"
-              :class="[identityFilter.mono ? CHIP_BASE_MONO : CHIP_BASE, chipClass(identityFilter.isSelected(value))]"
-              @click="identityFilter.toggle(value)"
-            >
-              {{ value }}
-            </button>
-            <button
-              v-if="identityFilter.strip.overflowCount > 0 || chipsExpanded"
-              type="button"
-              :class="[CHIP_BASE, 'bg-(--sk-muted-surface) text-(--sk-ink-muted) ring-(--sk-border-soft) hover:text-(--sk-ink)']"
-              @click="chipsExpanded = !chipsExpanded"
-            >
-              {{ chipsExpanded ? text.collapseChips : `${text.expandChips} +${identityFilter.strip.overflowCount}` }}
-            </button>
-          </div>
-        </div>
+        <EbeamDevstatChipPicker
+          v-bind="identityFilter"
+          v-model:selected="identitySelected"
+          v-model:search="identitySearch"
+          v-model:expanded="chipsExpanded"
+        />
       </div>
     </div>
 
     <!-- Step 2 (table) + Step 3 (cart) -->
     <div class="grid grid-cols-12 gap-3">
       <div class="col-span-12 space-y-2 lg:col-span-8">
-        <div class="flex items-center gap-2.5 px-1">
-          <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-(--sk-accent) font-mono text-[13px] font-bold text-white">2</span>
-          <h3 class="sk-panel-title">
-            {{ text.step2Title }}
-          </h3>
-          <span class="sk-hint">
-            {{ text.step2Hint }}
-          </span>
-        </div>
+        <EbeamDevstatStepHeading
+          class="px-1"
+          :step="2"
+          :title="text.step2Title"
+          :hint="text.step2Hint"
+        />
 
         <UCard
           class="dashboard-surface rounded-2xl"
@@ -464,12 +383,12 @@ import type { DeviceDescRow, MeasActivityRow, R3DeviceGrpRow } from '~/composabl
 import type { DevicePreset } from '~/composables/useDevicePresets'
 import {
   DEFAULT_DEVICE_FAB,
-  toDeviceFab,
-  type DeviceFab
+  DEVICE_FAB_OPTIONS,
+  toDeviceFab
 } from '~/composables/useDeviceStatisticsPreferences'
 import { sameFab } from '~/utils/fab'
 import type { MetaBarStat } from '~/components/ebeam/MetaBar.vue'
-import { CHIP_BASE, CHIP_BASE_MONO, chipClass } from '~/utils/chipClass'
+import { CHIP_BASE, chipClass } from '~/utils/chipClass'
 import { copyTableToClipboard } from '~/utils/tableExport'
 import { todayStamp } from '~/utils/dateTime'
 
@@ -487,7 +406,6 @@ const { fetchDeviceDesc, fetchMeasActivity, fetchR3DeviceGrp } = useDeviceStatis
 const text = {
   title: '디바이스 통계',
   subtitle: 'Fab 별로 운영중인 CD-SEM Recipe 현황을 확인합니다.',
-  fabSelect: 'Fab',
   rulesLink: 'R3 계측 룰',
   reset: '초기화',
   lotSearch: 'Lot 검색 (예: R0A2)',
@@ -507,13 +425,7 @@ const text = {
   step1Title: '빠른 필터',
   step1HintR: '한 그룹씩 읽고 고르기',
   step1HintM: 'Tech로 좁히기',
-  topNAll: '전체',
-  topNTitle: '측정 상위',
-  topNScope: '90일 기준',
-  topNHint: '최근 90일 측정 건수 순위 기준',
   categoryTitle: '카테고리',
-  expandChips: '전체 보기',
-  collapseChips: '접기',
   step2Title: '디바이스 선택',
   step2Hint: '체크박스로 여러 개 선택',
   viewToggle: '디바이스 목록 보기 방식',
@@ -524,27 +436,7 @@ const text = {
   savedFilterHint: '이 필터는 브라우저에 저장되어 다음 접속에도 유지됩니다. 찾는 디바이스가 안 보이면 먼저 초기화해 보세요.'
 } as const
 
-const deviceFabOptions: { label: string, value: DeviceFab }[] = [
-  { label: 'R3', value: 'R3' },
-  { label: 'M16', value: 'M16' },
-  { label: 'M15', value: 'M15' },
-  { label: 'M14', value: 'M14' },
-  { label: 'M11', value: 'M11' },
-  { label: 'M10', value: 'M10' }
-]
-
 const sortCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-// Step 1 keeps the lot/tech chip strips compact: surface a small budget of unselected options,
-// always paired with any currently-selected ones so they remain togglable from the strip.
-//
-// 8, not 24: at 34px the chips are twice the old height, so a 24-chip strip
-// became four wrapped rows and pushed Step 2 below the fold. "전체 보기" lifts
-// the cap for the rare case where someone is hunting a specific lot.
-//
-// R3 의 lot 과 M 계열의 tech 가 같은 값을 씁니다 — 두 스트립은 같은 자리에
-// 배타적으로 서므로 예산이 갈라질 이유가 없습니다.
-const STEP1_CHIP_BUDGET = 8
-
 const {
   selectedFab,
   selectedProdCategories,
@@ -578,10 +470,6 @@ const chipsExpanded = ref(false)
 
 // 측정 상위 N 필터 — null 이면 전체. 세션 한정 상태라 preferences 에 넣지
 // 않습니다(순위 탐색용 토글이지, 남겨 둘 작업 조건이 아닙니다).
-//
-// 20 은 상위 10 경계에서 한두 칸 밀린 device 때문에 있습니다 — 11→12위로
-// 내려간 lot 을 찾으려고 25 까지 넓힐 필요가 없습니다.
-const topNOptions = [10, 20, 25, 50] as const
 const selectedTopN = ref<number | null>(null)
 
 // 표 헤더 클릭 정렬 — null 이면 기존 기본 정렬(lot_cd, 측정 상위 필터 시 순위순).
@@ -652,16 +540,6 @@ const uniqueSorted = (values: string[]) => {
     .sort((left, right) => sortCollator.compare(left, right))
 }
 
-const filterOptions = (options: string[], search: string) => {
-  const searchTerm = search.trim().toLowerCase()
-
-  if (!searchTerm) {
-    return options
-  }
-
-  return options.filter(option => option.toLowerCase().includes(searchTerm))
-}
-
 // Narrow `rows` for each branch. Filtering by fac_id guards against the brief
 // transition window where useAsyncData still holds the previous fab's rows
 // while the new fetch is in flight.
@@ -688,8 +566,6 @@ const r3RowsAfterCategory = computed(() => {
 
 const lotOptions = computed(() => uniqueSorted(r3RowsAfterCategory.value.map(row => row.lot_cd)))
 const techOptions = computed(() => uniqueSorted(mRows.value.map(row => row.tech_nm)))
-const searchedLotOptions = computed(() => filterOptions(lotOptions.value, lotSearch.value))
-const visibleTechOptions = computed(() => filterOptions(techOptions.value, techSearch.value))
 
 const selectedProdCategorySet = computed(() => new Set(selectedProdCategories.value))
 const selectedLotSet = computed(() => new Set(selectedLots.value))
@@ -697,8 +573,6 @@ const selectedTechSet = computed(() => new Set(selectedTechs.value))
 const normalizedTableSearch = computed(() => tableSearch.value.trim().toLowerCase())
 
 const isProdCategorySelected = (category: string) => selectedProdCategorySet.value.has(category)
-const isLotSelected = (lot: string) => selectedLotSet.value.has(lot)
-const isTechSelected = (tech: string) => selectedTechSet.value.has(tech)
 
 const buildSearchText = (row: DeviceRow) => {
   return Object.values(row)
@@ -964,14 +838,6 @@ const toggleProdCategory = (category: string) => {
   selectedProdCategories.value = toggleValue(selectedProdCategories.value, category)
 }
 
-const toggleLot = (lot: string) => {
-  selectedLots.value = toggleValue(selectedLots.value, lot)
-}
-
-const toggleTech = (tech: string) => {
-  selectedTechs.value = toggleValue(selectedTechs.value, tech)
-}
-
 // Preserve selection order so the Step 3 cart shows lots in the order the user added them.
 const sortedRowMap = computed(() => {
   const map = new Map<string, DeviceRow>()
@@ -1000,66 +866,19 @@ const togglePageSelection = () => {
   else addDeviceLots(pageLots)
 }
 
-const buildChipStrip = (
-  allOptions: string[],
-  visibleOptions: string[],
-  selectedSet: Set<string>,
-  budget: number
-) => {
-  const selectedFromOptions = allOptions.filter(option => selectedSet.has(option))
-  const matchedUnselected = visibleOptions.filter(option => !selectedSet.has(option))
-  const remainingBudget = Math.max(0, budget - selectedFromOptions.length)
-
-  return {
-    chips: [...selectedFromOptions, ...matchedUnselected.slice(0, remainingBudget)],
-    overflowCount: Math.max(0, matchedUnselected.length - remainingBudget)
-  }
-}
-
-const chipBudget = computed(() =>
-  chipsExpanded.value ? Number.MAX_SAFE_INTEGER : STEP1_CHIP_BUDGET
-)
-
-const stepOneLotStrip = computed(() => buildChipStrip(
-  lotOptions.value,
-  searchedLotOptions.value,
-  selectedLotSet.value,
-  chipBudget.value
-))
-
-const stepOneTechStrip = computed(() => buildChipStrip(
-  techOptions.value,
-  visibleTechOptions.value,
-  selectedTechSet.value,
-  chipBudget.value
-))
-
 // R3 는 lot_cd 로, M 계열은 tech_nm 으로 디바이스를 지목합니다. 두 필터는 같은
-// 자리에 배타적으로 서고 생김새도 같아서, 마크업을 한 벌만 두고 어느 필드를
-// 다루는지만 갈아 끼웁니다 — 두 벌이면 한쪽에만 "전체 보기" 가 붙거나 칩 높이가
-// 갈라지고, 그 차이는 두 fab 을 번갈아 보지 않는 한 아무도 알아채지 못합니다.
+// 자리에 배타적으로 서므로 어느 필드를 다루는지만 갈아 끼웁니다.
 const identityFilter = computed(() => hasRSelection.value
-  ? {
-      title: 'Lot',
-      fieldName: 'lot_cd',
-      placeholder: text.lotSearch,
-      // lot_cd 는 사람이 한 글자씩 대조하는 식별자라 mono 로 세웁니다.
-      mono: true,
-      total: lotOptions.value.length,
-      strip: stepOneLotStrip.value,
-      isSelected: isLotSelected,
-      toggle: toggleLot
-    }
-  : {
-      title: 'Tech',
-      fieldName: 'tech_nm',
-      placeholder: text.techSearch,
-      mono: false,
-      total: techOptions.value.length,
-      strip: stepOneTechStrip.value,
-      isSelected: isTechSelected,
-      toggle: toggleTech
-    })
+  ? { title: 'Lot', field: 'lot_cd', placeholder: text.lotSearch, mono: true, options: lotOptions.value }
+  : { title: 'Tech', field: 'tech_nm', placeholder: text.techSearch, mono: false, options: techOptions.value })
+
+const identitySelected = computed({
+  get: () => hasRSelection.value ? selectedLots.value : selectedTechs.value,
+  set: (value: string[]) => {
+    if (hasRSelection.value) selectedLots.value = value
+    else selectedTechs.value = value
+  }
+})
 
 // 검색어 자체는 fab 별로 따로 둡니다 — R3 에서 치던 lot 검색어가 M16 으로
 // 넘어가 tech 검색어가 되면 안 됩니다.
@@ -1336,29 +1155,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* Step 1 필터 카드 — 한 그룹이 한 상자 안에 들어가야 어느 칩이 어느 필터인지
-   제목만 보고 알 수 있습니다. */
-.filter-card {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--sk-muted-surface);
-  border: 1px solid var(--sk-border-soft);
-}
-
-.filter-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.filter-card__title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--sk-ink);
-}
-
 .font-mono-ids :deep(td) {
   font-size: 14px;
 }

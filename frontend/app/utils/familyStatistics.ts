@@ -173,3 +173,55 @@ export const missingParamsMessage = (status: FamilyRecipeStatus | null, fabName:
   }
   return '표시할 파라미터가 없습니다.'
 }
+
+/**
+ * The fac-level fab a 표 A `fab_name` or 표 D `fac_id` belongs to — the unit the
+ * fab selector offers. Every R fab folds into R3: R7QA / R7QC are "R4" in 표 A
+ * and "R3" in 표 D, so keeping R4 apart would split one device's two halves.
+ */
+export const familyFac = (fab: string): string => {
+  const name = fab.trim().toUpperCase()
+  return name.startsWith('R') ? 'R3' : name.replace(/^(M\d+)[A-Z]$/, '$1')
+}
+
+/** What the device catalogs (r3_device_grp / device_desc) say about one lot_cd. */
+export interface FamilyDeviceInfo {
+  /** prod_catg_cd — R3 only, '' for M fabs. */
+  category: string
+  tech: string
+  desc: string
+}
+
+export interface FamilyDeviceFilter {
+  /** Keep the N most-measured devices; null = no limit. */
+  topN: number | null
+  categories: string[]
+  techs: string[]
+  lots: string[]
+  search: string
+}
+
+/**
+ * 빠른 필터 + 표 검색. `devices` must be in summarizeFamilyDevices order (most
+ * measured first). The top-N set is cut before the other filters, as on the
+ * CD-SEM screen: "상위 10" means the fab's top 10, not the top 10 of what is left.
+ * A device outside the catalog has no category / tech, so those filters drop it.
+ */
+export const filterFamilyDevices = (
+  devices: FamilyDeviceRow[],
+  info: Map<string, FamilyDeviceInfo>,
+  filter: FamilyDeviceFilter
+): FamilyDeviceRow[] => {
+  const top = filter.topN === null
+    ? devices
+    : devices.filter(d => d.meas_count !== null).slice(0, filter.topN)
+  const term = filter.search.trim().toLowerCase()
+  return top.filter((d) => {
+    const about = info.get(d.lot_cd)
+    if (filter.categories.length && !filter.categories.includes(about?.category ?? '')) return false
+    if (filter.techs.length && !filter.techs.includes(about?.tech ?? '')) return false
+    if (filter.lots.length && !filter.lots.includes(d.lot_cd)) return false
+    return !term || [d.lot_cd, ...d.fab_names, about?.category, about?.tech, about?.desc]
+      .some(value => value?.toLowerCase().includes(term))
+  })
+}

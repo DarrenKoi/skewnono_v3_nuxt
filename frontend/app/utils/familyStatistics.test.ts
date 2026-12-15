@@ -1,7 +1,7 @@
 // Pure-logic tests for the rule-less family tables. Run: node --test app/utils/familyStatistics.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { missingParamsMessage, otherFabs, paramsForStep, summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
+import { familyFac, filterFamilyDevices, missingParamsMessage, otherFabs, paramsForStep, summarizeFamilyDevices, type FamilyActivity, type FamilyRecipeStatus, type FamilyStep } from './familyStatistics.ts'
 
 const step = (over: Partial<FamilyStep>): FamilyStep => ({
   tool_type: 'hv-sem',
@@ -95,4 +95,33 @@ test('missingParamsMessage tells a failed or empty fab apart from a missing one'
   assert.match(missingParamsMessage(row, 'M16A'), /M16A.*파라미터 0개/)
   assert.match(missingParamsMessage(row, 'R4'), /R4.*원천 문서가 없습니다.*M16A, M16B, R3/)
   assert.match(missingParamsMessage(status('RCP_X', 'not_found'), 'R3'), /원천 없음/)
+})
+
+test('familyFac folds step fabs and activity facs to one selector value', () => {
+  assert.deepEqual(['R3', 'R4', 'M16A', 'M16', 'm14b', ''].map(familyFac), ['R3', 'R3', 'M16', 'M16', 'M14', ''])
+})
+
+test('filterFamilyDevices cuts the top N before the other filters', () => {
+  const devices = summarizeFamilyDevices(
+    [step({ lot_cd: 'A' }), step({ lot_cd: 'B' }), step({ lot_cd: 'C' }), step({ lot_cd: 'D' })],
+    [],
+    [activity('R3', 'A', 30), activity('R3', 'B', 20), activity('R3', 'C', 10)]
+  )
+  const info = new Map([
+    ['A', { category: 'DRAM', tech: 'T1Y', desc: '' }],
+    ['C', { category: 'NAND', tech: 'T1Z', desc: 'Vega lot' }]
+  ])
+  const run = (over: Partial<Parameters<typeof filterFamilyDevices>[2]>) =>
+    filterFamilyDevices(devices, info, { topN: null, categories: [], techs: [], lots: [], search: '', ...over })
+      .map(d => d.lot_cd)
+
+  assert.deepEqual(run({}), ['A', 'B', 'C', 'D'])
+  assert.deepEqual(run({ topN: 2 }), ['A', 'B'])
+  // C is NAND but ranks third, so it is not in the top 2.
+  assert.deepEqual(run({ topN: 2, categories: ['NAND'] }), [])
+  // D was never measured: not a ranked device even when N is large.
+  assert.deepEqual(run({ topN: 50 }), ['A', 'B', 'C'])
+  assert.deepEqual(run({ techs: ['T1Y'] }), ['A'])
+  assert.deepEqual(run({ lots: ['B', 'D'] }), ['B', 'D'])
+  assert.deepEqual(run({ search: 'vega' }), ['C'])
 })
