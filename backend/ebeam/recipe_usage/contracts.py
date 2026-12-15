@@ -8,11 +8,12 @@ Redis key feed this feature, and their grains differ:
 * usage keys  -- one row per (dt, eqp_id, recipe_id): daily runs for the loaded
   partitions (about 90 days, never assumed -- count dt).
 
-`recipe_id` is the family's own full name; a VeritySEM id is NEVER split:
+`recipe_id` is the family's own full name, always answered whole:
 Provision `<Product>/<Layer>/<RecipeName>`, VeritySEM `<TYPE>/<DEVICE>/<LAYER>/<JOB>`.
-Only Provision ships pre-split columns; VeritySEM answers "" for them. A
-resident-only Provision recipe (no list-key row) is split on "/" when it has
-exactly three parts, so the three columns stay sortable.
+Only Provision ships pre-split columns. The adapter splits the rest on "/": a
+VeritySEM id with exactly four parts (DEVICE, LAYER, JOB fill the three columns;
+TYPE shows only in `recipe_id`) and a resident-only Provision id (no list-key
+row) with exactly three. Any other part count answers "" for all three.
 
 Times are KST strings exactly as stored (no offset). Dates are KST `YYYY-MM-DD`.
 `fab_name` is the roster's (sem_list) current fab; `fab_id` (MES history, with
@@ -53,7 +54,7 @@ RecipeSource = Literal["mes", "tool", "both"]
 class CatalogRow(TypedDict):
     recipe_id: str
     fab_name: str
-    # Provision only; "" for VeritySEM and for a non-3-part resident-only id.
+    # "" when the id does not have the family's part count (see module docstring).
     product_id: str
     layer_id: str
     recipe_name: str

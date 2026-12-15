@@ -12,7 +12,7 @@ export type RecipeUsageSource = 'mes' | 'tool' | 'both'
 export interface RecipeUsageCatalogRow {
   recipe_id: string
   fab_name: string
-  // Provision only; '' for VeritySEM.
+  // '' when the id does not have the family's part count.
   product_id: string
   layer_id: string
   recipe_name: string

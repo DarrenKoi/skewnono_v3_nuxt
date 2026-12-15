@@ -119,8 +119,8 @@ _OPTIONS = ("UPH_4P", "STD", "HR_2P", "FULL")
 _PROVISION_NAMES = ("AVIS", "CDU", "OVL_CHK", "PROFILE", "INLINE", "MON")
 _VERITY_TYPES = ("FI", "DI", "AEI", "ADI", "MON")
 _VERITY_DEVICES = ("S2", "T5", "H7", "D9", "K4", "V3")
-# The office has ids like these: fewer or more than 3 slashes. Anything that
-# splits a VeritySEM id into four parts breaks on them.
+# The office has ids like these: fewer or more than 3 slashes. The catalog
+# leaves product / layer / recipe name blank for them instead of splitting.
 _VERITY_ODD_IDS = ("MON/S2/DAILY", "MON/T5/WEEKLY", "FI/S2/POM/S2_POM/REWORK", "DI/H7/BL/H7_BL/V2/OLD")
 
 

@@ -79,7 +79,7 @@ def test_catalog_sums_across_fab_id_and_unions_the_resident_hash():
     assert catalog["rows"] == [
         {
             "recipe_id": RCP, "fab_name": "M14A",
-            "product_id": "", "layer_id": "", "recipe_name": "",
+            "product_id": "S2", "layer_id": "POM", "recipe_name": "S2_POM",
             "eqp_ids": ["VCD1", "VCD3"],
             "n_uses": 17,
             "first_used": "2025-01-05 10:00:00",
@@ -88,7 +88,7 @@ def test_catalog_sums_across_fab_id_and_unions_the_resident_hash():
         },
         {
             "recipe_id": RCP, "fab_name": "R4",
-            "product_id": "", "layer_id": "", "recipe_name": "",
+            "product_id": "S2", "layer_id": "POM", "recipe_name": "S2_POM",
             "eqp_ids": ["VCD2"],
             "n_uses": 7,
             "first_used": "2026-06-01 00:00:00",
@@ -97,13 +97,13 @@ def test_catalog_sums_across_fab_id_and_unions_the_resident_hash():
         },
         {
             "recipe_id": "MON/INTERNAL/ONLY/HERE", "fab_name": "M14A",
-            "product_id": "", "layer_id": "", "recipe_name": "",
+            "product_id": "INTERNAL", "layer_id": "ONLY", "recipe_name": "HERE",
             "eqp_ids": ["VCD1"],
             "n_uses": 0, "first_used": None, "last_used": None,
             "source": "tool",
         },
         {
-            # 4조각이 아닌 id 도 통짜로 그대로 나옵니다.
+            # 4조각이 아닌 id 는 세 칸을 비우고 통짜로만 나옵니다.
             "recipe_id": ODD, "fab_name": "M14A",
             "product_id": "", "layer_id": "", "recipe_name": "",
             "eqp_ids": ["VCD1"],
@@ -321,12 +321,30 @@ def test_a_resident_only_provision_recipe_is_split_into_its_three_columns():
     ]
 
 
-def test_a_resident_only_veritysem_recipe_is_never_split():
-    roster = family_roster(SEM_ROWS, "veritysem")
-    tool = next(iter(roster))
-    rows = build_catalog("veritysem", (), roster, [], {tool: ["FI/S2/POM"]})["rows"]
+def test_the_provision_key_columns_win_over_splitting_a_resident_id():
+    roster = family_roster(SEM_ROWS, "provision")
+    recipe_id = "4S8/4S8_CBL/AVIS"
+    row = _listed(
+        "PCD9", recipe_id, "M14A", 1, "2026-01-01 00:00:00", "2026-01-01 00:00:00",
+        product_id="4S8", layer_id="4S8_CBL", recipe_name="FROM_KEY",
+    )
 
-    assert (rows[0]["product_id"], rows[0]["layer_id"], rows[0]["recipe_name"]) == ("", "", "")
+    rows = build_catalog("provision", (), roster, [row], {"PCD9": [recipe_id]})["rows"]
+
+    assert [(r["source"], r["recipe_name"]) for r in rows] == [("both", "FROM_KEY")]
+
+
+def test_a_veritysem_recipe_is_split_only_when_it_has_exactly_four_parts():
+    roster = family_roster(SEM_ROWS, "veritysem")
+    resident = {next(iter(roster)): ["FI/S2/POM", "FI/S2/POM/S2_POM", "FI/S2/POM/S2_POM/REWORK"]}
+
+    rows = build_catalog("veritysem", (), roster, [], resident)["rows"]
+
+    assert [(r["recipe_id"], r["product_id"], r["layer_id"], r["recipe_name"]) for r in rows] == [
+        ("FI/S2/POM", "", "", ""),
+        ("FI/S2/POM/S2_POM", "S2", "POM", "S2_POM"),
+        ("FI/S2/POM/S2_POM/REWORK", "", "", ""),
+    ]
 
 
 # VeritySEM 목록 key 는 in_mes / in_snapshot 을 싣습니다 (user-confirmed 2026-11-30).

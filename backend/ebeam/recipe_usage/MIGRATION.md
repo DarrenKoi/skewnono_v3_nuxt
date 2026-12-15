@@ -77,9 +77,11 @@ module load. See the docstring of `providers/mock.py` for what is guessed.
     `in_snapshot`. A row with `in_mes=False` is therefore listed as `tool`,
     not `mes`.
   Provision's `product_id` / `layer_id` / `recipe_name` are the key's own
-  columns; VeritySEM answers `""`. A resident-only Provision recipe has no
-  list-key row, so its `recipe_id` is split on `/` when it has exactly three
-  parts (else `""`).
+  columns. A resident-only Provision recipe has no list-key row, so its
+  `recipe_id` is split on `/` when it has exactly three parts (else `""`).
+  VeritySEM has no such columns: `_shape.py` splits an id with exactly four
+  parts (`TYPE` dropped, then product / layer / recipe name) and answers `""`
+  for any other. The office adapter needs no change for this.
 
 ## Endpoint: GET /api/<tool_slug>/recipe-usage/recipe?recipe_id=
 

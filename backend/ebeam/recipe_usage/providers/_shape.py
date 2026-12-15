@@ -18,7 +18,10 @@ provider 는 raw 로더만 제공합니다 -- `load_list_rows`, `load_usage_rows
 * list 키의 grain 은 (eqp_id, recipe_id, fab_id) 입니다. (eqp_id, recipe_id) 는
   유일하지 않으므로 fab_id 를 가로질러 n_uses 는 더하고 first/last 는 min/max
   합니다. fab_id 는 응답에 나가지 않습니다.
-* VeritySEM recipe_id 는 자르지 않습니다 -- 4조각이 아닌 id 가 실재합니다.
+* VeritySEM 은 키에 split 컬럼이 없으므로 recipe_id 가 "/" 로 정확히 4조각일 때만
+  <TYPE>/<Product>/<Layer>/<RecipeName> 으로 잘라 세 칸을 채웁니다 (사용자 요청
+  2026-12-16, DEVICE=Product · JOB=RecipeName 대응은 OFFICE-VERIFY). 4조각이 아닌 id 가 실재하며, 그런 id 는 비워 둡니다. recipe_id 자체는
+  언제나 원문 그대로입니다.
   Provision 의 split 컬럼은 키가 준 값을 우선 옮기고, 키에 행이 없는 장비 상주
   전용 recipe 만 "/" 로 정확히 3조각일 때 잘라 채웁니다 (user-confirmed 2026-11-16,
   나눠서 정렬하기 위해). 3조각이 아니면 비워 둡니다.
@@ -239,9 +242,12 @@ class _CatalogCell(_Seen):
         self.split = ("", "", "")
 
 
-def _provision_split(recipe_id: str) -> tuple[str, str, str]:
+def _split_id(tool_type: AmatToolType, recipe_id: str) -> tuple[str, str, str]:
+    """(product, layer, recipe name). 계열의 조각 수와 다르면 셋 다 빈 값입니다."""
     parts = recipe_id.split("/")
-    return (parts[0], parts[1], parts[2]) if len(parts) == 3 else ("", "", "")
+    if len(parts) != (4 if tool_type == "veritysem" else 3):
+        return ("", "", "")
+    return (parts[-3], parts[-2], parts[-1])
 
 
 def build_catalog(
@@ -262,7 +268,10 @@ def build_catalog(
         cell = cells[(row["recipe_id"], tool.fab_name)]
         cell.add(row)
         cell.eqp_ids.add(tool.eqp_id)
-        cell.split = tuple(row.get(column, "") for column in SPLIT_COLUMNS)
+        cell.split = (
+            _split_id(tool_type, row["recipe_id"]) if tool_type == "veritysem"
+            else tuple(row.get(column, "") for column in SPLIT_COLUMNS)
+        )
 
     for eqp_id, recipe_ids in resident.items():
         tool = scope.get(eqp_id)
@@ -272,8 +281,8 @@ def build_catalog(
             cell = cells[(recipe_id, tool.fab_name)]
             cell.on_tool = True
             cell.eqp_ids.add(tool.eqp_id)
-            if tool_type == "provision" and not cell.in_mes:
-                cell.split = _provision_split(recipe_id)
+            if not cell.in_mes:
+                cell.split = _split_id(tool_type, recipe_id)
 
     rows = [
         {

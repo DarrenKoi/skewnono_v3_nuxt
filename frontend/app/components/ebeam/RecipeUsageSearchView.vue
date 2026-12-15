@@ -208,9 +208,8 @@ const sourceOptions = computed(() => [
   }))
 ])
 
-const SORTABLE_IDS: readonly RecipeCatalogSortKey[] = props.toolType === 'provision'
-  ? ['recipe_id', 'product_id', 'layer_id', 'recipe_name', 'tool_count', 'n_uses', 'first_used', 'last_used']
-  : ['recipe_id', 'tool_count', 'n_uses', 'first_used', 'last_used']
+const SORTABLE_IDS: readonly RecipeCatalogSortKey[]
+  = ['recipe_id', 'product_id', 'layer_id', 'recipe_name', 'tool_count', 'n_uses', 'first_used', 'last_used']
 const sorting = ref<SortingState>([{ id: 'last_used', desc: true }])
 
 const sortedRows = computed(() => {
@@ -238,18 +237,11 @@ const tableUi = {
 
 const dash = (value: string | null) => value ?? '—'
 
-// Only Provision ships the pre-split name; VeritySEM answers '' for all three.
-const splitColumns: TableColumn<RecipeUsageCatalogRow>[] = props.toolType === 'provision'
-  ? [
-      { accessorKey: 'product_id', header: 'Product' },
-      { accessorKey: 'layer_id', header: 'Layer' },
-      { accessorKey: 'recipe_name', header: 'Recipe name' }
-    ]
-  : []
-
 const columns = computed<TableColumn<RecipeUsageCatalogRow>[]>(() => [
   { accessorKey: 'recipe_id', header: 'recipe_id' },
-  ...splitColumns,
+  { accessorKey: 'product_id', header: 'Product' },
+  { accessorKey: 'layer_id', header: 'Layer' },
+  { accessorKey: 'recipe_name', header: 'Recipe name' },
   ...(props.fabs.length > 1 ? [{ accessorKey: 'fab_name', header: 'Fab' }] : []),
   { id: 'tool_count', accessorFn: row => row.eqp_ids.length, header: '장비 수' },
   { accessorKey: 'n_uses', header: '누적 사용', cell: ({ row }) => row.original.n_uses.toLocaleString() },

@@ -80,7 +80,7 @@ def test_status_matches_the_contract(tool_type):
     assert status["summary"]["active_tool_count"] < len(roster)
 
 
-def test_provision_ships_split_columns_and_veritysem_answers_blank():
+def test_both_families_fill_the_three_name_columns():
     provision = data.get_catalog("provision", ())["rows"]
     verity = data.get_catalog("veritysem", ())["rows"]
 
@@ -89,9 +89,12 @@ def test_provision_ships_split_columns_and_veritysem_answers_blank():
         f"{row['product_id']}/{row['layer_id']}/{row['recipe_name']}" == row["recipe_id"]
         for row in listed
     )
-    assert {
-        (row["product_id"], row["layer_id"], row["recipe_name"]) for row in verity
-    } == {("", "", "")}
+    for row in verity:
+        parts = row["recipe_id"].split("/")
+        expected = parts[1:] if len(parts) == 4 else ["", "", ""]
+        assert [row["product_id"], row["layer_id"], row["recipe_name"]] == expected
+    # The mock keeps the office's odd ids, so both branches above really run.
+    assert {bool(row["product_id"]) for row in verity} == {True, False}
 
 
 @pytest.mark.parametrize("tool_type", FAMILIES)
