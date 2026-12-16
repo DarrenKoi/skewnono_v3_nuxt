@@ -12,7 +12,7 @@ const PENDING_TOOLS_CACHE_KEY = 'pending-tools'
  * keep the result cached for the session, and expose `execute()` for refresh.
  *
  * The landing page links to the route but never calls this composable, so a
- * landing visit does not touch `v3_df_sem_list`.
+ * landing visit does not touch the roster key.
  */
 export const usePendingTools = () => {
   const config = useRuntimeConfig()

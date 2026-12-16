@@ -1,9 +1,10 @@
 """Deterministic Phase 1 adapter for the SEM equipment list.
 
 Office counterpart — schema of record: `docs/datatables/hitachi/sem_list.txt`.
-THREE Redis keys, each a pandas DataFrame serialized to parquet:
+FOUR Redis keys, each a pandas DataFrame serialized to parquet:
 
     v3_df_sem_list      the FULL company roster — every tool, all tool types
+    v3_df_sem_registered  the roster the pending list prefers (see below)
     v3_df_sem_avail     the subset skewnono can actually reach
     v3_df_sem_version   columns [eqp_ip, version]
 
@@ -32,6 +33,14 @@ row in `v3_df_sem_list - v3_df_sem_avail` is actionable regardless of how
 long ago it arrived — arrival age carries no signal about whether a firewall
 request is still needed. `get_pending_tools()` must never filter or
 de-emphasize by `updt_dt` age.
+
+The pending list reads `v3_df_sem_registered` first and `v3_df_sem_list` only
+while that key does not exist (user-confirmed 2026-12-16): the old roster missed
+some unconnected tools. Everything said above about `v3_df_sem_list -
+v3_df_sem_avail` applies to the new key (PROVISION / VeritySEM go by their hosts
+keys instead). IP and fab are validated by the office
+collection job, not by the adapter. That it has the same 8 columns is
+OFFICE-VERIFY. The rows below stand in for the diff either way.
 
 `get_sem_list()` serves the reachable fleet (the `_avail` + `_version` merge);
 `get_pending_tools()` serves the difference. Contract details worth mirroring

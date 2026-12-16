@@ -48,8 +48,8 @@
   - `v3_df_sem_avail` — the fleet, **without** a `version` column.
   - `v3_df_sem_version` — columns `[eqp_ip, version]`; `version` is a
     free-form string.
-  - `v3_df_sem_list` — the full company roster; not read by this endpoint,
-    only by `GET /api/sem-list/pending` below.
+  - `v3_df_sem_list` — the full company roster; this endpoint reads it only for
+    the PROVISION / VeritySEM rows (see below).
 
   The adapter LEFT-merges `version` onto the fleet by `eqp_ip`
   (`fleet.merge(right, on="eqp_ip", how="left")`), so every fleet row
@@ -71,8 +71,17 @@
 - Handler: `routes.py` → `data.get_pending_tools()`
 - Contract: `PendingToolRow` — the eight identity columns, no `available`
   and no `version` (both live in keys a pending tool is not in yet).
-- Office data source: `v3_df_sem_list` (full company roster) diffed against
-  `v3_df_sem_avail` (reachable subset) on **`eqp_id`**.
+- Office data source: `v3_df_sem_registered` diffed against
+  `v3_df_sem_avail` (reachable subset) on **`eqp_id`**. While
+  `v3_df_sem_registered` does not exist, `v3_df_sem_list` (full company roster)
+  is read instead and a warning is logged (user-confirmed 2026-12-16). IP and
+  fab are validated by the office collection job, so the adapter does not
+  re-check them. Same 8 columns as `v3_df_sem_list`: `OFFICE-VERIFY`.
+- PROVISION / VeritySEM are not decided by this diff but by their hosts keys.
+  `GET /api/sem-list` takes those rows from `v3_df_sem_list`, this endpoint from
+  `v3_df_sem_registered`. A usable AMAT tool that is only in
+  `v3_df_sem_registered` would therefore appear in neither, so both keys must
+  hold the same AMAT `eqp_id`s (`OFFICE-VERIFY`).
 
   ```python
   pending = roster[~roster["eqp_id"].isin(set(connected["eqp_id"]))]
@@ -123,7 +132,8 @@ do, both read-only:
   the ini downloaded.
 
 The adapter drops Provision rows from the `v3_df_sem_avail` path and rebuilds
-them from `v3_df_sem_list` with both keys LEFT-merged on
+them from the roster (`v3_df_sem_list` for the fleet, `v3_df_sem_registered`
+first for pending) with both keys LEFT-merged on
 (`_provision_frame`). `ip_note == "data-ip confirmed"` → `/api/sem-list`;
 anything else, or a tool missing from the hosts key → `/api/sem-list/pending`.
 Both `available` columns are renamed — `data_available` (hosts) and
@@ -161,7 +171,8 @@ Provision/VeritySEM keys are the one exception to "a missing key raises"
 `/pending` with blank probes; a missing **version** key blanks `version` and
 `tool_available`. Hitachi rows are untouched, and the boot/app log carries
 `Redis key '<name>' not found; serving that family without it`. Every other
-key still raises.
+key still raises, except `v3_df_sem_registered`, which falls back to
+`v3_df_sem_list` for `/pending`.
 
 ## Verify
 
