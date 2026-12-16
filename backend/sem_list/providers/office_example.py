@@ -6,10 +6,11 @@ The office Redis stores the SEM fleet across four keys, each a
 ``pandas.DataFrame`` serialized to **parquet** (``df.to_parquet()``):
 
 * ``v3_df_sem_list``    — the FULL company roster — every tool, all tool types.
-* ``v3_df_sem_registered`` — the roster ``get_pending_tools()`` prefers; same
-  identity columns. ``v3_df_sem_list`` missed some unconnected tools. IP and
-  fab are validated by the job that fills the key, so nothing is re-checked
-  here (user-confirmed 2026-12-16).
+* ``v3_df_sem_registered`` — the roster BOTH functions read first, falling back
+  to ``v3_df_sem_list`` only while it does not exist; same 8 columns.
+  ``v3_df_sem_list`` missed some unconnected tools. IP and fab are validated by
+  the job that fills the key, so nothing is re-checked here (user-confirmed
+  2026-12-16).
 * ``v3_df_sem_avail``    — the fleet skewnono can actually reach: a DERIVED
   subset of the roster, WITHOUT a ``version`` column.
 * ``v3_df_sem_version`` — columns ``[eqp_ip, version]``; ``version`` is a
@@ -18,8 +19,7 @@ The office Redis stores the SEM fleet across four keys, each a
 ``get_sem_list()`` fetches ``v3_df_sem_avail`` and ``v3_df_sem_version``,
 LEFT-merges the version onto the fleet by ``eqp_ip`` (keeping every fleet row
 exactly once — rows with no matching version get ``""``), and normalizes to
-``SemListRow``. ``get_pending_tools()`` diffs ``v3_df_sem_registered`` (or
-``v3_df_sem_list`` while that key does not exist) against
+``SemListRow``. ``get_pending_tools()`` diffs that roster against
 ``v3_df_sem_avail`` on ``eqp_id`` to surface the roster tools skewnono cannot
 reach yet, normalized to ``PendingToolRow``. Callers and routes must not need
 to know the source format.
@@ -383,10 +383,30 @@ def _host_key_rows(roster: pd.DataFrame, host_keys: list[pd.DataFrame], fleet: b
     )
 
 
+def _load_roster(client: redis.Redis) -> pd.DataFrame:
+    """The one roster both endpoints split, so no AMAT tool can miss both lists.
+
+    Only a missing key falls back; a present but malformed one raises. Decided
+    on the GET itself, not EXISTS: a key vanishing between the two calls would
+    take the whole fleet down.
+    """
+    key = _REGISTERED_KEY
+    raw = client.get(key)
+    if raw is None:
+        logger.warning("Redis key %r not found; using roster %r", key, _ROSTER_KEY)
+        key = _ROSTER_KEY
+        [roster] = _load_dataframes(client, key)
+    else:
+        roster = _deserialize_dataframe(raw, key)
+    _require_columns(roster, set(_PENDING_REQUIRED_COLUMNS), key)
+    return roster
+
+
 def get_sem_list() -> list[SemListRow]:
     client = _redis_client()
-    fleet, versions, roster, *host_keys = _load_dataframes(
-        client, _REDIS_KEY, _VERSION_KEY, _ROSTER_KEY, *_HOST_KEYS
+    roster = _load_roster(client)
+    fleet, versions, *host_keys = _load_dataframes(
+        client, _REDIS_KEY, _VERSION_KEY, *_HOST_KEYS
     )
     fleet = _attach_version(fleet, versions)
     # Provision and VeritySEM rows are rebuilt from their own host keys, not
@@ -450,7 +470,7 @@ def _normalize_pending(df: pd.DataFrame) -> list[PendingToolRow]:
 
 
 def _select_pending(
-    roster: pd.DataFrame, connected: pd.DataFrame, roster_key: str = _ROSTER_KEY
+    roster: pd.DataFrame, connected: pd.DataFrame
 ) -> list[PendingToolRow]:
     """Roster minus reachable, diffed on ``eqp_id``.
 
@@ -458,7 +478,7 @@ def _select_pending(
     row has one, whereas an ip can be reassigned. Kept separate from
     :func:`get_pending_tools` so it is testable without a Redis.
     """
-    _require_columns(roster, set(_PENDING_REQUIRED_COLUMNS), roster_key)
+    _require_columns(roster, set(_PENDING_REQUIRED_COLUMNS), _ROSTER_KEY)
     # No separate eqp_id guard for the roster: _PENDING_REQUIRED_COLUMNS
     # already contains it, so the check above has covered it.
     if "eqp_id" not in connected.columns:
@@ -481,14 +501,9 @@ def _select_pending(
 
 def get_pending_tools() -> list[PendingToolRow]:
     client = _redis_client()
-    # Only a missing key falls back; a present but malformed one raises.
-    roster_key = _REGISTERED_KEY if client.exists(_REGISTERED_KEY) else _ROSTER_KEY
-    if roster_key == _ROSTER_KEY:
-        logger.warning("Redis key %r not found; pending tools use %r", _REGISTERED_KEY, _ROSTER_KEY)
-    roster, connected, *host_keys = _load_dataframes(
-        client, roster_key, _REDIS_KEY, *_HOST_KEYS
-    )
-    return _select_pending(roster, connected, roster_key) + _host_key_rows(roster, host_keys, fleet=False)
+    roster = _load_roster(client)
+    connected, *host_keys = _load_dataframes(client, _REDIS_KEY, *_HOST_KEYS)
+    return _select_pending(roster, connected) + _host_key_rows(roster, host_keys, fleet=False)
 
 
 if __name__ == "__main__":

@@ -15,21 +15,19 @@ Key 1 -> "v3_df_sem_list"    : 전사 전체 명부. 모든 tool type 을 포함
 Key 2 -> "v3_df_sem_avail"   : 위 명부 중 접속이 확인된 부분집합입니다.
                                version 컬럼이 **없습니다**.
 Key 3 -> "v3_df_sem_version" : 컬럼 [eqp_ip, version] 두 개짜리 보조 table.
-Key 4 -> "v3_df_sem_registered" : 미연결 장비 계산에 우선 쓰는 명부입니다.
+Key 4 -> "v3_df_sem_registered" : 두 endpoint 가 우선 읽는 명부입니다.
                                Key 1 기준으로는 일부 미연결 장비가 누락되어
                                추가되었습니다 (user-confirmed 2026-12-16).
 
-GET /api/sem-list/pending 은 Key 4 를 우선 읽고, Key 4 가 **없을 때만** Key 1 을
-읽습니다 (user-confirmed 2026-12-16). 아래의 "v3_df_sem_list - v3_df_sem_avail"
+GET /api/sem-list 와 /api/sem-list/pending 은 명부로 Key 4 를 우선 읽고, Key 4 가
+**없을 때만** Key 1 을 읽습니다 (user-confirmed 2026-12-16). 아래의 "v3_df_sem_list - v3_df_sem_avail"
 설명은 Key 4 를 읽을 때도 같습니다. IP 와 fab 검증은 사무실 수집 단계에서
-처리하므로 어댑터는 다시 검증하지 않습니다. GET /api/sem-list 는 계속 Key 1 을
-읽습니다. Key 4 의 컬럼이 Key 1 과 같은 8 개인지는 OFFICE-VERIFY 이며, 빠진 컬럼이
-있으면 어댑터가 key 이름과 컬럼 이름을 담은 에러를 냅니다.
+처리하므로 어댑터는 다시 검증하지 않습니다. Key 4 의 컬럼은 Key 1 과 같은 8 개이며
+(user-confirmed 2026-12-16), 빠진 컬럼이 있으면 어댑터가 key 이름과 컬럼 이름을 담은 에러를 냅니다.
 
-Provision / VeritySEM 은 차집합이 아니라 각 hosts key 로 판정합니다. 이때
-GET /api/sem-list 는 Key 1 의 행을, pending 은 Key 4 의 행을 씁니다. 따라서 Key 4
-에만 있는 AMAT 장비가 이미 사용 가능 상태이면 두 응답 모두에서 빠집니다. 두 key 의
-AMAT eqp_id 가 같은지 사무실에서 확인해야 합니다 (OFFICE-VERIFY).
+Provision / VeritySEM 은 차집합이 아니라 각 hosts key 로 판정합니다.
+두 endpoint 가 같은 명부를 나누므로 AMAT 장비는 반드시 둘 중 한쪽에만 나옵니다.
+Key 1 과 Key 4 의 AMAT eqp_id 는 서로 일치합니다 (user-confirmed 2026-12-16).
 
 "v3_df_sem_list_version" 이라는 key 는 **사용하지 않습니다** (user-confirmed
 2026-10-13). 이름이 위 key 들과 비슷하지만 명부 소스가 아니므로 읽지 않습니다.

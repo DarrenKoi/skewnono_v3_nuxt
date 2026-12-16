@@ -425,8 +425,8 @@ def _serve_pending(monkeypatch, registered):
         frames["v3_df_sem_registered"] = registered
 
     class _Redis:
-        def exists(self, key):
-            return int(key in frames)
+        def get(self, key):
+            return b"" if key in frames else None
 
         def mget(self, keys):
             assert registered is None or "v3_df_sem_list" not in keys
@@ -454,3 +454,32 @@ def test_a_malformed_registered_roster_raises_naming_that_key(monkeypatch):
     broken = _roster([{"eqp_id": "NEW"}]).drop(columns=["fab_name"])
     with pytest.raises(ValueError, match="v3_df_sem_registered.*fab_name"):
         _serve_pending(monkeypatch, broken)
+
+
+@pytest.mark.parametrize("roster_key", ["v3_df_sem_registered", "v3_df_sem_list"])
+def test_both_endpoints_split_the_same_amat_roster(monkeypatch, roster_key):
+    # PV001 is confirmed, PV002/PV003 are not: each lands in exactly one list.
+    # ECDX100 is the Hitachi row, pending because only ON is reachable.
+    frames = {
+        "v3_df_sem_avail": _normalizable([{"eqp_id": "ON"}]).drop(columns=["version"]),
+        "v3_df_sem_version": pd.DataFrame({"eqp_ip": [], "version": []}, dtype=str),
+        "v3_df_provision_hosts": _hosts(),
+        "v3_df_provision_version": _provision_versions(),
+        "v3_df_sem_list": _roster([]),
+        roster_key: _provision_roster(),
+    }
+
+    class _Redis:
+        def get(self, key):
+            return b"" if key in frames else None
+
+        def mget(self, keys):
+            return [b"" if key in frames else None for key in keys]
+
+    monkeypatch.setattr(office, "_redis_client", _Redis)
+    monkeypatch.setattr(office, "_deserialize_dataframe", lambda raw, key: frames[key])
+
+    assert [row["eqp_id"] for row in office.get_sem_list()] == ["ON", "PV001"]
+    assert [row["eqp_id"] for row in office.get_pending_tools()] == [
+        "ECDX100", "PV002", "PV003"
+    ]

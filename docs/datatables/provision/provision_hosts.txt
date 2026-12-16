@@ -95,7 +95,7 @@ SKEWNONO 소비처 (sem_list, 2026-10-23 구현, 사무실 검증 대기)
 Provision 은 v3_df_sem_avail 이 아니라 이 두 key 로 판정합니다. v3_df_sem_avail 에도
 Provision 행이 있지만 쓰지 않습니다.
 
-1. GET /api/sem-list (장비 리스트) — v3_df_sem_list 의 PROVISION* 행 중
+1. GET /api/sem-list (장비 리스트) — 명부(v3_df_sem_registered 우선, 없으면 v3_df_sem_list)의 PROVISION* 행 중
    ip_note == "data-ip confirmed" 인 행. available 은 data host 의 것입니다.
 2. GET /api/sem-list/pending (미연결 장비) — 나머지 PROVISION* 행 전부. Key 1 에 아예
    없는 장비도 미연결입니다.

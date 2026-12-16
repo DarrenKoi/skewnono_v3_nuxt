@@ -66,7 +66,7 @@ SKEWNONO 소비처 (sem_list, 2026-10-23 구현, 사무실 검증 대기)
 VeritySEM 은 v3_df_sem_avail 이 아니라 이 두 key 로 판정합니다 (user-confirmed 2026-10-23).
 Provision 과 같은 구조이며 규칙만 다릅니다 — VeritySEM 에는 ip_note 가 없으므로:
 
-1. GET /api/sem-list (장비 리스트) — v3_df_sem_list 의 VERITY* 행 중 Key 1 에 있는 행.
+1. GET /api/sem-list (장비 리스트) — 명부(v3_df_sem_registered 우선, 없으면 v3_df_sem_list)의 VERITY* 행 중 Key 1 에 있는 행.
    available 은 Key 1 의 available(Output 목록) 입니다. Off 여도 장비 리스트에 남습니다.
 2. GET /api/sem-list/pending (미연결 장비) — Key 1 에 없는 VERITY* 행. 지금은 54 대가 모두
    Key 1 에 있으므로 보통 비어 있습니다. 비어 있지 않다면 신규 반입 장비이거나 Key 1 이
