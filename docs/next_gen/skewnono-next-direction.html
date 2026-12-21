@@ -538,7 +538,10 @@
     .conds .card p { margin-top: 8px; color: var(--ink-muted); font-size: 15px; }
     .conds .pill { margin-bottom: 12px; }
 
-    /* 08 필요한 결정 ----------------------------------------------------------- */
+    /* 08 결정과 확인 ----------------------------------------------------------- */
+    .decided { margin-bottom: 40px; }
+    .decided .card p { margin-top: 8px; color: var(--ink-muted); font-size: 15px; }
+    .sub-head { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
     .asks { margin: 0; padding: 0; list-style: none; counter-reset: ask; }
 
     .asks li {
@@ -607,7 +610,7 @@
         <a href="#roles">역할</a>
         <a href="#nots">하지 않는 것</a>
         <a href="#later">그 다음</a>
-        <a href="#asks">필요한 결정</a>
+        <a href="#asks">결정과 확인</a>
       </nav>
     </div>
   </div>
@@ -671,7 +674,7 @@
         <div class="shift-row" role="row">
           <div class="topic" role="rowheader">토큰</div>
           <div class="now" role="cell">수명이 없고, 계정의 읽기 권한 대부분을 가집니다</div>
-          <div class="next" role="cell">3·6·12개월 수명. 기본은 검토한 조회만 되는 <code>data</code> 등급입니다</div>
+          <div class="next" role="cell">수명은 3·6·12개월 가운데 고르고 기본은 6개월입니다. 등급의 기본은 검토한 조회만 되는 <code>data</code> 입니다</div>
         </div>
         <div class="shift-row" role="row">
           <div class="topic" role="rowheader">호출 한도</div>
@@ -701,13 +704,13 @@
         <div class="arrow" aria-hidden="true">→</div>
         <div class="stage">
           <p class="stage-title">문</p>
-          <div class="node new"><b>MCP</b><small><span class="mono">/mcp</span> · 별도 프로세스</small></div>
+          <div class="node new"><b>MCP</b><small><span class="mono">/api/mcp</span> · Flask 안</small></div>
           <div class="node"><b>HTTP</b><small><span class="mono">/api/*</span> · Flask</small></div>
         </div>
         <div class="arrow" aria-hidden="true">→</div>
         <div class="stage">
           <p class="stage-title">관문</p>
-          <div class="node new"><b>개인 토큰</b><small>수명 3·6·12개월, data / full 등급</small></div>
+          <div class="node new"><b>개인 토큰</b><small>수명 기본 6개월, data / full 등급</small></div>
           <div class="node new"><b>호출 한도</b><small>브라우저 · 토큰 일반 · 토큰 이미지</small></div>
           <div class="node"><b>사용 기록</b><small>누가 어떤 토큰으로 불렀는지</small></div>
         </div>
@@ -840,7 +843,7 @@
           <div>
             <h3>토큰 수명·등급·호출 한도 분리 <span class="pill">M</span></h3>
             <p>
-              새 토큰은 3·6·12개월 가운데 수명을 고르고 기본은 data 등급입니다. 한 사람의
+              새 토큰은 3·6·12개월 가운데 수명을 고르며 기본은 6개월, 등급의 기본은 data 입니다. 한 사람의
               모든 키가 한 예산을 공유해 브라우저 화면을 막지 않습니다. 이미지 다운로드는
               예산을 따로 두고, 사내 로그를 본 뒤에 켭니다.
             </p>
@@ -849,7 +852,7 @@
             <dt>여는 것</dt>
             <dd>자동화에 맡겨도 되는 키</dd>
             <dt>시작 조건</dt>
-            <dd>기본 수명 결정</dd>
+            <dd>없음. 기본 수명은 6개월로 정했습니다</dd>
           </dl>
         </li>
         <li>
@@ -866,23 +869,24 @@
             <dt>여는 것</dt>
             <dd>첫 장면의 질문에 한 번의 호출로 답하기</dd>
             <dt>시작 조건</dt>
-            <dd>Lot 번호가 lot_id 인지 lot_cd 인지</dd>
+            <dd>없음. Lot 번호는 lot_id 로 정했습니다</dd>
           </dl>
         </li>
         <li>
           <div class="num">4</div>
           <div>
-            <h3>원격 MCP 도구와 보고서 예제 <span class="pill">M</span></h3>
+            <h3>Flask 안의 MCP 도구와 사용 안내 스킬 <span class="pill">M</span></h3>
             <p>
-              같은 조회를 MCP 도구 하나로 내놓습니다. 동료 PC 에는 아무것도 설치하지 않고
-              주소와 개인 토큰만 설정합니다. 하네스에서 먼저 확인하고 AX 플랫폼을 붙입니다.
+              같은 조회를 MCP 도구 하나로 내놓습니다. 별도 서버 없이 지금의 Flask 에 경로
+              하나를 더하고, 동료 PC 에는 주소와 개인 토큰만 설정합니다. 언제 어떤 순서로
+              부르고 보고서를 어떻게 쓰는지는 얇은 스킬에 담습니다.
             </p>
           </div>
           <dl class="meta">
             <dt>여는 것</dt>
             <dd>하네스와 AX 플랫폼이 스큐노노를 도구로 쓰기</dd>
             <dt>시작 조건</dt>
-            <dd>클라우드에서 별도 프로세스와 <span class="mono">/mcp</span> 경로 운영 가능 여부</dd>
+            <dd>사무실에서 하네스와 AX 플랫폼의 연결 시험</dd>
           </dl>
         </li>
         <li>
@@ -1017,25 +1021,38 @@
 
   <section id="asks">
     <div class="wrap">
-      <p class="sec-label">08 · 필요한 결정</p>
-      <h2>다섯 가지 답이 순서를 엽니다</h2>
-      <p class="sec-intro">각각 한 줄로 답할 수 있습니다.</p>
+      <p class="sec-label">08 · 결정과 확인</p>
+      <h2>세 가지는 정해졌고, 세 가지는 사무실에서 확인합니다</h2>
+      <p class="sec-intro">
+        정해진 것은 2026-12-22 의 결정입니다. 남은 것은 집에서 답할 수 없고 사무실의
+        클라이언트와 로그로만 확인됩니다.
+      </p>
+      <div class="conds decided">
+        <div class="card">
+          <span class="pill ok">결정</span>
+          <h3>MCP 는 Flask 안에 둡니다</h3>
+          <p>별도 프로세스도, PC 에 까는 어댑터도 두지 않습니다. 인증과 한도와 기록이 지금의 한 길을 탑니다.</p>
+        </div>
+        <div class="card">
+          <span class="pill ok">결정</span>
+          <h3>"이 Lot"은 lot_id 입니다</h3>
+          <p>Lot 조회의 필수 인자가 정해졌습니다. lot_cd 와 구분합니다.</p>
+        </div>
+        <div class="card">
+          <span class="pill ok">결정</span>
+          <h3>토큰의 기본 수명은 6개월입니다</h3>
+          <p>3·6·12개월 가운데 고를 수 있고, 무기한은 두지 않습니다.</p>
+        </div>
+      </div>
+      <p class="sub-head">남은 확인</p>
       <ol class="asks">
         <li>
-          <span class="q">사내 클라우드에서 별도 프로세스 하나와 <span class="mono">/mcp</span> 프록시 경로를 운영할 수 있습니까?</span>
-          <span class="why">4번(MCP)의 모양을 정합니다</span>
+          <span class="q">하네스와 AX 플랫폼이 사내 HTTP 주소의 MCP 서버에 사용자별 토큰을 붙여 부를 수 있습니까?</span>
+          <span class="why">시험용 도구 하나로 먼저 확인합니다</span>
         </li>
         <li>
-          <span class="q">주로 쓰는 하네스와 AX 플랫폼에서, 사내 HTTP 주소의 MCP 서버에 사용자별 토큰을 설정할 수 있습니까?</span>
-          <span class="why">안 되면 4번을 다시 설계합니다</span>
-        </li>
-        <li>
-          <span class="q">현업이 "이 Lot"이라고 전달하는 번호는 lot_id 입니까, lot_cd 입니까?</span>
-          <span class="why">3번(Lot 조회)의 필수 인자를 정합니다</span>
-        </li>
-        <li>
-          <span class="q">새 토큰의 기본 수명은 3개월과 6개월 중 어느 쪽입니까?</span>
-          <span class="why">2번(토큰)을 시작하게 합니다</span>
+          <span class="q">그 클라이언트들은 MCP 의 어느 개정판을 말합니까?</span>
+          <span class="why">한 세대만 쓰이면 구현이 줄어듭니다</span>
         </li>
         <li>
           <span class="q">토큰으로 반복 호출하는 사용자가 가장 많은 경로 세 개는 무엇입니까?</span>
