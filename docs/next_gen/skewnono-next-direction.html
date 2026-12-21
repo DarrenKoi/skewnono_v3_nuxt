@@ -328,6 +328,8 @@
 
     .node.new small { color: var(--brand-ink); opacity: 0.85; }
 
+    .node.later { border-style: dashed; border-color: var(--border); background: transparent; color: var(--ink-muted); }
+
     .arrow {
       display: flex;
       align-items: center;
@@ -356,6 +358,7 @@
 
     .legend .l-new { background: var(--brand-soft); border: 1px solid var(--brand); }
     .legend .l-old { background: var(--muted-surface); border: 1px solid var(--border); }
+    .legend .l-later { border: 1px dashed var(--ink-subtle); }
 
     /* 03 첫 장면 -------------------------------------------------------------- */
     .scene {
@@ -497,7 +500,7 @@
     .road dl { margin: 0; }
 
     /* 05 역할 ---------------------------------------------------------------- */
-    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 
     .split ul { margin: 12px 0 0; padding-left: 1.1em; color: var(--ink-muted); }
     .split li + li { margin-top: 6px; }
@@ -688,10 +691,11 @@
   <section id="shape">
     <div class="wrap">
       <p class="sec-label">02 · 구조</p>
-      <h2>문은 둘, 관문은 하나, 조회는 하나입니다</h2>
+      <h2>길잡이는 스킬, 문과 관문과 조회는 하나입니다</h2>
       <p class="sec-intro">
-        하네스와 AX 플랫폼은 MCP 로, 스크립트와 화면은 HTTP 로 들어옵니다. 어느 문으로
-        들어와도 같은 개인 토큰 검사와 호출 한도를 지나 같은 조회 함수에 닿습니다.
+        하네스는 스킬이 알려 주는 순서대로, 스크립트와 AX 플랫폼은 예제대로 같은 HTTP
+        조회를 부릅니다. 누가 불러도 같은 개인 토큰 검사와 호출 한도를 지나 같은 조회
+        함수에 닿습니다.
       </p>
       <div class="flow">
         <div class="stage">
@@ -703,13 +707,14 @@
         </div>
         <div class="arrow" aria-hidden="true">→</div>
         <div class="stage">
-          <p class="stage-title">문</p>
-          <div class="node new"><b>MCP</b><small><span class="mono">/api/mcp</span> · Flask 안</small></div>
-          <div class="node"><b>HTTP</b><small><span class="mono">/api/*</span> · Flask</small></div>
+          <p class="stage-title">길잡이</p>
+          <div class="node new"><b>스킬</b><small>하네스용 · 사내 스킬 마켓에서 설치</small></div>
+          <div class="node"><b>호출 예제</b><small>Developer API 페이지</small></div>
+          <div class="node later"><b>MCP</b><small>보류 · 요청이 오면 Flask 안에</small></div>
         </div>
         <div class="arrow" aria-hidden="true">→</div>
         <div class="stage">
-          <p class="stage-title">관문</p>
+          <p class="stage-title">관문 · HTTP <span class="mono">/api/*</span></p>
           <div class="node new"><b>개인 토큰</b><small>수명 기본 6개월, data / full 등급</small></div>
           <div class="node new"><b>호출 한도</b><small>브라우저 · 토큰 일반 · 토큰 이미지</small></div>
           <div class="node"><b>사용 기록</b><small>누가 어떤 토큰으로 불렀는지</small></div>
@@ -732,6 +737,7 @@
       <div class="legend">
         <span><i class="l-new"></i>새로 짓는 것</span>
         <span><i class="l-old"></i>이미 있는 것</span>
+        <span><i class="l-later"></i>보류</span>
       </div>
     </div>
   </section>
@@ -753,10 +759,11 @@
           </li>
           <li>
             <span class="who">하네스 → 스큐노노</span>
-            <h3>도구 하나를 부릅니다</h3>
+            <h3>스킬이 알려 준 조회를 부릅니다</h3>
             <p>
-              <code>lookup_lot_parameter</code> 가 측정 이력을 찾습니다. 그 Lot 을 계측한
-              recipe 가 여럿이면 <strong>임의로 고르지 않고 후보 목록을 돌려줍니다.</strong>
+              스킬이 설치된 하네스는 어떤 조회를 어떤 순서로 부를지 압니다. 그 Lot 을 계측한
+              recipe 가 여럿이면 서버는 후보 목록을 돌려주고, 하네스는
+              <strong>임의로 고르지 않고 엔지니어에게 되묻습니다.</strong>
             </p>
           </li>
           <li>
@@ -875,18 +882,18 @@
         <li>
           <div class="num">4</div>
           <div>
-            <h3>Flask 안의 MCP 도구와 사용 안내 스킬 <span class="pill">M</span></h3>
+            <h3>하네스용 스킬과 사내 스킬 마켓 배포 <span class="pill">S</span></h3>
             <p>
-              같은 조회를 MCP 도구 하나로 내놓습니다. 별도 서버 없이 지금의 Flask 에 경로
-              하나를 더하고, 동료 PC 에는 주소와 개인 토큰만 설정합니다. 언제 어떤 순서로
-              부르고 보고서를 어떻게 쓰는지는 얇은 스킬에 담습니다.
+              부르는 순서, 용어, 보고서 원칙을 스킬 하나에 담아 사내 스킬 마켓에 올립니다.
+              계산과 누락 판정은 서버에 두고 스킬에는 잘 바뀌지 않는 업무 지식만 넣습니다.
+              집에서 Claude Code 와 Codex 두 하네스로 실제로 돌려 확인합니다.
             </p>
           </div>
           <dl class="meta">
             <dt>여는 것</dt>
-            <dd>하네스와 AX 플랫폼이 스큐노노를 도구로 쓰기</dd>
+            <dd>동료의 하네스가 설치만 하면 스큐노노를 올바르게 쓰기</dd>
             <dt>시작 조건</dt>
-            <dd>사무실에서 하네스와 AX 플랫폼의 연결 시험</dd>
+            <dd>3번 완료, 사내 스킬 마켓의 등록 형식 확인</dd>
           </dl>
         </li>
         <li>
@@ -914,8 +921,8 @@
       <p class="sec-label">05 · 역할</p>
       <h2>"분석해줘, 리포트로 만들어줘"는 나눠서 합니다</h2>
       <p class="sec-intro">
-        스큐노노가 잘 아는 것은 값의 의미이고, 에이전트가 잘하는 것은 글입니다. 각자
-        잘하는 쪽을 맡습니다.
+        스큐노노가 잘 아는 것은 값의 의미이고, 에이전트가 잘하는 것은 글입니다. 스킬은 그
+        사이에서 순서와 용어를 알려 줍니다.
       </p>
       <div class="split">
         <div class="card">
@@ -925,6 +932,15 @@
             <li>통계의 정의: 무엇을 세고 무엇을 빼는가</li>
             <li>포함률과 누락 사유</li>
             <li>누가 무엇을 볼 수 있는가</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="pill new">스킬이 알려 주는 것</span>
+          <ul>
+            <li>무엇을 어떤 순서로 부르는가</li>
+            <li>모호하면 고르지 말고 되묻기</li>
+            <li>용어: lot_id, recipe 전체 이름, KST 날짜</li>
+            <li>보고서에 먼저 써야 할 것</li>
           </ul>
         </div>
         <div class="card">
@@ -938,10 +954,10 @@
         </div>
       </div>
       <div class="callout">
-        <strong>서버에는 LLM 도 보고서 빌더도 두지 않습니다.</strong> 대신 에이전트마다
-        다르게 계산하면 안 되는 것은 서버가 정합니다. 예를 들어 주간 평균은 MSR 평균들을
-        다시 평균 내지 않고 유효 측정점의 합과 개수로 계산하며, 단위를 모르는 값은 합산하지
-        않습니다.
+        <strong>서버에는 LLM 도 보고서 빌더도 두지 않고, 스킬에는 계산을 넣지 않습니다.</strong>
+        에이전트마다, PC 마다 다르게 계산하면 안 되는 것은 서버가 정합니다. 예를 들어 주간
+        평균은 MSR 평균들을 다시 평균 내지 않고 유효 측정점의 합과 개수로 계산하며, 단위를
+        모르는 값은 합산하지 않습니다.
       </div>
     </div>
   </section>
@@ -1024,14 +1040,14 @@
       <p class="sec-label">08 · 결정과 확인</p>
       <h2>세 가지는 정해졌고, 세 가지는 사무실에서 확인합니다</h2>
       <p class="sec-intro">
-        정해진 것은 2026-12-22 의 결정입니다. 남은 것은 집에서 답할 수 없고 사무실의
-        클라이언트와 로그로만 확인됩니다.
+        정해진 것은 2026-12-22 의 결정입니다. 남은 것은 집에서 답할 수 없고 사무실에서만
+        확인됩니다.
       </p>
       <div class="conds decided">
         <div class="card">
           <span class="pill ok">결정</span>
-          <h3>MCP 는 Flask 안에 둡니다</h3>
-          <p>별도 프로세스도, PC 에 까는 어댑터도 두지 않습니다. 인증과 한도와 기록이 지금의 한 길을 탑니다.</p>
+          <h3>스킬을 먼저 내고 사내 스킬 마켓에 올립니다</h3>
+          <p>MCP 는 보류입니다. AX 플랫폼에서 요청이 오면 Flask 안에 얹습니다.</p>
         </div>
         <div class="card">
           <span class="pill ok">결정</span>
@@ -1047,12 +1063,12 @@
       <p class="sub-head">남은 확인</p>
       <ol class="asks">
         <li>
-          <span class="q">하네스와 AX 플랫폼이 사내 HTTP 주소의 MCP 서버에 사용자별 토큰을 붙여 부를 수 있습니까?</span>
-          <span class="why">시험용 도구 하나로 먼저 확인합니다</span>
+          <span class="q">사내 스킬 마켓은 어떤 형식으로 등록하고, 갱신은 설치된 PC 에 어떻게 전달됩니까?</span>
+          <span class="why">스킬의 포장 방식을 정합니다</span>
         </li>
         <li>
-          <span class="q">그 클라이언트들은 MCP 의 어느 개정판을 말합니까?</span>
-          <span class="why">한 세대만 쓰이면 구현이 줄어듭니다</span>
+          <span class="q">동료 PC 의 하네스에서 curl.exe 나 Python 을 실행할 수 있습니까?</span>
+          <span class="why">호출 스크립트를 무엇으로 쓸지 정합니다</span>
         </li>
         <li>
           <span class="q">토큰으로 반복 호출하는 사용자가 가장 많은 경로 세 개는 무엇입니까?</span>
