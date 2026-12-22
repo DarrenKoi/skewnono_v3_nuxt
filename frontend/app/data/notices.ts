@@ -40,6 +40,31 @@ export interface Notice {
 
 export const NOTICES: Notice[] = [
   {
+    date: '2026-12-23',
+    category: '공지',
+    title: 'VeritySEM · Provision 스큐보아, 디바이스 통계는 아직 작업 중입니다',
+    sections: [
+      {
+        area: '스큐보아',
+        items: [
+          'VeritySEM · Provision 의 스큐보아 탭은 보이지만 아직 작업 중입니다. 데이터가 다 갖춰지지 않아 측정이 비거나 일부만 나올 수 있습니다.'
+        ]
+      },
+      {
+        area: '디바이스 통계',
+        items: [
+          'HV-SEM · VeritySEM · Provision 화면도 아직 작업 중입니다. CD-SEM 화면은 지금처럼 쓰시면 됩니다.'
+        ]
+      },
+      {
+        area: '전체',
+        items: [
+          '두 화면은 데이터가 준비되는 대로 공지사항으로 알려 드리겠습니다. 그때까지는 결과를 참고용으로만 봐 주시기 바랍니다.'
+        ]
+      }
+    ]
+  },
+  {
     date: '2026-12-22',
     category: '수정',
     title: 'API — 틀린 요청을 400 으로 알려 줍니다',
