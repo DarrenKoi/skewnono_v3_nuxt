@@ -73,17 +73,12 @@ def meas_hist_index():
     ))
 
 
-# 검색이 받는 인자 전부. 응답 row 의 필드 이름(lot_id, eqp_id, fab_name,
-# recipe_name)은 여기 없습니다 — 그 이름으로 보내면 필터가 조용히 무시되어
-# 전체가 돌아왔고, 호출하는 쪽은 그것을 그 Lot 의 결과로 읽었습니다.
-_SEARCH_ARGS: frozenset[str] = frozenset({
-    "tool_type", "fab", "model", "eq", "recipe", "lot", "msr", "q",
-    "from", "to", "offset", "limit",
-})
-# 한 번만 받는 인자. fab·eq 등은 반복이 OR 이라 tool_type 도 그렇게 보내기
-# 쉬운데, 이쪽은 첫 값만 읽혀 `tool_type=cd-sem&tool_type=hv-sem` 이 cd-sem 만
-# 돌려줬습니다.
+# 검색이 받는 인자. 응답 row 의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)은
+# 인자가 아닙니다. 반복하면 OR 인 것과 한 번만 받는 것(첫 값만 읽힙니다)을 나눠
+# 적고, 허용 목록은 둘의 합입니다.
+_LIST_ARGS = ("fab", "model", "eq", "recipe", "lot", "msr", "q")
 _SINGLE_ARGS = ("tool_type", "from", "to", "offset", "limit")
+_SEARCH_ARGS = frozenset(_LIST_ARGS + _SINGLE_ARGS)
 
 
 @bp.get("/meas-hist/search")
@@ -97,11 +92,9 @@ def meas_hist_search():
     repeated = [name for name in _SINGLE_ARGS if len(request.args.getlist(name)) > 1]
     if repeated:
         return jsonify({"error": f"{repeated} may be given only once"}), 400
-    # 형식이 틀린 날짜와 뒤집힌 기간은 호출하는 쪽의 실수입니다. adapter 는 둘을
-    # out_of_retention 으로 답해 왔고, 그러면 "보관 기간이 지났다"로 읽힙니다.
-    # 형식이 맞고 보관 기간만 벗어난 조회는 그대로 200 + out_of_retention 입니다
-    # (화면의 "보존 기간 밖입니다" 안내가 거기에 기댑니다). 파싱은 adapter 의
-    # _parse_date 와 같은 %Y-%m-%d 라서 지금 통하는 값은 계속 통합니다.
+    # 날짜로 읽을 수 없는 값과 뒤집힌 기간만 400 입니다. 형식이 맞고 보관 기간만
+    # 벗어난 조회는 adapter 가 200 + out_of_retention 으로 답합니다(화면의 "보존
+    # 기간 밖입니다" 안내가 기댑니다). 형식은 adapter 의 _parse_date 와 같아야 합니다.
     bounds = {}
     for name in ("from", "to"):
         raw = (request.args.get(name) or "").strip()
