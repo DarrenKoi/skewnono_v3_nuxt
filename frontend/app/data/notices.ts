@@ -60,17 +60,8 @@ export const NOTICES: Notice[] = [
   {
     date: '2026-12-16',
     category: '기능추가',
-    title: '디바이스 통계 — 네 장비 모델의 화면 통일',
+    title: 'Recipe 검색 — VeritySEM 에 Product / Layer / Recipe name 칸 추가',
     sections: [
-      {
-        area: '디바이스 통계',
-        items: [
-          '장비 모델(CD-SEM · HV-SEM · VeritySEM · Provision)을 화면 맨 위 줄에서 바꿉니다.',
-          'HV-SEM · VeritySEM · Provision 에서도 CD-SEM 처럼 Fab 선택, 빠른 필터, 디바이스 검색, Excel 다운로드를 쓸 수 있습니다.',
-          '디바이스를 여러 개 골라 Step 과 파라미터를 함께 볼 수 있습니다.',
-          'Fab 을 바꾼 뒤에도 이전 Fab 의 필터가 남아 보이던 문제와, 다른 Fab 에만 있는 recipe 가 확보된 것으로 세어지던 문제를 고쳤습니다.'
-        ]
-      },
       {
         area: 'Recipe 검색',
         items: [
@@ -100,36 +91,15 @@ export const NOTICES: Notice[] = [
     ]
   },
   {
-    date: '2026-12-07',
-    category: '기능추가',
-    title: 'VeritySEM · Provision — 스큐보아 오픈',
-    sections: [
-      {
-        area: '스큐보아',
-        items: [
-          'VeritySEM · Provision 의 측정 이력을 스큐보아에서 검색하고 분석 화면으로 열 수 있습니다.',
-          '두 장비의 스큐보아 탭으로 들어가며, 검색은 그 장비 모델의 측정으로 고정됩니다.',
-          '두 장비의 측정 이미지는 아직 지원하지 않습니다.'
-        ]
-      }
-    ]
-  },
-  {
     date: '2026-11-30',
     category: '기능추가',
-    title: 'VeritySEM · Provision — H/W 관리, 디바이스 통계 오픈',
+    title: 'VeritySEM · Provision — H/W 관리 오픈',
     sections: [
       {
         area: 'H/W 관리',
         items: [
           'VeritySEM · Provision 장비의 하드웨어 로그를 10분 단위로 집계한 추세를 볼 수 있습니다.',
           '장비와 항목을 고르면 평균선과 최소 · 최대 범위가 그려지고, 기간은 1일 · 7일 · 14일 · 30일 중에서 고릅니다.'
-        ]
-      },
-      {
-        area: '디바이스 통계',
-        items: [
-          'HV-SEM · VeritySEM · Provision 화면이 생겼습니다. 디바이스를 고르면 Step 과 recipe 의 파라미터를 확인할 수 있습니다.'
         ]
       },
       {
