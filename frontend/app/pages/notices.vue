@@ -5,7 +5,7 @@ import type { Notice, NoticeCategory } from '~/data/notices'
 // the rest grouped by month down a date rail, each card folded to its title until opened.
 const { notices, lastSeen, isNew, markAllSeen } = useNotices()
 
-const PER_PAGE = 10
+const PER_PAGE = 20
 const CATEGORIES: NoticeCategory[] = ['기능추가', '수정', '공지']
 
 const query = ref('')
