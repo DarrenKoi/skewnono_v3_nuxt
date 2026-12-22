@@ -58,6 +58,111 @@ export const NOTICES: Notice[] = [
     ]
   },
   {
+    date: '2026-12-16',
+    category: '기능추가',
+    title: '디바이스 통계 — 네 장비 모델의 화면 통일',
+    sections: [
+      {
+        area: '디바이스 통계',
+        items: [
+          '장비 모델(CD-SEM · HV-SEM · VeritySEM · Provision)을 화면 맨 위 줄에서 바꿉니다.',
+          'HV-SEM · VeritySEM · Provision 에서도 CD-SEM 처럼 Fab 선택, 빠른 필터, 디바이스 검색, Excel 다운로드를 쓸 수 있습니다.',
+          '디바이스를 여러 개 골라 Step 과 파라미터를 함께 볼 수 있습니다.',
+          'Fab 을 바꾼 뒤에도 이전 Fab 의 필터가 남아 보이던 문제와, 다른 Fab 에만 있는 recipe 가 확보된 것으로 세어지던 문제를 고쳤습니다.'
+        ]
+      },
+      {
+        area: 'Recipe 검색',
+        items: [
+          'VeritySEM 검색 표에도 Provision 처럼 Product / Layer / Recipe name 칸이 생겼고, 칸별로 정렬할 수 있습니다.'
+        ]
+      },
+      {
+        area: '장비 리스트',
+        items: [
+          '새로 등록된 VeritySEM · Provision 장비가 연결 · 미연결 목록에서 빠지던 문제를 고쳤습니다.'
+        ]
+      }
+    ]
+  },
+  {
+    date: '2026-12-10',
+    category: '수정',
+    title: '스큐보아 — 고른 측정이 비교에서 빠지던 문제 수정',
+    sections: [
+      {
+        area: '스큐보아',
+        items: [
+          '검색에서 고른 측정이 분석 화면의 비교에서 빠지던 문제를 고쳤습니다. 31~60일 전 측정을 골랐거나 측정 이력 조회가 늦을 때 생겼습니다.',
+          '비교에 들어오지 못한 측정이 있으면 Time-Series 에 이유(이력 없음, 파일 누락 등)와 건수를 표시하고, 요청이 실패했을 때는 다시 시도할 수 있습니다.'
+        ]
+      }
+    ]
+  },
+  {
+    date: '2026-12-07',
+    category: '기능추가',
+    title: 'VeritySEM · Provision — 스큐보아 오픈',
+    sections: [
+      {
+        area: '스큐보아',
+        items: [
+          'VeritySEM · Provision 의 측정 이력을 스큐보아에서 검색하고 분석 화면으로 열 수 있습니다.',
+          '두 장비의 스큐보아 탭으로 들어가며, 검색은 그 장비 모델의 측정으로 고정됩니다.',
+          '두 장비의 측정 이미지는 아직 지원하지 않습니다.'
+        ]
+      }
+    ]
+  },
+  {
+    date: '2026-11-30',
+    category: '기능추가',
+    title: 'VeritySEM · Provision — H/W 관리, 디바이스 통계 오픈',
+    sections: [
+      {
+        area: 'H/W 관리',
+        items: [
+          'VeritySEM · Provision 장비의 하드웨어 로그를 10분 단위로 집계한 추세를 볼 수 있습니다.',
+          '장비와 항목을 고르면 평균선과 최소 · 최대 범위가 그려지고, 기간은 1일 · 7일 · 14일 · 30일 중에서 고릅니다.'
+        ]
+      },
+      {
+        area: '디바이스 통계',
+        items: [
+          'HV-SEM · VeritySEM · Provision 화면이 생겼습니다. 디바이스를 고르면 Step 과 recipe 의 파라미터를 확인할 수 있습니다.'
+        ]
+      },
+      {
+        area: 'Recipe 현황',
+        items: [
+          'VeritySEM 은 장비별 탭에서 장비 ID 를 누르면 조회 기간의 lot 목록(시작 · 종료 · 소요 시간)이 열립니다.',
+          'VeritySEM · Provision 의 KPI 와 표에 실측정 시간이 추가되었습니다.'
+        ]
+      }
+    ]
+  },
+  {
+    date: '2026-11-12',
+    category: '기능추가',
+    title: 'VeritySEM · Provision — Recipe 검색, Recipe 현황 오픈',
+    sections: [
+      {
+        area: 'Recipe 검색',
+        items: [
+          'MES 작업 이력과 장비에 있는 recipe 를 recipe_id 로 찾습니다.',
+          '행을 선택하면 그 recipe 의 장비별 사용 이력과 일별 추이가 열립니다.'
+        ]
+      },
+      {
+        area: 'Recipe 현황',
+        items: [
+          '작업 수, 측정 시간, Fail 을 기간별로 보여 주고, Recipe TAT · Fail · 장비별 탭으로 나눠 확인합니다.',
+          '데이터는 전날까지 반영되며, Fab 은 장비의 현재 소속 기준입니다.'
+        ]
+      }
+    ]
+  },
+  {
     date: '2026-11-03',
     category: '기능추가',
     title: 'Recipe 검색 — 비교하기 정식 지원',
