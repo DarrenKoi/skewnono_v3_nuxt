@@ -15,6 +15,8 @@
   문서의 어떤 제안도 구현하거나 검증하지 않았습니다.** 스킬은 아직 만들지 않았고,
   사내 스킬 마켓에 올려 보지도 않았습니다.
 - 한 장으로 보는 방향: [`skewnono-next-direction.html`](skewnono-next-direction.html)
+- endpoint 점검 결과:
+  [`2026-12-22-endpoint-skill-readiness-review.md`](2026-12-22-endpoint-skill-readiness-review.md)
 
 ## 요약
 
@@ -165,8 +167,14 @@ ZIP 은 요청 수만으로 비용을 알 수 없으므로 동시 작업 수도 
 | `lot` (필수) | 단일 `lot_id`. 대문자 완전 일치입니다. `lot_cd` 와 구분합니다(소유자 확인 2026-12-22) |
 | `from`, `to` | 기본은 KST 오늘까지의 7일(양끝 포함). 최대 7일. 잘못된 날짜·역순·초과는 400 |
 | `recipe`, `parameter` | 선택. 생략했을 때의 동작은 아래 |
-| `fab`, `tool_type`, `eq` | 선택. 범위를 좁힙니다 |
-| `view`, `offset`, `limit` | `summary`(기본) 또는 `rows` |
+| `fab`, `tool_type`, `eq` | 선택. 범위를 좁힙니다. `tool_type` 을 생략하면 네 장비군 전부를 검색합니다. 기존 검색은 생략 시 Hitachi 두 군만 봅니다 |
+| `view`, `msr`, `offset`, `limit` | `summary`(기본) 또는 `rows`. `rows` 에는 `msr` 가 필수입니다 |
+
+허용하지 않는 인자 이름은 400 으로 거절하고 허용 이름을 알려 줍니다. 기존 검색은 모르는
+인자를 조용히 무시해, `lot_id=` 처럼 응답의 필드 이름을 그대로 쓴 요청이 전체 데이터를
+돌려줍니다. 이 설계의 근거가 된 점검은
+[`2026-12-22-endpoint-skill-readiness-review.md`](2026-12-22-endpoint-skill-readiness-review.md)
+에 있고, 기존 endpoint 에서 함께 고칠 다섯 가지도 그 문서 7절에 있습니다.
 
 **모호할 때는 추측하지 않고 되묻습니다.**
 
