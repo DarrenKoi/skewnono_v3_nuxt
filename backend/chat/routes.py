@@ -115,6 +115,8 @@ def chat_get_thread(thread_id):
 @bp.patch("/chat/threads/<thread_id>")
 def chat_rename_thread(thread_id):
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return error_json("bad_request", "request body must be an object", 400)
     title = (body.get("title") or "").strip()
     if not title:
         return error_json("bad_request", "title is required", 400)

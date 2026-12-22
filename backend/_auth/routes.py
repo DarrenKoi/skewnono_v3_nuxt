@@ -100,6 +100,8 @@ def me():
 def identify():
     """Accept an employee number and name the caller typed for themselves."""
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify({"error": "invalid_input", "message": "요청 본문이 JSON 객체가 아닙니다"}), 422
     empno = str(body.get("empno") or "").strip()
     entered_name = str(body.get("emp_nm") or "").strip()
 

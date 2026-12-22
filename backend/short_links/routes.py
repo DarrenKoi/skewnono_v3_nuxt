@@ -17,6 +17,8 @@ def mint_short_link():
     leave nothing behind.
     """
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return error_json("invalid_request", "body must be a JSON object", 400)
     target = normalize_target(body.get("target"))
     if target is None:
         return error_json(

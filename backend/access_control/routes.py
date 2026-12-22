@@ -43,6 +43,8 @@ def access_overview():
 @require_admin
 def access_add_exception():
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return error_json("invalid_request", "body must be a JSON object", 400)
     try:
         row = add_exception(str(body.get("user_id", "")))
     except ValueError as exc:

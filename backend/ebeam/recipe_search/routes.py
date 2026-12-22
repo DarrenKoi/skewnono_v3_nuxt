@@ -161,6 +161,8 @@ def _recipe_items():
     that ends up applying in one.
     """
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return None, (jsonify({"error": "body must be a JSON object"}), 400)
     raw_recipes = payload.get("recipes")
     if not isinstance(raw_recipes, list) or not raw_recipes:
         return None, (jsonify({"error": "recipes must be a non-empty list"}), 400)
@@ -376,6 +378,8 @@ def recipe_search_param_detail(tool_slug: str):
         return bad_tool_slug_response()
 
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "body must be a JSON object"}), 400
     items = payload.get("items")
     if not isinstance(items, list) or not items:
         return jsonify({"error": "items must be a non-empty list"}), 400

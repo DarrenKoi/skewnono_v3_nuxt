@@ -65,7 +65,10 @@ def _build(body: dict):
 @bp.post("/admin/announcements")
 @require_admin
 def admin_add():
-    row, err = _build(request.get_json(silent=True) or {})
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return error_json("invalid_announcement", "body must be a JSON object", 400)
+    row, err = _build(body)
     if err:
         return error_json("invalid_announcement", err, 400)
     add_announcement(row)

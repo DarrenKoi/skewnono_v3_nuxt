@@ -38,6 +38,8 @@ def list_api_tokens():
 @_reject_token_auth
 def create_api_token():
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return error_json("invalid_request", "body must be a JSON object", 400)
     label = (body.get("label") or "").strip()
     if not label:
         return error_json("invalid_request", "label is required", 400)

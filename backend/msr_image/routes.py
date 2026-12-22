@@ -274,6 +274,8 @@ _MAX_JOB_NAMES = 500
 @bp.post("/msr-images")
 def download_all_route():
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "body must be a JSON object"}), 400
     eqp_ip = str(payload.get("eqp_ip") or "").strip()
     class_name = str(payload.get("class_name") or "").strip()
     msr = str(payload.get("msr") or "").strip()
