@@ -123,7 +123,17 @@ def _install_json_error_handlers(app: Flask) -> None:
     def _json_http_error(err: HTTPException):
         code = (err.name or "error").lower().replace(" ", "_")
         message = err.description or err.name or "error"
-        return error_json(code, message, err.code or 500)
+        response, status = error_json(code, message, err.code or 500)
+        # A rate-limit 429 names its wait. Only flask-limiter's exception
+        # carries `.limit`, so an application-level 429 (msr_image's job cap)
+        # is left alone — nobody knows how long that one lasts.
+        # ponytail: the whole window, not the time left in it — an upper bound
+        # that is always safe. The exact remainder costs a storage read
+        # (Redis at the office); switch if 5 s proves too slow for scripts.
+        limit = getattr(err, "limit", None)
+        if limit is not None:
+            response.headers["Retry-After"] = str(limit.limit.get_expiry())
+        return response, status
 
     # Office adapters fail loudly on backing-store trouble: bare LookupError
     # for a missing Redis key / OpenSearch alias, bare RuntimeError for unset

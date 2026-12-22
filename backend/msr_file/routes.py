@@ -49,6 +49,8 @@ def msr_files_bulk():
     so the caller maps results by `msr` and ignores misses.
     """
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "body must be a JSON object"}), 400
     items = payload.get("items")
     if not isinstance(items, list):
         return jsonify({"error": "items must be a list"}), 400
@@ -156,6 +158,8 @@ def msr_files_download():
     Sits under /msr-files so the activity logger files it as `skewvoir`.
     """
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "body must be a JSON object"}), 400
     msrs = payload.get("msrs")
     if not isinstance(msrs, list) or not all(isinstance(m, str) for m in msrs):
         return jsonify({"error": "msrs must be a list of strings"}), 400

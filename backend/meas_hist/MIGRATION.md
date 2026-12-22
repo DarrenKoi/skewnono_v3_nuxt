@@ -81,6 +81,14 @@
   (`?eq=A&eq=B`); `date_from`/`date_to` come from the `from`/`to` query
   params (`YYYY-MM-DD`); `offset` defaults to `0`, `limit` defaults to
   `DEFAULT_LIMIT` (50).
+- Request validation lives in `routes.py`, so it is identical in both phases
+  and no adapter has to repeat it (2026-12-22): a query param outside
+  `_SEARCH_ARGS` is a 400 naming the accepted ones, a repeated single-valued
+  param (`_SINGLE_ARGS`) is a 400, and a `from`/`to` that does not parse as
+  `%Y-%m-%d` (the adapters' own format, so `2026-4-1` still passes), or a
+  `from` later than `to`, is a 400. A well-formed range
+  that merely falls outside retention still reaches the adapter and answers
+  200 with `out_of_retention: true` — the 스큐보아 banner depends on that.
 - Contract: `MeasHistSearchResponse` —
 
   ```python
@@ -130,7 +138,8 @@
   유지되지만, 부팅 로그의 `STALE office.py` 표시가 재복사를 안내합니다.
 - 구조화 `recipe` 검색어가 없으면 열거를 요청하지 않으므로
   `recipe_names: []`, `recipe_names_complete: false`를 반환합니다. 날짜가
-  잘못되었거나 요청 범위가 보존 기간보다 완전히 과거 또는 미래이면
+  잘못되었거나(adapter 를 직접 부를 때만 — HTTP 로는 `routes.py` 가 먼저 400
+  으로 거절합니다) 요청 범위가 보존 기간보다 완전히 과거 또는 미래이면
   `out_of_retention: true`, `recipe_names: []`,
   `recipe_names_complete: false`를 반환하며 OpenSearch 검색과 이름 열거를
   수행하지 않습니다. 소비자는 `recipe_names_complete: false`를 완전한

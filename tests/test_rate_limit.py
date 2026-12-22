@@ -58,6 +58,27 @@ def test_the_budget_is_shared_across_endpoints_not_per_route(client):
     assert client.get("/api/me").status_code == 429
 
 
+def test_a_429_says_how_long_to_wait(client):
+    """A script that hits the limit has to guess a back-off otherwise. The value
+    is the whole window, so waiting that long always lands in a fresh one."""
+    client.set_cookie("LASTUSER", "7770004")
+    for _ in range(50):
+        client.get("/api/me")
+
+    response = client.get("/api/me")
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "5"
+    assert response.get_json()["error"]["code"] == "too_many_requests"
+
+
+def test_other_errors_carry_no_retry_after(client):
+    client.set_cookie("LASTUSER", "7770005")
+    response = client.get("/api/no-such-route")
+    assert response.status_code == 404
+    assert "Retry-After" not in response.headers
+
+
 def test_msr_image_stays_exempt_from_the_application_budget(client):
     """The gallery fans out dozens of requests per view. exempt() must cover
     the APPLICATION scope, and the exempt hits must not drain the shared

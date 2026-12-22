@@ -330,3 +330,12 @@ def test_office_unknown_msr_is_404(monkeypatch, office):
     with pytest.raises(MsrArtifactError) as caught:
         office.get_msr_artifact(_MSR, "raw")
     assert caught.value.status == 404
+
+
+@pytest.mark.parametrize("path", ["/api/msr-files", "/api/msr-files/download"])
+@pytest.mark.parametrize("body", [[1], ["A", "B"], "text", 7])
+def test_bulk_rejects_a_body_that_is_not_a_json_object(client, path, body):
+    """본문이 배열이면 payload.get 에서 터져 500 이었다. 호출하는 쪽의 실수이므로 400."""
+    response = client.post(path, json=body)
+    assert response.status_code == 400
+    assert "JSON object" in response.get_json()["error"]

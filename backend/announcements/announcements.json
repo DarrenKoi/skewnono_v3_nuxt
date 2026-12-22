@@ -1,5 +1,13 @@
 [
   {
+    "id": "2026-12-22-api-strict-requests",
+    "level": "warning",
+    "title": "API 변경 — 틀린 요청은 이제 400 으로 거절합니다",
+    "body": "토큰으로 API 를 호출하는 스크립트가 있다면 확인해 주세요. 측정 이력 검색에 목록에 없는 인자(예: lot_id)나 틀린 날짜를 보내면 400 이 돌아옵니다. 자세한 내용은 공지사항을 확인해 주세요.",
+    "dismissible": true,
+    "ends_at": "2027-01-19T23:59:59"
+  },
+  {
     "id": "2026-11-03-recipe-compare",
     "level": "info",
     "title": "Recipe 검색 — 비교하기 정식 지원",

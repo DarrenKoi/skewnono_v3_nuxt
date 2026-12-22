@@ -82,7 +82,7 @@ export const tokenSteps = [
 
 export const authNotes = [
   '토큰은 계정과 같은 읽기 권한을 가집니다. 유출되면 Settings의 API Tokens에서 즉시 Revoke 하십시오.',
-  'API는 사용자당 5초에 50회로 rate limit이 걸려 있습니다. 배치 스크립트에서 반복 호출할 때는 호출 사이에 간격을 두십시오.',
+  'API는 사용자당 5초에 50회로 rate limit이 걸려 있습니다. 배치 스크립트에서 반복 호출할 때는 호출 사이에 간격을 두십시오. 한도를 넘으면 429가 오고, Retry-After 헤더에 적힌 초만큼 기다린 뒤 다시 보내면 됩니다. 이미지와 AFM처럼 한 화면이 많은 요청을 보내는 일부 경로는 이 한도에서 빠져 있습니다.',
   '토큰 인증 요청은 사용자 활동 점수에는 반영되지 않지만, 운영 로그에는 api_token_id와 함께 남습니다.',
   '토큰 발급과 폐기는 사람 세션 전용이라 API로는 할 수 없습니다. 새 토큰을 만들거나 쓰던 토큰을 없앨 때는 Settings의 API Tokens 화면으로 직접 오십시오.'
 ]
@@ -547,9 +547,9 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
       {
         method: 'GET',
         path: '/api/meas-hist/search',
-        summary: '측정 이력을 검색해 MSR 목록을 찾습니다. 스큐보아 검색창이 쓰는 endpoint입니다. 같은 이름의 조건을 여러 번 주면 OR, 서로 다른 조건끼리는 AND로 묶입니다. 최신 측정이 먼저 옵니다.',
+        summary: '측정 이력을 검색해 MSR 목록을 찾습니다. 스큐보아 검색창이 쓰는 endpoint입니다. fab, model, eq, recipe, lot, msr, q는 여러 번 주면 OR, 서로 다른 조건끼리는 AND로 묶입니다. tool_type, from, to, offset, limit은 한 번만 줄 수 있고 두 번 주면 400입니다. 최신 측정이 먼저 옵니다. 아래 목록에 없는 인자도 400으로 거절합니다 — 인자 이름(lot, eq, fab, recipe)은 응답 row의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)과 다릅니다.',
         args: [
-          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem 또는 hv-sem. 생략하면 전체' },
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 cd-sem과 hv-sem만 검색합니다 — Provision과 VeritySEM 측정은 tool_type을 지정해야 나옵니다' },
           { name: 'fab', kind: 'query', required: false, note: 'fab 이름 (예: M11). 반복 가능' },
           { name: 'eq', kind: 'query', required: false, note: '장비 ID (sem-list의 eqp_id). 반복 가능' },
           { name: 'model', kind: 'query', required: false, note: '장비 모델 (eqp_model_cd). 반복 가능' },
@@ -557,8 +557,8 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
           { name: 'lot', kind: 'query', required: false, note: 'lot_id. 반복 가능' },
           { name: 'msr', kind: 'query', required: false, note: 'MSR 파일 이름으로 정확히 찾기. 반복 가능' },
           { name: 'q', kind: 'query', required: false, note: '어느 필드인지 모를 때 쓰는 자유 검색어 (부분 일치)' },
-          { name: 'from', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 보관 기간(60일)의 시작' },
-          { name: 'to', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 하루 전체 포함. 생략 시 오늘' },
+          { name: 'from', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 보관 기간(60일)의 시작. 날짜로 읽을 수 없거나 from이 to보다 늦으면 400' },
+          { name: 'to', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 하루 전체 포함. 생략 시 수집 기준일(응답의 range.anchor)이며 오늘과 다를 수 있습니다' },
           { name: 'offset', kind: 'query', required: false, note: '건너뛸 row 수. 기본 0' },
           { name: 'limit', kind: 'query', required: false, note: '페이지 크기. 기본 50, 최대 500' }
         ],
@@ -629,7 +629,7 @@ Path("MSR_001.pkl").write_bytes(resp.content)`
       {
         method: 'POST',
         path: '/api/msr-files/download',
-        summary: '여러 MSR의 원본을 zip 하나로 내려받습니다. 요청 1회라 rate limit에 걸리지 않습니다. 404/410으로 받지 못한 MSR은 요청을 실패시키지 않고 zip 안의 _skipped.json에 { msr, status, error }로 남습니다.',
+        summary: '여러 MSR의 원본을 zip 하나로 내려받습니다. 요청 1회만 쓰므로 MSR마다 받는 것보다 rate limit에 여유가 있습니다 (같은 5초 안에 다른 호출로 한도를 채웠다면 429가 올 수 있습니다). 404/410으로 받지 못한 MSR은 요청을 실패시키지 않고 zip 안의 _skipped.json에 { msr, status, error }로 남습니다.',
         args: [
           { name: 'msrs', kind: 'body', required: true, note: '/api/meas-hist/search row의 msr 목록 — 최대 100건, 중복은 한 번만 담습니다' },
           { name: 'kind', kind: 'body', required: true, note: 'raw 또는 pkl — 목록 전체에 같은 kind가 적용됩니다' }

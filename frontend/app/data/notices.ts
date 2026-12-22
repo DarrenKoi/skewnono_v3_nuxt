@@ -40,6 +40,24 @@ export interface Notice {
 
 export const NOTICES: Notice[] = [
   {
+    date: '2026-12-22',
+    category: '수정',
+    title: 'API — 틀린 요청을 400 으로 알려 줍니다',
+    pinned: true,
+    sections: [
+      {
+        area: 'API (토큰으로 호출하는 스크립트)',
+        items: [
+          '측정 이력 검색(/api/meas-hist/search)에 목록에 없는 인자를 보내면 400 으로 거절합니다. 지금까지는 lot_id 처럼 틀린 이름을 보내면 조건이 무시되어 전체 결과가 돌아왔습니다. 맞는 이름은 lot, eq, fab, recipe 입니다. tool_type, from, to, offset, limit 을 두 번 보내는 것도 같은 이유로 거절합니다.',
+          '같은 검색에서 날짜로 읽을 수 없는 값(예: 2026-13-45, 20261201)을 보내거나 from 이 to 보다 늦으면 400 으로 거절합니다. 지금까지는 0건으로 돌아왔습니다.',
+          'MSR 일괄 조회와 일괄 다운로드(/api/msr-files, /api/msr-files/download)는 본문이 JSON 객체가 아니면 400 으로 거절합니다.',
+          '호출 한도를 넘은 429 응답에 Retry-After 헤더가 붙습니다. 적힌 초만큼 기다린 뒤 다시 보내면 됩니다.',
+          '스큐노노 화면은 그대로입니다. 스크립트가 400 을 받기 시작했다면 API 리스트 화면에서 인자 이름을 확인해 주시기 바랍니다.'
+        ]
+      }
+    ]
+  },
+  {
     date: '2026-11-03',
     category: '기능추가',
     title: 'Recipe 검색 — 비교하기 정식 지원',
