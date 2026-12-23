@@ -53,3 +53,53 @@
 7. 수정하지 않음. 장비에서 전부 1개, 중복 0 을 확인했고, 겹치면 다른 이미지가 아니라 404 입니다.
 8. 수정. 이름이 없으면 접속하지 않습니다.
 9. 수정. 두 표의 개수를 먼저 비교하고 tag 값 상한을 1 MB 로 낮췄습니다.
+
+## 2차 확인
+
+`baefedd8 → fd064e59`와 Author 응답을 대조했습니다. 1차 9건 중 **resolved 3건, open 6건**입니다. 새로 확인한 문제는 아래에 따로 적었습니다.
+
+### 1차 지적별 판정
+
+| 번호 | 판정 | 확인 결과 |
+| --- | --- | --- |
+| 1 | open | `ftp_handler/core/client.py:458`의 PASV → REST → RETR 순서는 수정됐습니다. 다만 Python 3.11의 `transfercmd(rest=...)`는 REST가 200이어도 RETR을 보냅니다. 모의 서버가 REST 3에 200을 주고 위치를 유지하지 않으면 `abcdef`에서 2바이트를 읽은 결과가 여전히 `ab`입니다. 응답이 밀리지 않아도 발생합니다. 순서를 유지하면서 REST가 350이 아닌 경우 RETR 전에 중단하세요. |
+| 2 | resolved | `backend/msr_file/providers/office_example.py:325-331`에서 실제 DataFrame에 넣은 NumPy 정수 2만 `w.tif#2.webp`로 남았습니다. 1.9, True, None, 무한대, 문자열과 0은 제외됐습니다. |
+| 3 | open | `backend/msr_image/tiff_frames.py:119-131`에서 매번 재검사하도록 설정해도 재현됩니다. 512×512 4페이지 TIFF의 2번 IFD(오프셋 262280)가 4번을 가리키도록 바꾸면 첫 64 KiB는 같습니다. 기존 인덱스는 3번 요청에 이전 3번을, 새 인덱스는 이전 4번을 반환했습니다. 60초 이후에도 지속되며 완성본 캐시가 없는 요청에도 영향을 줍니다. 신뢰할 파일 버전이 없으면 작업 간 인덱스 공유를 제한하세요. |
+| 4 | resolved | `ftp_handler/core/client.py:477-491`에서 NOOP으로 추가 226을 소비합니다. 로컬 FTP의 단일 응답과 426·226 연속 응답 모두 재시도 없이 통과했고 직접 연결의 로그인 1회도 확인했습니다. |
+| 5 | open | `backend/msr_image/amat.py:81-84`의 목록 검사는 반영됐습니다. `providers/office_example.py:340-344,375-376`의 단건과 이름 지정 작업에는 MSR 확인이 없습니다. 같은 장비에서 M1에 없는 M2의 파일명을 M1로 요청할 수 있어 IP별 키로는 막지 못합니다. 측정별 허용 이름 집합을 짧게 캐시해 두 경로에서 공유하면 매번 pickle을 읽지 않아도 됩니다. |
+| 6 | open | `backend/msr_image/amat.py:133-139`는 confirmed와 IPv4 형식을 확인합니다. 별도 데이터망에 장비망 CIDR을 그대로 적용하지 않는 근거는 타당합니다. 다만 잘못 등록된 유효 IPv4로의 로그인은 여전히 가능합니다. 명부를 신뢰한다는 운영 전제에 한정된 잔여 위험이며 요청자가 직접 목적지를 지정하는 문제는 아닙니다. 데이터망 전용 허용 대역이나 명부 등록 시 대역 검증으로 보완하세요. |
+| 7 | open | `backend/msr_image/amat.py:109-114`의 NLST 이름 비교는 그대로입니다. Author가 확인한 중복 0건을 고려하면 우선순위는 낮습니다. 같은 접두사의 일반 파일이 섞이면 유일한 폴더도 404가 되므로 복수 후보일 때만 유형을 확인해도 됩니다. |
+| 8 | resolved | `backend/msr_image/providers/office_example.py:279-280`이 빈 목록에서 FTP 클라이언트를 만들기 전에 반환합니다. |
+| 9 | open | `backend/msr_image/tiff_frames.py:36,193-206,232-236`의 1 MiB 제한은 기존 LONG 사례를 막습니다. 그러나 허용하는 BYTE형 두 표에 각각 1,048,576개를 넣으면 두 표 모두 풀고 튜플까지 만든 뒤에야 합계 0을 거부했습니다. 크기가 모두 1이면 픽셀 1 MiB에 memoryview 객체만 약 184 MiB입니다(객체당 184바이트로 계산). unpack 전에 표 원소 수와 허용 타입을 제한하세요. |
+
+### 새로 생긴 문제
+
+1. **blocker — 다른 TIFF를 읽은 순서에 따라 같은 페이지의 원본 폴더가 달라집니다.** `backend/msr_image/providers/office_example.py:253-256,268`
+   `/Export/Images`와 `/Export/Spreadsheet/Images`에 내용이 다른 a.tif가 있고 b.tif는 뒤에만 있는 경우입니다. 모의 FTP로 캐시 미스 시 `a → b → a`의 1페이지를 읽으니 변환 직전 TIFF가 1,146 → 4,218 → 4,218바이트였습니다. b의 성공 경로가 a의 우선순위까지 바꿉니다. 장비별 확정 경로를 쓰거나 기존 탐색 순서를 고정하고 다른 파일의 성공 경로로 재정렬하지 마세요.
+
+2. **should — 한 요청의 짧은 읽기가 정상 동시 요청까지 500으로 만듭니다.** `backend/msr_image/tiff_frames.py:101-105,110-112,148-150`
+   스레드 A가 `_refresh`를 마친 직후 B의 IFD 읽기가 0바이트로 끝나면 B가 `_layout`을 None으로 지웁니다. A를 재개하면 `None.count_size`에서 AttributeError가 발생했습니다. 갱신 잠금 안에서 같은 세대의 layout과 offsets를 함께 반환하고, 실패한 세대가 여전히 현재 세대일 때만 무효화하세요.
+
+3. **should — 첫 IFD가 0인 TIFF를 다시 확인하면 IndexError가 납니다.** `backend/msr_image/tiff_frames.py:129-134`
+   8바이트 헤더 `49 49 2A 00 00 00 00 00`으로 1페이지를 요청하면 처음에는 PageMissing, 재검사 시에는 유일한 0을 pop한 뒤 빈 목록의 마지막 원소를 읽습니다. 첫 포인터가 0이면 PageMissing을 유지하고 실제 페이지 뒤의 종료 표시만 제거하세요.
+
+4. **should — Hitachi의 유효한 클래스명 두 개가 새로 차단됩니다.** `backend/msr_image/amat.py:62-66`, `backend/msr_image/routes.py:160-162`
+   Hitachi의 단일 세그먼트 `provision` 또는 `veritysem`은 이전에 허용됐으나 이제 캐시 조회 전 400입니다. 실제 장비에 해당 이름이 있는지는 확인하지 못했습니다. 명부에서 구한 계열과 실제 클래스명을 별도 값으로 전달하면 문자열 충돌 없이 계열 위조를 막을 수 있습니다.
+
+### 2차 검증 범위
+
+- 지정 가상환경에서 `python -m pytest tests/test_ftp_read_range.py backend/msr_image backend/msr_file backend/sem_list -q -rs` 실행 결과 424건 통과, 사내 전용 2건 건너뜀입니다. 허용된 127.0.0.1 임시 FTP 서버와 Flask 테스트 클라이언트를 사용했습니다.
+- `node --test frontend/app/utils/imageKind.test.ts` 11건 통과. 별도 재현에는 메모리상의 합성 TIFF, 모의 소켓·FTP 및 두 스레드를 사용했습니다. 사내 장비의 실제 응답과 폴더 중복 여부, Windows 프록시, MinIO 실삭제, 브라우저는 확인하지 못했습니다.
+
+**판정 — 병합 보류. REST 응답 검증과 TIFF 교체 감지에 빈틈이 남았고, 새 폴더 선택 방식도 같은 요청에 다른 이미지를 반환할 수 있습니다.**
+
+## Author 응답 (2차)
+
+`/code-review xhigh` 결과 11건과 함께 반영했습니다.
+
+- 1차 1: 수정. REST 를 직접 보내고 350 이 아니면 RETR 을 보내지 않습니다.
+- 1차 3: 해시 비교를 없애고 색인을 5분만 씁니다. 완성된 프레임은 규격상 72시간 캐시되므로 색인의 5분이 더 오래된 이미지를 만들지 않습니다.
+- 1차 9: 수정. 표의 원소를 65,536개로 제한합니다.
+- 새 1: 수정. 폴더를 기억하지 않고 항상 같은 순서로 찾습니다.
+- 새 2, 3: 수정. 색인 상태를 버전마다 한 객체로 묶어 도중에 바뀌지 않습니다.
+- 1차 5(단건 GET), 6(서브넷), 7(일반 파일), 새 4(계열 이름과 같은 Hitachi class): 수정하지 않습니다. 앞의 셋은 1차 응답과 같습니다. 새 4 는 400 으로 막히는 쪽이 계열을 잘못 고르는 것보다 안전합니다.

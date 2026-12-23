@@ -222,17 +222,17 @@ def _source(eqp_ip: str, class_name: str, msr: str) -> tuple[str, bool]:
 # One range read through the proxy must finish before its uWSGI harakiri (75s).
 _RANGE_DEADLINE = 45.0
 
+# Seconds one image request may spend finding its page in a TIFF nobody has
+# opened yet. Past it the answer is a 503 the browser retries, and the retry
+# goes on from there. The warm job has no such limit.
+_WALK_BUDGET = 20.0
+
 
 # ponytail: per process, so each uWSGI worker walks a TIFF's page chain once.
 # Keep the offsets in the shared cache if that walk proves slow at the office.
 @lru_cache(maxsize=64)
 def _frame_index(data_ip: str, path: str) -> FrameIndex:
     return FrameIndex()
-
-
-# (data IP, spreadsheet_path) -> the Images folder that held the last TIFF, so
-# a tool that keeps them in the second place is not asked twice per image.
-_IMAGES_FOLDER: dict[tuple[str, str], str] = {}
 
 
 def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
@@ -247,16 +247,19 @@ def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
     )
 
 
-def _fetch_frame(ftp: FtpClient, row: Mapping[str, Any], name: str) -> FetchedImage:
+def _fetch_frame(
+    ftp: FtpClient, row: Mapping[str, Any], name: str, budget: float | None = None
+) -> FetchedImage:
     tiff, image_id = amat.require_frame(name)
     data_ip = amat.provision_data_ip(row)
-    place = (data_ip, row["spreadsheet_path"])
-    paths = amat.provision_tiff_paths(row, tiff)
-    paths.sort(key=lambda path: not path.startswith(_IMAGES_FOLDER.get(place, "\0")))
-    for path in paths:
+    garbled = None
+    # Always in this order, so one name always means one file. A tool that uses
+    # the second folder costs a refused read per image until the office check
+    # settles which one it is.
+    for path in amat.provision_tiff_paths(row, tiff):
         read = partial(ftp.read_range, path, deadline=_RANGE_DEADLINE)
         try:
-            page = _frame_index(data_ip, path).extract(read, image_id)
+            page = _frame_index(data_ip, path).extract(read, image_id, budget)
         except PageMissing as exc:
             raise ImageNotFound(f"{tiff} has no image {image_id}") from exc
         except TiffError as exc:
@@ -265,11 +268,16 @@ def _fetch_frame(ftp: FtpClient, row: Mapping[str, Any], name: str) -> FetchedIm
             if str(exc).startswith("550"):
                 continue  # not in this folder
             raise SourceUnavailable(f"data host refused a range read: {exc}") from exc
-        _IMAGES_FOLDER[place] = path.removesuffix(tiff)
+        except UnicodeError as exc:
+            # A refusal in the host's own charset, or a name it cannot spell.
+            garbled = exc
+            continue
         frame = to_preview(FetchedImage(page, "image/tiff", None))
         if frame.content_type != "image/webp":  # to_preview hands failures back
             raise SourceUnavailable(f"{tiff} image {image_id} could not be converted")
         return frame
+    if garbled:
+        raise SourceUnavailable(f"data host answer or TIFF name is not decodable: {garbled}")
     raise ImageNotFound(f"TIFF not found on the data host: {tiff}")
 
 
@@ -292,7 +300,7 @@ def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
                     fetched = _fetch_frame(ftp, row, name)
                 except MsrImageError as exc:
                     error = str(exc)
-                except (*all_errors, TransferTimeout) as exc:
+                except (*all_errors, TransferTimeout, UnicodeError) as exc:
                     error = dead = f"connection failed via {_TRANSPORT}: {exc}"
             on_file(name, fetched, error or None)
 
@@ -341,8 +349,8 @@ def fetch_image(locator: ImageLocator, _config: ImageConfig | None = None) -> Fe
         row = amat.family_row(locator.eqp_ip, "provision")
         try:
             with _data_client(cfg, row) as ftp:
-                return _fetch_frame(ftp, row, locator.name)
-        except (*all_errors, TransferTimeout) as exc:
+                return _fetch_frame(ftp, row, locator.name, _WALK_BUDGET)
+        except (*all_errors, TransferTimeout, UnicodeError) as exc:
             raise SourceUnavailable(f"data host fetch failed via {_TRANSPORT}: {exc}") from exc
     directory, has_cond = _source(locator.eqp_ip, locator.class_name, locator.msr)
     img = f"{directory}/{locator.name}"

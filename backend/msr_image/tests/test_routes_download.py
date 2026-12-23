@@ -122,7 +122,7 @@ def test_scoped_download_rejects_bad_names(app):
     assert client.post("/api/msr-images", json={**base, "names": [1, 2]}).status_code == 400
     assert client.post("/api/msr-images", json={**base, "names": ["../escape.jpeg"]}).status_code == 400
     assert (
-        client.post("/api/msr-images", json={**base, "names": ["a.jpeg"] * 501}).status_code
+        client.post("/api/msr-images", json={**base, "names": ["a.jpeg"] * 1001}).status_code
         == 400
     )
 

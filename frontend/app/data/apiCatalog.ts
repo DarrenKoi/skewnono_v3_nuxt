@@ -428,7 +428,7 @@ export const apiGroups: ApiGroup[] = [
           { name: 'class_name', kind: 'query', required: true, note: 'locator의 class_name' },
           { name: 'idw', kind: 'query', required: true, note: 'locator의 idw' },
           { name: 'idp', kind: 'query', required: true, note: 'locator의 idp' },
-          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' }
+          { name: 'name', kind: 'query', required: true, note: '이미지 파일명 (최대 256자)' }
         ],
         response: 'image/jpeg',
         auth: '토큰 가능',
@@ -680,7 +680,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'eqp_ip', kind: 'query', required: true, note: '/api/msr-file 응답의 eqp_ip' },
           { name: 'class_name', kind: 'query', required: true, note: '/api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
-          { name: 'name', kind: 'query', required: true, note: '이미지 파일명 (최대 256자)' },
+          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' },
           { name: 'preview', kind: 'query', required: false, note: '1이면 TIFF를 브라우저용 WebP로 변환해 반환. 분석용이면 생략해 원본을 받으십시오' }
         ],
         response: 'image/jpeg | image/tiff | image/webp(Provision)',

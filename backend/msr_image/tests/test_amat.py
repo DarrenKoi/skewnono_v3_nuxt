@@ -37,10 +37,10 @@ ENV = {"SKEWNONO_TOOL_FTP_ACCOUNTS": "VERITYSEM=vuser:vpw,PROVISION=puser:ppw"}
 @pytest.fixture(autouse=True)
 def roster():
     ftp_accounts._ROSTER.clear()
+    ftp_accounts._FAILED.clear()
     ftp_accounts._ROSTER.update(rows=[VERITY, PROVISION, HITACHI], at=time.monotonic())
     office._verity_dir.cache_clear()
     office._frame_index.cache_clear()
-    office._IMAGES_FOLDER.clear()
     yield
     ftp_accounts._ROSTER.clear()
 
@@ -92,9 +92,10 @@ def test_only_amat_tools_escape_the_class_name_check(monkeypatch):
     assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
     with pytest.raises(InvalidLocator):
         amat.resolve_class("10.0.0.1", "provision")
-    for ip in ("10.0.0.1", "10.0.0.99"):
-        with pytest.raises(InvalidLocator):
-            amat.resolve_class(ip, "DI/S2/CWE")
+    with pytest.raises(InvalidLocator):
+        amat.resolve_class("10.0.0.1", "DI/S2/CWE")
+    with pytest.raises(SourceUnavailable):  # 미연결 장비
+        amat.resolve_class("10.0.0.99", "DI/S2/CWE")
 
     def down(_ip):
         raise OSError("redis")
@@ -103,6 +104,34 @@ def test_only_amat_tools_escape_the_class_name_check(monkeypatch):
     assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
     with pytest.raises(SourceUnavailable):
         amat.resolve_class("10.0.0.7", "DI/S2/CWE")
+
+
+def test_an_unreachable_roster_is_asked_once_not_per_image(monkeypatch):
+    asked = []
+
+    def down():
+        asked.append(1)
+        raise OSError("redis")
+
+    ftp_accounts._ROSTER.clear()
+    monkeypatch.setattr("backend.sem_list.data.get_sem_list", down)
+    for _ in range(5):
+        assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
+    assert len(asked) == 1
+    ftp_accounts._FAILED.clear()
+
+
+def test_an_expired_measurement_file_is_not_found(monkeypatch):
+    class Gone(Exception):
+        code = "NoSuchKey"
+
+    for error, expected in ((Gone(), ImageNotFound), (OSError("minio"), SourceUnavailable)):
+        def read(msr, error=error):
+            raise error
+
+        monkeypatch.setattr("backend.msr_file.data.get_msr_file", read)
+        with pytest.raises(expected):
+            amat.row_image_names("10.0.0.8", "M1")
 
 
 # ── office adapter: VeritySEM ───────────────────────────────────────────────
@@ -236,7 +265,8 @@ def test_provision_never_substitutes_another_image(provision, name, error):
 
 
 def test_provision_host_trouble_is_unavailable_not_missing(provision):
-    for error in (OSError("proxy answered HTTP 404"), error_perm("502 no REST"), office.TransferTimeout("slow")):
+    for error in (OSError("proxy answered HTTP 404"), error_perm("502 no REST"), office.TransferTimeout("slow"),
+                  UnicodeDecodeError("utf-8", b"\xc6", 0, 1, "cp949 reply")):
         provision.error = error
         with pytest.raises(SourceUnavailable):
             office.fetch_image(

@@ -26,6 +26,7 @@ from backend.msr_image.errors import (
     SourceUnavailable,
 )
 from backend.msr_image.ftp_accounts import tool_row
+from backend.msr_image.minio_cache import is_not_found
 from backend.msr_image.paths import validate_segment, validate_tool_ip
 from backend.sem_list.contracts import DATA_IP_CONFIRMED
 
@@ -42,6 +43,13 @@ def family_of(row: Mapping[str, Any] | None) -> str | None:
     return family if family in FAMILIES else None
 
 
+def _validate_class_path(class_name: str) -> str:
+    """An AMAT class: one or more segments, each held to the usual rule."""
+    for part in class_name.split("/"):
+        validate_segment(part, "class_name")
+    return class_name
+
+
 def resolve_class(eqp_ip: str, class_name: str) -> str:
     """What stands in the locator's ``class_name`` slot: one safe segment.
 
@@ -51,16 +59,22 @@ def resolve_class(eqp_ip: str, class_name: str) -> str:
     may not spell a family name there: providers branch on this slot.
     """
     try:
-        family = family_of(tool_row(eqp_ip))
+        row = tool_row(eqp_ip)
     except Exception as exc:
         # An unreadable roster must not take cached Hitachi images down with
         # it. Only a class with "/" can be told apart as AMAT without it.
         if "/" in class_name:
             raise SourceUnavailable("tool roster is unavailable") from exc
         _LOG.warning("msr_image: roster unavailable, treating %s as Hitachi", eqp_ip)
-        family = None
+        row = None
+    family = family_of(row)
     if family:
         return family
+    if row is None and "/" in class_name:
+        # Only AMAT classes have one, so this is a tool sem_list does not hold
+        # right now (미연결), not a malformed request.
+        _validate_class_path(class_name)
+        raise SourceUnavailable(f"{eqp_ip} is not a connected tool")
     if class_name in FAMILIES:
         raise InvalidLocator(f"{eqp_ip} is not a {class_name} tool")
     return validate_segment(class_name, "class_name")
@@ -78,7 +92,12 @@ def row_image_names(eqp_ip: str, msr: str) -> list[str]:
     """Every image the measurement's own file names, in measurement order."""
     from backend.msr_file.data import get_msr_file
 
-    payload = get_msr_file(msr)
+    try:
+        payload = get_msr_file(msr)
+    except Exception as exc:
+        if is_not_found(exc):  # pickles are deleted at 61 days, documents later
+            raise ImageNotFound(f"measurement file has expired: {msr}") from exc
+        raise SourceUnavailable(f"measurement file could not be read: {exc}") from exc
     if payload is None or payload["eqp_ip"] != eqp_ip:
         raise ImageNotFound(f"no measurement file of {eqp_ip}: {msr}")
     return list(dict.fromkeys(n for row in payload["rows"] for n in row["mp_image_names"]))
@@ -89,9 +108,7 @@ def verity_images_dir(output_path: str, class_name: str) -> str:
     several segments; each is checked."""
     if not output_path.startswith("/"):
         raise SourceUnavailable("the tool has no output_path in sem_list")
-    for part in class_name.split("/"):
-        validate_segment(part, "class_name")
-    return f"{output_path.rstrip('/')}/{class_name}/Images"
+    return f"{output_path.rstrip('/')}/{_validate_class_path(class_name)}/Images"
 
 
 def verity_run_prefix(minio_msr: str) -> str:

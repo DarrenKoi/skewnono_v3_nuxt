@@ -272,8 +272,9 @@ def _run_download(eqp_ip, class_name, msr, job_id, cache, concurrency, registry,
 
 
 # A scoped warm names at most one parameter's points; anything past this is a
-# malformed caller, not a big parameter.
-_MAX_JOB_NAMES = 500
+# malformed caller, not a big parameter. A Provision wafer has up to 840 images
+# (office 확인 2026-12-23) and one parameter may own all of them.
+_MAX_JOB_NAMES = 1000
 
 
 @bp.post("/msr-images")

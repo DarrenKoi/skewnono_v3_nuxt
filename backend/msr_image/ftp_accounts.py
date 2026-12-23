@@ -27,7 +27,7 @@ from typing import Any
 
 from backend.ebeam._tool_specs import model_to_tool_type
 from backend.msr_image.config import ImageConfig
-from backend.msr_image.errors import InvalidToolIp
+from backend.msr_image.errors import InvalidToolIp, SourceUnavailable
 
 __all__ = ["account_for", "ftp_account_lookup", "tool_row"]
 
@@ -39,6 +39,11 @@ _LOG = logging.getLogger(__name__)
 # cache would cost a roster read per thumbnail (see ftp_account_lookup).
 _ROSTER_TTL_SECONDS = 300.0
 _ROSTER: dict[str, Any] = {}
+# While the first load keeps failing, the next try waits this long: every image
+# request asks for the roster, cached images included, and an unreachable Redis
+# takes seconds to say so.
+_RETRY_SECONDS = 15.0
+_FAILED: dict[str, Any] = {}
 
 
 def account_for(
@@ -95,10 +100,13 @@ def _roster() -> list[Mapping[str, Any]]:
     # adapters that must not pull the sem_list provider chain at import time.
     from backend.sem_list.data import get_sem_list
 
+    if not _ROSTER and _FAILED and now - _FAILED["at"] < _RETRY_SECONDS:
+        raise SourceUnavailable("tool roster is unavailable") from _FAILED["error"]
     try:
         rows = get_sem_list()
-    except Exception:
+    except Exception as exc:
         if not _ROSTER:
+            _FAILED.update(at=now, error=exc)
             raise
         _LOG.exception("sem_list refresh failed; serving the previous roster")
         _ROSTER["at"] = now  # back off a full TTL before retrying

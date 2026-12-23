@@ -87,6 +87,7 @@ def test_bad_files_are_errors_and_the_index_recovers():
         index.extract(_File(b"\xff\xd8\xff\xe0 not a tiff, a jpeg"), 1)
     with pytest.raises(TiffError):
         index.extract(_File(data[: len(data) // 2]), 7)
+    index._pages.broken = (0.0, "")  # _BROKEN_SECONDS later
     assert [im.size for im in ImageSequence.Iterator(Image.open(BytesIO(index.extract(_File(data), 7))))]
 
 
@@ -106,18 +107,61 @@ def test_pages_in_order_cost_two_reads_each():
     assert len(file.reads) <= 2 * 20 + 1
 
 
-def test_a_replaced_file_is_walked_again(monkeypatch):
-    """Codex 2026-12-23: a valid page at a remembered offset is no proof that it
-    is still page 2 -- the first block has to be looked at again."""
-    data = bytearray(_tiff(pages=3, dtype="uint8"))
+def test_what_was_learned_expires():
+    first, second = _tiff(pages=3), _tiff(pages=3, size=(100, 90))
     index = FrameIndex()
-    before = index.extract(_File(bytes(data)), 2)
-    first, _, third = index._offsets[:3]
-    count = struct.unpack_from("<H", data, first)[0]
-    struct.pack_into("<I", data, first + 2 + 12 * count, third)  # page 1 -> page 3
-    monkeypatch.setattr(tiff_frames, "_TRUST_SECONDS", 0.0)
-    after = index.extract(_File(bytes(data)), 2)
-    assert after == FrameIndex().extract(_File(bytes(data)), 2) != before
+    index.extract(_File(first), 2)
+    index._pages.expires = 0.0
+    assert index.extract(_File(second), 2) == FrameIndex().extract(_File(second), 2)
+
+
+def test_a_damaged_page_fails_later_pages_without_rereading():
+    data = _tiff(pages=30, size=(512, 512))
+    cut, index = data[: len(data) // 2], FrameIndex()
+    index.extract(_File(cut), 5)
+    with pytest.raises(TiffError):
+        index.extract(_File(cut), 30)
+    again = _File(cut)
+    for page in range(20, 31):
+        with pytest.raises(TiffError):
+            index.extract(again, page)
+    assert not again.reads
+    index.extract(again, 5)  # the good pages are still known
+    assert len(again.reads) <= 2
+
+
+def test_the_walk_stops_at_its_budget_and_goes_on_next_time(monkeypatch):
+    data, index = _tiff(pages=30, size=(512, 512)), FrameIndex()
+    clock = iter(range(100_000))
+    monkeypatch.setattr(tiff_frames.time, "monotonic", lambda: float(next(clock)))
+    tries = 0
+    while True:
+        try:
+            page = index.extract(_File(data), 30, budget=8)
+            break
+        except TiffError as exc:
+            assert "ask again" in str(exc)
+            tries += 1
+    assert 1 <= tries <= 10
+    assert page == FrameIndex().extract(_File(data), 30)
+
+
+def test_requests_for_one_tiff_share_the_walk():
+    from concurrent.futures import ThreadPoolExecutor
+
+    data, index = _tiff(pages=40, size=(512, 512)), FrameIndex()
+    file = _File(data)
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda page: index.extract(file, page), range(33, 41)))
+    assert got == [FrameIndex().extract(_File(data), page) for page in range(33, 41)]
+    assert len(file.reads) <= 40 + 8 * 4
+
+
+def test_a_file_with_no_page_yet_is_missing_every_time():
+    index = FrameIndex()
+    for _ in range(2):
+        with pytest.raises(PageMissing):
+            index.extract(_File(b"II*\0" + b"\0" * 4), 1)
 
 
 def test_an_oversized_strip_table_is_refused_before_it_is_read():

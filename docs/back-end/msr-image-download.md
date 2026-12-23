@@ -89,9 +89,9 @@ AMAT 측정도 같은 인자로 부릅니다. Provision 이미지의 이름은 `
 | `eqp_ip` | 예 | 장비 IP |
 | `class_name` | 예 | 레시피 클래스 |
 | `msr` | 예 | MSR 식별자 |
-| `names` | 아니오 | 이 목록의 파일만 받아옴(scoped warm). 생략하거나 빈 배열이면 전체를 받아옵니다. **최대 500개**(`_MAX_JOB_NAMES`, `routes.py`) — 넘으면 400 |
+| `names` | 아니오 | 이 목록의 파일만 받아옴(scoped warm). 생략하거나 빈 배열이면 전체를 받아옵니다. **최대 1000개**(`_MAX_JOB_NAMES`, `routes.py`) — 넘으면 400 |
 
-202와 함께 `{job_id}`가 반환됩니다. 500개를 넘는 목록은 여러 번의 POST로
+202와 함께 `{job_id}`가 반환됩니다. 1000개를 넘는 목록은 여러 번의 POST로
 나눠 보내야 하며, 참조 클라이언트는 이를 자동으로 배치 처리합니다(§7).
 
 ### 4.4 `GET /api/msr-images/<job_id>` — job 상태 폴링

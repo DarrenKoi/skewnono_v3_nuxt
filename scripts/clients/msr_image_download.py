@@ -30,8 +30,8 @@ LIST_PATH = "/api/msr-images"
 IMAGE_PATH = "/api/msr-image"
 TIMEOUT = 60
 
-# Mirrors backend/msr_image/routes.py:_MAX_JOB_NAMES -- a warm POST
-# larger than this 400s, so a big pending list has to be chunked rather than
+# Stays under backend/msr_image/routes.py:_MAX_JOB_NAMES (1000) -- a warm POST
+# larger than that 400s, so a big pending list has to be chunked rather than
 # posted whole (see `warm()`'s docstring for why losing the warm matters).
 _MAX_WARM_BATCH = 500
 

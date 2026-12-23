@@ -27,10 +27,11 @@ report to absorb them here, and a single-server caller wants the real exception.
 import fnmatch
 import re
 import secrets
+import socket
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
-from ftplib import FTP, error_perm, error_temp
+from ftplib import FTP, error_perm, error_reply, error_temp
 from io import BytesIO
 
 # Shared NLST normalization lives in core.listing so single-server and fan-out
@@ -441,7 +442,8 @@ class FtpClient:
         For a file too large to fetch whole. Only ``length`` bytes are read;
         the data connection is then closed on a server that is still sending.
         Fewer bytes come back only at end of file. A server without REST raises
-        ``error_perm`` -- there is no fallback to a full download.
+        ``error_perm`` -- there is no fallback to a full download. Passive mode
+        only.
         """
         if offset < 0 or length <= 0:
             raise ValueError(f"bad range: offset={offset} length={length}")
@@ -452,10 +454,17 @@ class FtpClient:
         buf = bytearray()
         try:
             ftp.voidcmd("TYPE I")
-            # ftplib opens the data connection first and sends REST right before
-            # RETR. The order matters: some servers forget the restart point at
-            # any command in between, and would then send the start of the file.
-            with ftp.transfercmd(f"RETR {remote_path}", rest=offset) as conn:
+            # By hand rather than transfercmd(rest=...), which takes any
+            # non-error answer to REST: without a real 350 the server would send
+            # the start of the file. REST goes right before RETR because some
+            # servers forget it at any command in between, PASV included.
+            with socket.create_connection(
+                ftp.makepasv(), ftp.timeout, source_address=ftp.source_address
+            ) as conn:
+                for command, expected in ((f"REST {offset}", "350"), (f"RETR {remote_path}", "1")):
+                    reply = ftp.sendcmd(command)
+                    if not reply.startswith(expected):
+                        raise error_reply(reply)
                 while len(buf) < length:
                     _check_deadline(started, deadline, remote_path)
                     chunk = conn.recv(min(64 * 1024, length - len(buf)))

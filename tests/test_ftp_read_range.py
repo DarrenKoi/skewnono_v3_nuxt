@@ -37,6 +37,9 @@ class _Handler(socketserver.StreamRequestHandler):
                 port = pasv.getsockname()[1]
                 self._reply(f"227 ok (127,0,0,1,{port >> 8},{port & 255})")
             elif verb == "REST":
+                if srv.rest == "ignored":
+                    self._reply("200 whatever")
+                    continue
                 if not srv.rest:
                     self._reply("502 REST not implemented")
                     continue
@@ -131,6 +134,13 @@ def test_a_missing_file_is_a_550(ftp):
 def test_a_server_without_rest_is_refused_not_read_whole(ftp, server):
     server.rest = False
     with pytest.raises(error_perm, match="^502"):
+        ftp.read_range("/big", 100, 10)
+    assert server.sent == 0
+
+
+def test_an_answer_to_rest_other_than_350_is_not_trusted(ftp, server):
+    server.rest = "ignored"
+    with pytest.raises(Exception, match="200 whatever"):
         ftp.read_range("/big", 100, 10)
     assert server.sent == 0
 

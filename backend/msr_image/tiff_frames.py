@@ -11,7 +11,6 @@ Pages are 1-based. A page the file does not have is ``PageMissing``; no other
 page is ever returned in its place.
 """
 
-import hashlib
 import struct
 import threading
 import time
@@ -24,12 +23,11 @@ ReadAt = Callable[[int, int], bytes]
 _BLOCK = 64 * 1024
 # A SEM frame is at most 5120 x 5120 x 16 bit = 50 MB uncompressed.
 _MAX_FRAME_BYTES = 128 * 1024 * 1024
-# Longest tag value: 260,000 strip offsets, far more than any SEM frame has.
 _MAX_VALUE_BYTES = 1024 * 1024
 _MAX_ENTRIES = 1024
-# A TIFF does not change once its wafer is done, but the same path can be
-# written again; its first block tells (it holds the first page's pixels).
-_TRUST_SECONDS = 60.0
+_MAX_SEGMENTS = 64 * 1024  # strips or tiles; one row per strip needs 5120
+_KEEP_SECONDS = 300.0
+_BROKEN_SECONDS = 30.0
 
 _TYPE_SIZE = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8,
               13: 4, 16: 8, 17: 8, 18: 8}
@@ -75,79 +73,78 @@ class _Layout:
         return struct.unpack(self.order + fmt, data)
 
 
+class _Pages:
+    """What is known about one TIFF: its layout and where its pages start."""
+
+    def __init__(self, layout: _Layout) -> None:
+        self.layout = layout
+        self.offsets = [layout.first_page]  # the last one may be 0: no more pages
+        self.lock = threading.Lock()
+        self.expires = time.monotonic() + _KEEP_SECONDS
+        self.broken = (0.0, "")  # (until when, why) the walk cannot get further
+
+
 class FrameIndex:
     """Where each page of one TIFF starts. Thread-safe; learns as it is used.
 
     The page chain can only be walked from the front, so the offsets already
-    found are kept: a second frame of the same wafer costs no walk. They are
-    dropped when the file's first block has changed (looked at again after
-    ``_TRUST_SECONDS``) or a page is not where it was.
+    found are kept for ``_KEEP_SECONDS``: another frame of the same wafer costs
+    no walk. Then everything is learned again, because the same path can be
+    written anew.
     """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._layout: _Layout | None = None
-        # Offsets of the pages found so far, plus the next one (0 = no more).
-        # Replaced or appended under the lock; read without it.
-        self._offsets: list[int] = []
-        self._head = b""  # digest of the first block
-        self._checked = 0.0
+        self._pages: _Pages | None = None
 
-    def extract(self, read: ReadAt, page: int) -> bytes:
-        """Page ``page`` (1-based) as a standalone single-page TIFF."""
+    def extract(self, read: ReadAt, page: int, budget: float | None = None) -> bytes:
+        """Page ``page`` (1-based) as a standalone single-page TIFF.
+
+        ``budget`` bounds the seconds spent walking. What was found by then is
+        kept, so asking again goes on from there.
+        """
         if page < 1:
             raise PageMissing(f"page {page}")
         block = _block_reader(read)
-        self._refresh(block)
-        layout, offsets = self._layout, self._offsets
-        if not (0 < page <= len(offsets) and offsets[page - 1]):
-            with self._lock:
-                self._walk(block, layout, offsets, page)
-        offset = offsets[page - 1] if len(offsets) >= page else 0
+        with self._lock:
+            if self._pages is None or time.monotonic() > self._pages.expires:
+                self._pages = _Pages(_Layout(block(0, _BLOCK)))
+            pages = self._pages
+        self._walk(block, pages, page, budget)
+        offset = pages.offsets[page - 1] if len(pages.offsets) >= page else 0
         if not offset:
             raise PageMissing(f"page {page}")
-        try:
-            entries, following = _read_page(block, layout, offset)
-        except TiffError:
-            self._forget()
-            raise
-        with self._lock:
-            if len(offsets) == page:  # saves the next page's walk this read
-                offsets.append(self._unseen(offsets, following))
-        return _standalone(block, read, layout, entries)
-
-    def _refresh(self, block: ReadAt) -> None:
-        with self._lock:
-            now = time.monotonic()
-            if self._layout is not None and now - self._checked < _TRUST_SECONDS:
-                return
-            head = block(0, _BLOCK)
-            digest = hashlib.sha256(head).digest()
-            if self._layout is None or digest != self._head:
-                self._layout = _Layout(head)
-                self._offsets = [self._layout.first_page]
-            elif self._offsets[-1] == 0:
-                self._offsets.pop()  # the file may have grown: ask its last page again
-            self._head, self._checked = digest, now
-
-    def _walk(self, block: ReadAt, layout: _Layout, offsets: list[int], page: int) -> None:
-        while len(offsets) < page and offsets[-1]:
-            try:
-                _, following = _read_page(block, layout, offsets[-1])
-            except TiffError:
-                self._layout = None
-                raise
-            offsets.append(self._unseen(offsets, following))
+        entries, following = _read_page(block, pages.layout, offset)
+        with pages.lock:
+            if len(pages.offsets) == page and following not in pages.offsets:
+                pages.offsets.append(following)  # saves the next page's walk this read
+        return _standalone(block, read, pages.layout, entries)
 
     @staticmethod
-    def _unseen(offsets: list[int], following: int) -> int:
-        if following in offsets:
-            raise TiffError("page chain loops")
-        return following
-
-    def _forget(self) -> None:
-        with self._lock:
-            self._layout = None
+    def _walk(block: ReadAt, pages: _Pages, page: int, budget: float | None) -> None:
+        """Extend ``pages.offsets`` up to ``page``. The lock is held for one step
+        at a time, so requests for the same TIFF share the walk."""
+        started = time.monotonic()
+        while (known := len(pages.offsets)) < page and pages.offsets[-1]:
+            now = time.monotonic()
+            if budget is not None and now - started > budget:
+                raise TiffError(f"still locating page {page} (at {known}); ask again")
+            with pages.lock:
+                if len(pages.offsets) != known:
+                    continue  # another request took this step
+                until, why = pages.broken
+                if now < until:
+                    raise TiffError(why)
+                try:
+                    _, following = _read_page(block, pages.layout, pages.offsets[-1])
+                    if following in pages.offsets:
+                        raise TiffError("page chain loops")
+                except TiffError as exc:
+                    # Every later page fails for this same reason; say so without
+                    # another read for a while.
+                    pages.broken = (now + _BROKEN_SECONDS, str(exc))
+                    raise
+                pages.offsets.append(following)
 
 
 def _block_reader(read: ReadAt) -> ReadAt:
@@ -231,6 +228,8 @@ def _standalone(block: ReadAt, read: ReadAt, layout: _Layout, entries: dict) -> 
         raise TiffError("page has no pixel data table")
     if entries[offsets_tag][1] != entries[sizes_tag][1]:
         raise TiffError("pixel data table is inconsistent")
+    if entries[offsets_tag][1] > _MAX_SEGMENTS:
+        raise TiffError(f"implausible pixel data table ({entries[offsets_tag][1]} parts)")
     offsets = _ints(block, layout, entries[offsets_tag])
     sizes = _ints(block, layout, entries[sizes_tag])
     pieces = _pixel_data(read, list(zip(offsets, sizes, strict=True)))

@@ -98,7 +98,7 @@ class MinioImageCache:
         try:
             data = self.client.get(key)
         except Exception as exc:  # noqa: BLE001 — re-raised unless it means "absent"
-            if _is_not_found(exc):
+            if is_not_found(exc):
                 return None
             raise
         meta = _user_metadata(self.client.stat(key))
@@ -153,7 +153,7 @@ class MinioImageCache:
 _NOT_FOUND_CODES = frozenset({"NoSuchKey", "NoSuchObject", "NotFound"})
 
 
-def _is_not_found(exc: Exception) -> bool:
+def is_not_found(exc: Exception) -> bool:
     return getattr(exc, "code", None) in _NOT_FOUND_CODES
 
 
