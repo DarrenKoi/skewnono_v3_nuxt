@@ -76,7 +76,7 @@ def resolve_tool(
             503, "tool_unreachable", f"{eqp_id} has no usable IP in sem_list"
         ) from None
 
-    account = account_for([row], cfg.ftp_accounts, row["eqp_ip"])
+    account = account_for([row], cfg.ftp_accounts, row["eqp_ip"], role=role)
     return Tool(
         eqp_id=eqp_id,
         fab_name=fab_name,

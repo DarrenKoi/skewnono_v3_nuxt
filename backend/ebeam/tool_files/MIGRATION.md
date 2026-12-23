@@ -101,16 +101,16 @@ not knowable here. The page tells users downloads are recorded.
 
 VeritySEM and Provision open through the same routes. Nothing in the
 template changes; the office `.env` needs their accounts, keyed by family
-(user-confirmed 2026-10-23):
+(user-confirmed 2026-10-23; Provision's two accounts 2026-12-23):
 
 ```bash
-SKEWNONO_TOOL_FTP_ACCOUNTS=VERITYSEM=rtauser:<pw>,PROVISION=wf:<pw>
+SKEWNONO_TOOL_FTP_ACCOUNTS=VERITYSEM=rtauser:<pw>,PROVISION=amat:<pw>,PROVISION@DATA=wf:<pw>
 SKEWNONO_TOOL_FTP_ENCODING=latin-1   # VeritySEM names are latin-1 too
 ```
 
 Provision has two hosts. Every route takes an optional `host`: `tool`
-(default, the row's `eqp_ip`) or `data` (the row's `data_ip`, same `wf`
-account). `data` on any other family is `400 bad_request`: their tool IP is
+(default, the row's `eqp_ip`, `PROVISION` account) or `data` (the row's
+`data_ip`, `PROVISION@DATA` account, falling back to `PROVISION`). `data` on any other family is `400 bad_request`: their tool IP is
 their data IP. Fleet Provision rows are `data-ip confirmed` by construction
 (sem_list), so a fleet row always has a usable `data_ip`. The page picks the
 host with a Tool/Data toggle and keeps it in `?host=data`.

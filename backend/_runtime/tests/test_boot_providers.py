@@ -146,9 +146,10 @@ def test_importing_the_logger_does_not_configure_it():
 @pytest.mark.parametrize(
     "accounts,missing",
     [
-        ("", "PROVISION, VERITYSEM"),
-        ("VERITYSEM=rtauser:pw", "PROVISION"),
-        ("veritysem=rtauser:pw,Provision=wf:pw", None),
+        ("", "PROVISION, PROVISION@DATA, VERITYSEM"),
+        ("VERITYSEM=rtauser:pw", "PROVISION, PROVISION@DATA"),
+        ("VERITYSEM=rtauser:pw,PROVISION=amat:pw", "PROVISION@DATA"),
+        ("veritysem=rtauser:pw,Provision=amat:pw,provision@data=wf:pw", None),
     ],
 )
 def test_an_office_ftp_feature_without_amat_accounts_is_warned(

@@ -3,9 +3,11 @@
 One fleet is not one account. Hitachi tools share ``hitachi``/``hid``; the AMAT
 families each have their own -- VeritySEM one account, Provision another
 (user-confirmed 2026-10-14, superseding the 2026-08-28 "by fab and by tool,
-never by family"). ``SKEWNONO_TOOL_FTP_ACCOUNTS`` names the exceptions by
-eqp_id, fab_name or family slug, and everything else keeps the fleet pair; the
-parse lives in ``config._accounts``.
+never by family"). Provision has a second one for its separate data host: a key
+with ``@DATA`` appended (user-confirmed 2026-12-23).
+``SKEWNONO_TOOL_FTP_ACCOUNTS`` names the exceptions by eqp_id, fab_name or
+family slug, and everything else keeps the fleet pair; the parse lives in
+``config._accounts``.
 
 The resolved account rides on the ``HostSpec``, not on the downloader, because
 the credential is a property of the HOST: one run can span two accounts, which
@@ -50,12 +52,16 @@ def account_for(
     rows: Iterable[Mapping[str, Any]],
     accounts: Mapping[str, tuple[str, str]],
     eqp_ip: str,
+    role: str = "tool",
 ) -> dict[str, str]:
     """The ``HostSpec`` credential kwargs for one tool. PURE.
 
     ``{}`` means the downloader's own account already covers this tool, which
     is the answer for every tool no entry names. An IP with no sem_list row
     raises ``InvalidToolIp``.
+
+    ``role="data"`` is Provision's data host: every ``<key>@DATA`` entry is tried
+    first, then the plain keys. ``eqp_ip`` still identifies the tool either way.
 
     The tool is identified through its ``sem_list`` row, never by parsing the
     id: ``ebeam/_tool_specs.py`` is explicit that an ``eqp_id`` is a lookup key
@@ -74,10 +80,11 @@ def account_for(
     # fab entry the exception to its family's. The family comes from the model
     # code like everywhere else, never from the id.
     family = model_to_tool_type(row.get("eqp_model_cd", "")) or ""
-    for key in (row["eqp_id"], row["fab_name"], family):
-        if not key:
-            continue
-        found = accounts.get(key.strip().upper())
+    keys = [key.strip().upper() for key in (row["eqp_id"], row["fab_name"], family) if key]
+    if role == "data":
+        keys = [f"{key}@DATA" for key in keys] + keys
+    for key in keys:
+        found = accounts.get(key)
         if found is not None:
             return {"user": found[0], "password": found[1]}
     return {}

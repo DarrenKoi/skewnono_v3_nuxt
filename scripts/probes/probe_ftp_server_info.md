@@ -39,7 +39,8 @@ scp scripts/probes/probe_ftp_server_info.py <클라우드 호스트>:/tmp/
   반드시 **양쪽 모두** 확인합니다. Provision 은 data IP 가 아니라 **tool IP** 로
   시작하되, 시간이 되면 data IP 도 함께 확인합니다.
 - 계정: 클라우드 `backend/.env` 의 `SKEWNONO_TOOL_FTP_ACCOUNTS` 에 계열별 계정이
-  있습니다(`VERITYSEM=<user>:<pw>,PROVISION=<user>:<pw>`).
+  있습니다(`VERITYSEM=<user>:<pw>,PROVISION=<user>:<pw>,PROVISION@DATA=<user>:<pw>`).
+  Provision 은 tool IP 에 `PROVISION`, data IP 에 `PROVISION@DATA` 계정을 씁니다.
 
 비밀번호가 셸 기록에 남지 않게 환경 변수로 넘기는 것을 권장합니다. `--user` /
 `--password` 를 생략하면 `SKEWNONO_TOOL_FTP_USER` / `SKEWNONO_TOOL_FTP_PASSWORD` 를
@@ -59,7 +60,7 @@ python /tmp/probe_ftp_server_info.py --direct --host <VeritySEM IP> --dir /C_Dri
 Provision 은 계정만 바꿔 같은 명령을 실행합니다.
 
 ```bash
-export SKEWNONO_TOOL_FTP_USER=<Provision 계정>
+export SKEWNONO_TOOL_FTP_USER=<Provision tool 계정>
 read -s SKEWNONO_TOOL_FTP_PASSWORD && export SKEWNONO_TOOL_FTP_PASSWORD
 python /tmp/probe_ftp_server_info.py --direct --host <Provision tool IP>
 python /tmp/probe_ftp_server_info.py --direct --host <Provision tool IP> --dir /C_Drive

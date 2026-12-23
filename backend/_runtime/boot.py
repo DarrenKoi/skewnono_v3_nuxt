@@ -103,18 +103,20 @@ def _warn_about_stale_adapters(office: int) -> None:
 
 # The office adapters that log in to tool FTP servers.
 _FTP_FEATURES = frozenset({"tool_files", "msr_image", "recipe_search"})
-# Families whose tools do not take the fleet (Hitachi) account.
-_OWN_ACCOUNT_FAMILIES = ("PROVISION", "VERITYSEM")
+# Accounts the fleet (Hitachi) pair cannot stand in for. Provision's data host
+# takes a different one from its tool.
+_OWN_ACCOUNT_KEYS = ("PROVISION", "PROVISION@DATA", "VERITYSEM")
 
 
 def _warn_about_missing_ftp_accounts(office_features: set[str]) -> None:
-    """Name the AMAT families that would log in with the Hitachi account.
+    """Name the AMAT accounts missing from SKEWNONO_TOOL_FTP_ACCOUNTS.
 
     An unlisted family silently falls back to SKEWNONO_TOOL_FTP_USER (hitachi
     by default): every FTP call to those tools is refused (530) and surfaces
     as 503 tool_unreachable, while Hitachi tools keep working -- nothing says
-    the account is the cause. The passwords stay out of the public repo, so
-    backend/.env is the only place they come from.
+    the account is the cause. A missing PROVISION@DATA does the same to the data
+    host, which then gets the PROVISION (tool) account. The passwords stay
+    out of the public repo, so backend/.env is the only place they come from.
     """
     if not office_features & _FTP_FEATURES:
         return
@@ -125,11 +127,12 @@ def _warn_about_missing_ftp_accounts(office_features: set[str]) -> None:
     except Exception:  # noqa: BLE001 — never let a warning break startup
         logger.debug("ftp account check skipped", exc_info=True)
         return
-    missing = [family for family in _OWN_ACCOUNT_FAMILIES if family not in accounts]
+    missing = [key for key in _OWN_ACCOUNT_KEYS if key not in accounts]
     if missing:
         logger.warning(
-            "  SKEWNONO_TOOL_FTP_ACCOUNTS has no %s entry — those tools log in "
-            "with the Hitachi account and every FTP call to them fails (503). "
-            "Add it to backend/.env, e.g. VERITYSEM=rtauser:<pw>,PROVISION=wf:<pw>",
+            "  SKEWNONO_TOOL_FTP_ACCOUNTS has no %s entry — those hosts get "
+            "the wrong account and every FTP call to them fails (503). "
+            "Add it to backend/.env, e.g. "
+            "VERITYSEM=rtauser:<pw>,PROVISION=amat:<pw>,PROVISION@DATA=wf:<pw>",
             ", ".join(missing),
         )

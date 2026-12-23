@@ -58,6 +58,24 @@ def test_a_family_entry_covers_its_family_and_yields_to_fab_and_tool():
     assert account_for(rows, {**accounts, "M16": ("fab", "f")}, "10.1.0.1") == {"user": "fab", "password": "f"}
 
 
+def test_the_data_role_tries_every_data_key_before_the_plain_ones():
+    rows = [{"eqp_ip": "10.1.0.2", "eqp_id": "PV01", "fab_name": "M14", "eqp_model_cd": "PROVISION_10"}]
+
+    def user(accounts, role):
+        pairs = {key: (key, "pw") for key in accounts}
+        return account_for(rows, pairs, "10.1.0.2", role=role).get("user")
+
+    family = ["PROVISION", "PROVISION@DATA"]
+    assert user(family, "tool") == "PROVISION"
+    assert user(family, "data") == "PROVISION@DATA"
+    # A plain tool entry is more specific, but it is the tool host's account.
+    assert user([*family, "PV01"], "data") == "PROVISION@DATA"
+    assert user([*family, "M14@DATA"], "data") == "M14@DATA"
+    assert user([*family, "M14@DATA", "PV01@DATA"], "data") == "PV01@DATA"
+    assert user(["PROVISION"], "data") == "PROVISION"
+    assert user(["PROVISION@DATA"], "tool") is None
+
+
 def test_the_key_match_ignores_case():
     # Tested through load_config because that is where normalisation happens:
     # _accounts() upper-cases the declared keys, account_for upper-cases the

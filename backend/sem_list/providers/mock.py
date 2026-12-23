@@ -80,8 +80,8 @@ AMAT (user-confirmed 2026-10-13): the roster is the ONLY AMAT source that
 exists. Family is the `eqp_model_cd` prefix -- VERITY* / PROVISION*; the exact
 codes in `AMAT_MODELS` are still OFFICE-VERIFY. The tools are reachable over
 FTP from inside the company, each family with its own account (VeritySEM
-`rtauser`, Provision a `wf…` one -- user-confirmed 2026-10-14; resolved by
-family in `msr_image/ftp_accounts.py`). Results land in `D:\\Output` (FTP `/D_Drive/Output`) on a
+`rtauser`; Provision two, `amat` on the tool IP and `wf` on the data IP --
+user-confirmed 2026-12-23; resolved by family and host in `msr_image/ftp_accounts.py`). Results land in `D:\\Output` (FTP `/D_Drive/Output`) on a
 VeritySEM and under `/I_Drive` + `/D_drive/` on a Provision, one file or
 folder per measurement (same date). But there is no measurement source -- no
 OpenSearch index and no measurement history -- for them yet; those are built by

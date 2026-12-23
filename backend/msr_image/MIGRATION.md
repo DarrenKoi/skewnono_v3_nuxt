@@ -295,7 +295,7 @@ listing 에 숨김 폴더가 없었습니다. 지금은 들어 있습니다.
 | --- | --- | --- |
 | `SKEWNONO_TOOL_FTP_USER` | 장비 FTP 계정 | `hitachi` |
 | `SKEWNONO_TOOL_FTP_PASSWORD` | 장비 FTP 비밀번호 | `hid` |
-| `SKEWNONO_TOOL_FTP_ACCOUNTS` | 위 계정이 닿지 않는 장비의 fab/tool 별 계정. `KEY=user:password` 를 쉼표로 나열하며 KEY 는 `fab_name` 또는 `eqp_id`(대소문자 무시, `eqp_id` 가 우선). 목록에 없는 장비는 위 계정을 씁니다 | 빈 값 |
+| `SKEWNONO_TOOL_FTP_ACCOUNTS` | 위 계정이 닿지 않는 장비의 fab/tool 별 계정. `KEY=user:password` 를 쉼표로 나열하며 KEY 는 `eqp_id`, `fab_name`, 계열(`VERITYSEM`, `PROVISION`) 중 하나이며 이 순서로 우선합니다(대소문자 무시). KEY 뒤에 `@DATA` 를 붙이면 Provision data IP 전용 계정입니다. 목록에 없는 장비는 위 계정을 씁니다 | 빈 값 |
 | `SKEWNONO_TOOL_FTP_PORT` | FTP 포트 | `21` |
 | `SKEWNONO_TOOL_FTP_CONCURRENCY` | `download_all`의 최대 동시 연결 수 | `6` |
 | `SKEWNONO_TOOL_FTP_ENCODING` | 장비 FTP 파일명 문자셋(listing 디코딩과 RETR 경로 인코딩 모두). `utf-8` 이면 해석되지 않는 이름 하나가 그 디렉터리 listing 전체를 실패시킵니다. 장비에서 발견된 비ASCII 이름은 한글이 아니라 손상된 바이트였으므로(office 확인 2026-10-14) `latin-1` 을 씁니다. 모든 바이트를 그대로 통과시켜 실패하지 않습니다. recipe_search 도 같은 값을 씁니다. 알 수 없는 이름은 경고 후 `utf-8` | `utf-8` |

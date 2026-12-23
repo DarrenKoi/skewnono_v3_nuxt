@@ -10,7 +10,7 @@ from backend import create_app
 from backend.ebeam._tool_specs import model_to_tool_type
 from backend.sem_list.providers.mock import get_sem_list
 
-_ACCOUNTS = "VERITYSEM=rtauser:**csbm21,PROVISION=wf:wfuser"
+_ACCOUNTS = "VERITYSEM=rtauser:**csbm21,PROVISION=amat:wftool,PROVISION@DATA=wf:wfuser"
 
 
 @pytest.fixture
@@ -68,17 +68,17 @@ def test_a_provision_tool_opens_its_tool_ip_by_default(client, opened):
     response = _list(client, "provision", row)
 
     assert response.status_code == 200
-    assert (opened[0].host, opened[0].user, opened[0].password) == (row["eqp_ip"], "wf", "wfuser")
+    assert (opened[0].host, opened[0].user, opened[0].password) == (row["eqp_ip"], "amat", "wftool")
 
 
-def test_host_data_opens_the_provision_data_ip_with_the_same_account(client, opened):
+def test_host_data_opens_the_provision_data_ip_with_the_data_account(client, opened):
     row = _row("provision", data_available="On")
 
     response = _list(client, "provision", row, host="data")
 
     assert response.status_code == 200
     assert row["data_ip"] != row["eqp_ip"]
-    assert (opened[0].host, opened[0].user) == (row["data_ip"], "wf")
+    assert (opened[0].host, opened[0].user, opened[0].password) == (row["data_ip"], "wf", "wfuser")
 
 
 def test_each_provision_host_answers_by_its_own_probe(client):

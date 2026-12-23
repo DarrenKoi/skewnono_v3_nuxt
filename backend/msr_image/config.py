@@ -16,7 +16,8 @@ def _accounts(env: Mapping[str, str], key: str) -> dict[str, tuple[str, str]]:
 
     A KEY is an ``eqp_id``, a ``fab_name`` or a family slug (``VERITYSEM``,
     ``PROVISION``) -- the AMAT families each use their own account
-    (user-confirmed 2026-10-14). Keys are upper-cased on both sides of the match: a case
+    (user-confirmed 2026-10-14). ``KEY@DATA`` is the account of a Provision's
+    data host (see ``ftp_accounts.account_for``). Keys are upper-cased on both sides of the match: a case
     slip would otherwise resolve to the fleet default silently, which is the
     same wrong-account-not-an-error failure this whole mechanism exists to stop.
 
