@@ -29,7 +29,7 @@ Neither has a cond sidecar.
 import logging
 from collections.abc import Callable, Mapping
 from ftplib import all_errors, error_perm
-from functools import lru_cache, partial
+from functools import lru_cache
 from pathlib import PurePosixPath
 from platform import system
 from typing import Any
@@ -252,32 +252,36 @@ def _fetch_frame(
 ) -> FetchedImage:
     tiff, image_id = amat.require_frame(name)
     data_ip = amat.provision_data_ip(row)
-    garbled = None
     # Always in this order, so one name always means one file. A tool that uses
     # the second folder costs a refused read per image until the office check
-    # settles which one it is.
+    # settles which one it is. Only a plain "no such file" on the first read
+    # moves on; any other trouble must not switch to a namesake.
     for path in amat.provision_tiff_paths(row, tiff):
-        read = partial(ftp.read_range, path, deadline=_RANGE_DEADLINE)
+        opened = False
+
+        def read(offset: int, length: int, path: str = path) -> bytes:
+            nonlocal opened
+            data = ftp.read_range(path, offset, length, deadline=_RANGE_DEADLINE)
+            opened = True
+            return data
+
         try:
             page = _frame_index(data_ip, path).extract(read, image_id, budget)
         except PageMissing as exc:
             raise ImageNotFound(f"{tiff} has no image {image_id}") from exc
         except TiffError as exc:
             raise SourceUnavailable(f"{tiff} is unreadable: {exc}") from exc
-        except error_perm as exc:
-            if str(exc).startswith("550"):
-                continue  # not in this folder
+        except (error_perm, UnicodeError) as exc:
+            # A refusal in the host's own charset arrives as a decode error that
+            # still holds the raw reply.
+            raw = getattr(exc, "object", b"") or str(exc).encode()
+            if not opened and isinstance(raw, bytes) and raw.startswith(b"550"):
+                continue
             raise SourceUnavailable(f"data host refused a range read: {exc}") from exc
-        except UnicodeError as exc:
-            # A refusal in the host's own charset, or a name it cannot spell.
-            garbled = exc
-            continue
         frame = to_preview(FetchedImage(page, "image/tiff", None))
         if frame.content_type != "image/webp":  # to_preview hands failures back
             raise SourceUnavailable(f"{tiff} image {image_id} could not be converted")
         return frame
-    if garbled:
-        raise SourceUnavailable(f"data host answer or TIFF name is not decodable: {garbled}")
     raise ImageNotFound(f"TIFF not found on the data host: {tiff}")
 
 

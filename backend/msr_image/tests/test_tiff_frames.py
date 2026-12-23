@@ -146,6 +146,20 @@ def test_the_walk_stops_at_its_budget_and_goes_on_next_time(monkeypatch):
     assert page == FrameIndex().extract(_File(data), 30)
 
 
+def test_a_slow_walk_does_not_expire_half_way(monkeypatch):
+    data, index = _tiff(pages=30, size=(512, 512)), FrameIndex()
+    monkeypatch.setattr(tiff_frames, "_KEEP_SECONDS", 40.0)
+    clock = iter(range(0, 10_000_000, 3))
+    monkeypatch.setattr(tiff_frames.time, "monotonic", lambda: float(next(clock)))
+    for _ in range(30):
+        try:
+            assert index.extract(_File(data), 30, budget=20)
+            return
+        except TiffError:
+            pass
+    raise AssertionError("never reached the last page")
+
+
 def test_requests_for_one_tiff_share_the_walk():
     from concurrent.futures import ThreadPoolExecutor
 

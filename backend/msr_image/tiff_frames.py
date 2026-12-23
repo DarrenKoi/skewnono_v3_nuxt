@@ -145,6 +145,9 @@ class FrameIndex:
                     pages.broken = (now + _BROKEN_SECONDS, str(exc))
                     raise
                 pages.offsets.append(following)
+                # A slow walk spread over several requests must not expire
+                # half way, or it would start over for ever.
+                pages.expires = now + _KEEP_SECONDS
 
 
 def _block_reader(read: ReadAt) -> ReadAt:

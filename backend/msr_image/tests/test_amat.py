@@ -274,6 +274,34 @@ def test_provision_host_trouble_is_unavailable_not_missing(provision):
             )
 
 
+def test_only_a_missing_file_moves_on_to_the_second_folder(provision, monkeypatch):
+    first = "/P_Drive/Export/Images/w.tif"
+    locator = ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1.webp")
+    real = office.FtpClient.read_range
+    fail_at, error = 1, None
+
+    def read_range(self, path, offset, length, *, deadline=None):
+        nonlocal fail_at
+        if path == first:
+            fail_at -= 1
+            if fail_at < 0:
+                raise error
+        return real(self, path, offset, length, deadline=deadline)
+
+    monkeypatch.setattr(office.FtpClient, "read_range", read_range)
+    korean = "550 없음".encode("cp949")
+    # Refused at once, in the host's own charset: not in this folder.
+    fail_at, error = 0, UnicodeDecodeError("utf-8", korean, 4, 5, "invalid")
+    assert abs(_level(office.fetch_image(locator, _config=provision.cfg).data) - 10) <= 2
+    # Trouble half way through a file that IS there: never its namesake.
+    provision.files[first] = _wafer([200])
+    office._frame_index.cache_clear()
+    for trouble in (error, error_perm("550 gone")):
+        fail_at, error = 1, trouble
+        with pytest.raises(SourceUnavailable):
+            office.fetch_image(locator, _config=provision.cfg)
+
+
 def test_provision_job_reports_every_name_once(provision):
     def run():
         seen = []
