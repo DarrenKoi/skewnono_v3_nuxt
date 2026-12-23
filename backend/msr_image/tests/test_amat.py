@@ -121,6 +121,28 @@ def test_an_unreachable_roster_is_asked_once_not_per_image(monkeypatch):
     ftp_accounts._FAILED.clear()
 
 
+def test_one_request_refreshes_an_old_roster_the_rest_do_not_wait(monkeypatch):
+    import threading
+
+    release, loads = threading.Event(), []
+
+    def slow():
+        loads.append(1)
+        release.wait(5)
+        return [HITACHI]
+
+    monkeypatch.setattr("backend.sem_list.data.get_sem_list", slow)
+    ftp_accounts._ROSTER["at"] -= ftp_accounts._ROSTER_TTL_SECONDS + 1
+    refresher = threading.Thread(target=ftp_accounts.tool_row, args=("10.0.0.1",))
+    refresher.start()
+    while not loads:
+        time.sleep(0.01)
+    assert ftp_accounts.tool_row("10.0.0.8") == PROVISION  # the old rows, at once
+    release.set()
+    refresher.join()
+    assert len(loads) == 1 and ftp_accounts.tool_row("10.0.0.8") is None
+
+
 def test_an_expired_measurement_file_is_not_found(monkeypatch):
     class Gone(Exception):
         code = "NoSuchKey"
@@ -274,6 +296,47 @@ def test_provision_host_trouble_is_unavailable_not_missing(provision):
             )
 
 
+def test_a_job_survives_one_dropped_read_and_one_refused_cache_write(provision, monkeypatch):
+    real, reads = office.FtpClient.read_range, []
+
+    def flaky(self, path, offset, length, *, deadline=None):
+        reads.append(path)
+        if len(reads) == 4:
+            raise office.TransferTimeout("one slow read")
+        return real(self, path, offset, length, deadline=deadline)
+
+    monkeypatch.setattr(office.FtpClient, "read_range", flaky)
+    provision.files["/P_Drive/Export/Images/w.tif"] = _wafer(range(10, 210, 20))
+    seen, refused = {}, []
+
+    def on_file(name, fetched, error):
+        if fetched and name == "w.tif#6.webp" and not refused:
+            refused.append(name)
+            raise OSError("minio said no")
+        seen[name] = bool(fetched)
+
+    names = [f"w.tif#{i}.webp" for i in range(1, 11)]
+    office.download_all("10.0.0.8", "provision", "M1", names, on_file, _config=provision.cfg)
+    assert set(seen) == set(names)
+    assert sum(seen.values()) == 8 and seen["w.tif#6.webp"] is False
+
+
+def test_a_550_on_a_file_already_opened_never_reaches_its_namesake(provision, monkeypatch):
+    first, second = "/P_Drive/Export/Images/w.tif", "/P_Drive/Export/Spreadsheet/Images/w.tif"
+    provision.files[first], provision.files[second] = _wafer([30, 30]), _wafer([220, 220])
+
+    def fetch(image_id):
+        locator = ImageLocator("10.0.0.8", "provision", "M1", f"w.tif#{image_id}.webp")
+        return office.fetch_image(locator, _config=provision.cfg)
+
+    assert abs(_level(fetch(1).data) - 30) <= 2
+    kept = provision.files.pop(first)  # "550 ... used by another process"
+    with pytest.raises(SourceUnavailable):
+        fetch(2)
+    provision.files[first] = kept
+    assert abs(_level(fetch(2).data) - 30) <= 2
+
+
 def test_only_a_missing_file_moves_on_to_the_second_folder(provision, monkeypatch):
     first = "/P_Drive/Export/Images/w.tif"
     locator = ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1.webp")
@@ -348,6 +411,16 @@ def test_an_amat_measurement_lists_and_serves(client, tmp_path, family, kind, ex
     assert ext in r.headers["Content-Disposition"]
     # MSR + file (+ ID) make the key; the client's class_name does not.
     assert (tmp_path / row["eqp_ip"] / family / row["msr"] / names[0]).is_file()
+
+
+def test_a_cached_frame_outlives_the_tools_sem_list_row(client):
+    row = meas_mock.search_meas_hist(tool_type="provision", limit=1)["rows"][0]
+    query = {"eqp_ip": row["eqp_ip"], "class_name": row["class_name"], "msr": row["msr"]}
+    names = client.get("/api/msr-images", query_string=query).get_json()["images"]
+    assert client.get("/api/msr-image", query_string={**query, "name": names[0]}).status_code == 200
+    ftp_accounts._ROSTER.update(rows=[], at=time.monotonic())
+    assert client.get("/api/msr-image", query_string={**query, "name": names[0]}).status_code == 200
+    assert client.get("/api/msr-image", query_string={**query, "name": names[1]}).status_code == 503
 
 
 def test_provision_names_belong_to_the_tool_that_measured(client):

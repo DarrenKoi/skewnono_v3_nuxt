@@ -223,6 +223,10 @@ def _source(eqp_ip: str, class_name: str, msr: str) -> tuple[str, bool]:
 # One range read through the proxy must finish before its uWSGI harakiri (75s).
 _RANGE_DEADLINE = 45.0
 
+# A job gives up on the data host after this many images in a row failed on the
+# connection. One dropped read is not a dead host: the next one reconnects.
+_HOST_FAILURES = 3
+
 # Seconds one image request may spend finding its page in a TIFF nobody has
 # opened yet. Past it the answer is a 503 the browser retries, and the retry
 # goes on from there. The warm job has no such limit.
@@ -260,7 +264,8 @@ def _fetch_frame(
     # settles which one it is. Only a plain "no such file" on the first read
     # moves on; any other trouble must not switch to a namesake.
     for path in amat.provision_tiff_paths(row, tiff):
-        opened = False
+        index = _frame_index(data_ip, path)
+        opened = index.known
 
         def read(offset: int, length: int, path: str = path) -> bytes:
             nonlocal opened
@@ -269,7 +274,7 @@ def _fetch_frame(
             return data
 
         try:
-            page = _frame_index(data_ip, path).extract(read, image_id, budget)
+            page = index.extract(read, image_id, budget)
         except PageMissing as exc:
             raise ImageNotFound(f"{tiff} has no image {image_id}") from exc
         except TiffError as exc:
@@ -298,18 +303,26 @@ def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
         return parse_frame_name(name) or (name, 0)
 
     ordered = sorted(names, key=page_order)
-    dead = ""  # set when the host, not one image, is the problem
+    in_a_row, dead = 0, ""  # dead: the host, not one image, is the problem
     with _data_client(cfg, row) as ftp:
         for name in ordered:
             fetched, error = None, dead
             if not dead:
                 try:
                     fetched = _fetch_frame(ftp, row, name)
+                    in_a_row = 0
                 except MsrImageError as exc:
                     error = str(exc)
                 except (*all_errors, TransferTimeout, UnicodeError) as exc:
-                    error = dead = f"connection failed via {_TRANSPORT}: {exc}"
-            on_file(name, fetched, error or None)
+                    error = f"connection failed via {_TRANSPORT}: {exc}"
+                    in_a_row += 1
+                    dead = error if in_a_row >= _HOST_FAILURES else ""
+            try:
+                on_file(name, fetched, error or None)
+            except Exception as exc:  # noqa: BLE001 -- e.g. one refused cache write
+                if fetched is None:
+                    raise
+                on_file(name, None, f"could not be stored: {exc}")
 
 
 def list_images(eqp_ip, class_name, msr, _config: ImageConfig | None = None) -> list[str]:

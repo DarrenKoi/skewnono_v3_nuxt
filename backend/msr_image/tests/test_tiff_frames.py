@@ -160,6 +160,16 @@ def test_a_slow_walk_does_not_expire_half_way(monkeypatch):
     raise AssertionError("never reached the last page")
 
 
+def test_a_long_in_order_job_keeps_its_index(monkeypatch):
+    monkeypatch.setattr(tiff_frames, "_KEEP_SECONDS", 20.0)
+    clock = iter(range(0, 10_000_000, 4))
+    monkeypatch.setattr(tiff_frames.time, "monotonic", lambda: float(next(clock)))
+    file, index = _File(_tiff(pages=30, size=(512, 512))), FrameIndex()
+    for page in range(1, 31):
+        index.extract(file, page)
+    assert len(file.reads) <= 2 * 30 + 1
+
+
 def test_requests_for_one_tiff_share_the_walk():
     from concurrent.futures import ThreadPoolExecutor
 

@@ -8,11 +8,11 @@ from flask import Blueprint, Response, current_app, jsonify, request
 
 from backend._core.image_naming import parse_frame_name
 from backend.msr_image import data
-from backend.msr_image.amat import resolve_class
+from backend.msr_image.amat import FAMILIES, resolve_class
 from backend.msr_image.cache import cache_key, make_cache
 from backend.msr_image.config import load_config
 from backend.msr_image.contracts import FetchedImage, ImageListResponse, ImageLocator
-from backend.msr_image.errors import MsrImageError
+from backend.msr_image.errors import MsrImageError, SourceUnavailable
 from backend.msr_image.jobs import make_registry
 from backend.msr_image.paths import validate_segment, validate_tool_ip
 from backend.msr_image.preview import to_preview, wants_preview
@@ -157,9 +157,20 @@ def serve_image_route():
         validate_tool_ip(args["eqp_ip"], cfg.allowed_subnets)
         validate_segment(args["msr"], "msr")
         validate_segment(args["name"], "name")
-        class_name = resolve_class(args["eqp_ip"], args["class_name"])
-        locator = ImageLocator(args["eqp_ip"], class_name, args["msr"], args["name"])
         cache = _get_cache(cfg)  # may raise ConfigError (office misconfig)
+
+        def locate(class_name: str) -> ImageLocator:
+            return ImageLocator(args["eqp_ip"], class_name, args["msr"], args["name"])
+
+        try:
+            locator = locate(resolve_class(args["eqp_ip"], args["class_name"]))
+        except SourceUnavailable:
+            # An AMAT tool sem_list does not hold right now. What is cached
+            # stays viewable, as a disconnected Hitachi tool's images do.
+            cached = [loc for loc in map(locate, sorted(FAMILIES)) if cache.has(loc)]
+            if not cached:
+                raise
+            locator = cached[0]
 
         # ?preview=1 — a browser-renderable rendition (TIFF → WebP, by content
         # sniff; everything else untouched). The 원본 다운로드 link omits the

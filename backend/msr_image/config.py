@@ -26,14 +26,15 @@ def _accounts(env: Mapping[str, str], key: str) -> dict[str, tuple[str, str]]:
     typo in one tool's entry must not take the whole feature down at import.
     """
     accounts: dict[str, tuple[str, str]] = {}
-    for entry in env.get(key, "").split(","):
+    for position, entry in enumerate(env.get(key, "").split(","), start=1):
         entry = entry.strip()
         if not entry:
             continue
         name, sep, credential = entry.partition("=")
         user, colon, password = credential.partition(":")
         if not (sep and colon and name.strip() and user.strip()):
-            _LOG.warning("%s: ignoring malformed entry %r", key, entry)
+            # The position only: any part of a mistyped entry may be a password.
+            _LOG.warning("%s: ignoring malformed entry #%d", key, position)
             continue
         accounts[name.strip().upper()] = (user.strip(), password)
     return accounts

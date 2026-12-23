@@ -65,6 +65,10 @@ _OFFICE_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     # A mock roster's eqp_ids match no office document: table A's M fab steps
     # and table D answer 200 empty.
     "device_statistics": ("sem_list",),
+    # AMAT images: the tool's family, folders and data IP come from sem_list,
+    # Provision's image names from msr_file. On a mock either way every real
+    # AMAT image is a 404 or 503 that looks like a tool problem.
+    "msr_image": ("msr_file", "sem_list"),
     "pm_planning": ("sem_list",),
     # recipe_usage keeps a key row only when its eqp_id is in the sem_list
     # roster, and takes each tool's fab from there. A mock roster matches no

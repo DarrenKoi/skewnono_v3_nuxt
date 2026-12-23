@@ -51,9 +51,15 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 5. `python -m backend.msr_image.providers.office` 를 실행합니다. 계열마다 장비 3대까지 이미지를
    1장씩 받아 `OK` / `FAIL` / `CHECK` 를 찍습니다.
 
+사무실 PC 에서는 `SKEWNONO_TOOL_FTP_ENCODING=latin-1` 이 필요합니다. `utf-8` 이면 data host 의 한글
+"없음" 응답을 프록시가 원문대로 전하지 못해, 두 번째 `Images` 폴더를 찾지 않고 503 이 됩니다.
+
 `OFFICE-VERIFY`: Provision `Images` 가 `Spreadsheet` 폴더의 옆인지 안인지(둘 다 차례로 찾습니다),
 data host 가 REST 를 지원하는지, 840 페이지 TIFF 의 마지막 이미지를 처음 열 때 걸리는 시간입니다.
 페이지 위치를 앞에서부터 따라가므로 TIFF 마다 처음 한 번은 페이지 수만큼 작은 읽기가 필요합니다.
+이 시간이 15초를 넘으면 화면이 기다리지 않고 이미지를 따로 요청하며, worker 마다 다시 찾습니다.
+길게 나오면 찾은 위치를 worker 끼리 공유하는 작업이 필요합니다. 840장짜리 job 이 걸리는 시간도 함께
+잽니다. job 슬롯은 전체 계열이 2개를 나눠 쓰고 Provision job 은 연결 하나로 차례로 받습니다.
 
 ## 실측값 (office 확인 2026-08-10)
 

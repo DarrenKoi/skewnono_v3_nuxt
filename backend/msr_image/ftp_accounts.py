@@ -23,6 +23,7 @@ rows.
 """
 
 import logging
+import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
@@ -46,6 +47,9 @@ _ROSTER: dict[str, Any] = {}
 # takes seconds to say so.
 _RETRY_SECONDS = 15.0
 _FAILED: dict[str, Any] = {}
+# One request refreshes; the others go on with the old rows (or, before the
+# first load, wait for it).
+_REFRESH = threading.Lock()
 
 
 def account_for(
@@ -100,9 +104,20 @@ def _roster() -> list[Mapping[str, Any]]:
     strikes, restated here so ``msr_image`` need not import the OpenSearch
     module to get it.
     """
+    if _ROSTER and time.monotonic() - _ROSTER["at"] < _ROSTER_TTL_SECONDS:
+        return _ROSTER["rows"]
+    if not _REFRESH.acquire(blocking=not _ROSTER):
+        return _ROSTER["rows"]
+    try:
+        return _load_roster()
+    finally:
+        _REFRESH.release()
+
+
+def _load_roster() -> list[Mapping[str, Any]]:
     now = time.monotonic()
     if _ROSTER and now - _ROSTER["at"] < _ROSTER_TTL_SECONDS:
-        return _ROSTER["rows"]
+        return _ROSTER["rows"]  # loaded while this request waited
     # Imported here, not at module scope: this module is imported by office
     # adapters that must not pull the sem_list provider chain at import time.
     from backend.sem_list.data import get_sem_list

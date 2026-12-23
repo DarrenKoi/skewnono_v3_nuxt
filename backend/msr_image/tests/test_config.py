@@ -62,6 +62,12 @@ def test_a_malformed_entry_is_skipped_not_raised():
     assert cfg.ftp_accounts == {"M16": ("svc", "pw")}
 
 
+def test_a_malformed_entry_never_logs_the_password(caplog):
+    load_config({"SKEWNONO_TOOL_FTP_ACCOUNTS": "M16=svc:pw,PROVISION@DATA:wf=s3cret,A=u:x,y0rest"})
+    assert "#2" in caplog.text and "#4" in caplog.text
+    assert "s3cret" not in caplog.text and "y0rest" not in caplog.text
+
+
 def test_ftp_encoding_defaults_to_utf8_so_deploying_changes_nothing():
     assert load_config({}).ftp_encoding == "utf-8"
 

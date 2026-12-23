@@ -97,6 +97,11 @@ class FrameIndex:
         self._lock = threading.Lock()
         self._pages: _Pages | None = None
 
+    @property
+    def known(self) -> bool:
+        """Has this file been opened before?"""
+        return self._pages is not None
+
     def extract(self, read: ReadAt, page: int, budget: float | None = None) -> bytes:
         """Page ``page`` (1-based) as a standalone single-page TIFF.
 
@@ -118,6 +123,7 @@ class FrameIndex:
         with pages.lock:
             if len(pages.offsets) == page and following not in pages.offsets:
                 pages.offsets.append(following)  # saves the next page's walk this read
+                pages.expires = time.monotonic() + _KEEP_SECONDS  # as in _walk
         return _standalone(block, read, pages.layout, entries)
 
     @staticmethod
