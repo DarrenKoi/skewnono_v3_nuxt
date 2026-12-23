@@ -45,11 +45,12 @@ else:
     from ftp_handler.direct_downloader import FtpFleetDownloader, HostSpec, ListDir
 
 from backend._core.image_naming import parse_frame_name
+from backend.ebeam.tool_files.resolve import resolve_tool
 from backend.msr_image import amat
 from backend.msr_image.config import ImageConfig, load_config
 from backend.msr_image.contracts import FetchedImage, ImageLocator
 from backend.msr_image.errors import ImageNotFound, MsrImageError, SourceUnavailable
-from backend.msr_image.ftp_accounts import account_for, ftp_account_lookup
+from backend.msr_image.ftp_accounts import ftp_account_lookup
 from backend.msr_image.paths import cond_path, image_dir
 from backend.msr_image.preview import to_preview
 from backend.msr_image.single_flight import single_flight
@@ -236,14 +237,16 @@ def _frame_index(data_ip: str, path: str) -> FrameIndex:
 
 
 def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
-    account = account_for([row], cfg.ftp_accounts, row["eqp_ip"])
+    amat.provision_data_ip(row)  # confirmed, or a 503
+    # The FTP 접속 screen logs in to the same host; one rule picks the account.
+    tool = resolve_tool([row], "provision", row["fab_name"], row["eqp_id"], cfg, role="data")
     return FtpClient(
-        host=amat.provision_data_ip(row),
-        user=account.get("user", cfg.ftp_user),
-        password=account.get("password", cfg.ftp_password),
-        port=cfg.ftp_port,
-        timeout=cfg.ftp_timeout,
-        encoding=cfg.ftp_encoding,
+        host=tool.host,
+        user=tool.user,
+        password=tool.password,
+        port=tool.port,
+        timeout=tool.timeout,
+        encoding=tool.encoding,
     )
 
 
