@@ -39,11 +39,24 @@ minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<�
 문서에 없는 것 (조회 시 파생): id(= msr), tool_type(검색한 index 이름), vendor_nm(eqp_model_cd 접두사
 → AMAT), lot_cd(ebeam_tas_lot_hist bridge).
 
+측정 이미지 (C 층, office 확인 2026-12-23) — DB 에 없고 장비 FTP 에만 있습니다.
+- VeritySEM: tool IP. 장비 3대에서 실제 JPEG 확인.
+      KLA    <output_path>/<class_name>/Reports/20261102_093339_..._1.KLA
+      이미지 <output_path>/<class_name>/Images/20261102_093339_..._12_1/<KLA 에 적힌 JPEG 파일명>
+  recipe_id 가 DI/S2/CWE/JOB_A 면 class_name 은 DI/S2/CWE 이고 JOB_A 는 경로에 없습니다.
+  이미지 폴더 이름은 KLA 파일명과 앞의 YYYYMMDD_HHMMSS_ 만 같습니다. Images/ 바로 아래에서 그
+  접두사가 같은 폴더를 찾습니다(확인한 범위에서 전부 1개, 중복 0). 접두사는 원본 KLA 파일명(
+  minio_msr 의 마지막 이름)에서 뽑고, timestamp 필드나 슬롯 번호로 만들지 않습니다.
+- Provision: **data IP**, spreadsheet_path 옆 Images/<TIFF 파일명>. wafer 1장의 이미지가 TIFF 한
+  파일의 페이지로 들어 있고 크기는 수 GB 입니다. 장비 2대의 TIFF 3개가 840 / 640 / 640 페이지였고
+  CSV 의 이미지 ID 는 모두 1~N 이었습니다. ID = 페이지 번호(1부터)이며 별도 ID 태그는 없습니다.
+  어느 TIFF 인지는 pickle 의 provision_image_refs 가 말합니다(../hitachi/msr_file_pickle.txt).
+  Images 가 Spreadsheet 폴더의 옆인지 안인지는 장비별로 OFFICE-VERIFY 입니다.
+- 읽는 곳과 캐시(72시간): backend/msr_image (MIGRATION.md 의 AMAT 절).
+
 남은 확인 (office)
 - Provision 좌표 수정: 로컬 표본 5/5 통과, 운영 반영 · 백필 전 (2026-12-07). 백필은 기존 ID 를
   보존합니다. 웨이퍼 die 위 점 배치는 운영 반영 후 home 과 함께 검증합니다.
-- VeritySEM die 경계, Provision 이미지 파일명: OFFICE-VERIFY. 이미지(C 층)는 다음 회차입니다.
-  지금은 AMAT class_name 에 `/` 가 들어 있어 msr_image 라우트가 이미지 요청을 400 으로 거절하고,
-  경로 규칙도 Hitachi 뿐입니다(backend/msr_image/MIGRATION.md).
+- VeritySEM die 경계: OFFICE-VERIFY.
 - 검색 기준 날짜: AMAT 검색 · facets 의 기간 상한은 그 계열 index 의 최신 timestamp 입니다
   (Hitachi 공용 anchor 가 아닙니다). 비어 있으면 공용 anchor 로 대신합니다.

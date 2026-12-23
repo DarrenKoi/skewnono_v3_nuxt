@@ -96,6 +96,13 @@ single- and multi-image rows are BOTH drawn for every class (see
 the family split is faithful. Deliberate difference from the office: the
 suffix subset and jpeg/tif mix per row are seeded fabrications.
 
+AMAT IMAGES (2026-12-23). A VeritySEM row names JPEGs. A Provision row names
+pages of one wafer TIFF: the office pickle carries them in
+``provision_image_refs`` as ``(("wafer.tif", 1), ("wafer.tif", 2))`` -- IDs are
+1-based and run 1..N over the TIFF -- and the contract as "wafer.tif#1". An
+office pickle written before that column has only bare IDs and shows no image;
+home always has the column. See ``_with_amat_images``.
+
 UNKNOWN-SAFE SIGNATURE BOUNDARY (Task 2). The response DELIBERATELY carries no
 ``site_layout_hash``, ``recipe_revision``, ``coordinate_transform_version`` or
 ``sequence_timestamp``. The frontend compatibility signature
@@ -117,16 +124,19 @@ from functools import lru_cache
 from statistics import fmean, pstdev, stdev
 from typing import Any, NamedTuple, TypedDict
 
-from backend._core.image_naming import HV_SEM_STEM_SUFFIXES
-
+from backend._core.image_naming import (
+    HV_SEM_STEM_SUFFIXES,
+    frame_name,
+    parse_frame_name,
+)
 from backend.meas_hist.contracts import MeasHistRow
 from backend.meas_hist.providers.mock import find_meas_hist_by_msr
+
 # MsrArtifact is NOT duplicated here the way the 7 response TypedDicts are
 # (see contracts.py's PARALLEL CONTRACT NOTICE) — that duplication exists to
 # leave the fragile mock-pin surface untouched, and a contract added today has
 # no such history to preserve.
 from backend.msr_file.contracts import MsrArtifact, MsrArtifactError
-
 
 __all__ = [
     "MsrFileRow",
@@ -848,6 +858,32 @@ def _row_image_names(msr: str, sequence: int, parameter: str, rng: random.Random
     return names
 
 
+def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> list[MsrFileRow]:
+    """Rename the images the way an AMAT tool does; everything else is kept.
+
+    VeritySEM records JPEG names only. Provision keeps a wafer in one TIFF and
+    records (file name, image ID) with the IDs running 1..N over the wafer
+    (office 확인 2026-12-23), carried as ``wafer.tif#12``. The TIFF's own name
+    and how many images a row has are fabricated (OFFICE-VERIFY).
+    """
+    family = parent["tool_type"] if parent else ""
+    if family not in ("veritysem", "provision"):
+        return rows
+    tiff = f"{parent['lot_id']}_{parent['end_time'][:10].replace('-', '')}.tif"
+    image_id = 0
+    for row in rows:
+        names = []
+        for shot in range(1, row["no_of_mp_image"] + 1):
+            image_id += 1
+            names.append(
+                frame_name(tiff, image_id) if family == "provision"
+                else f"{parent['lot_id']}_{row['sequence']:04d}_{shot}.jpeg"
+            )
+        row["mp_image_names"] = names
+        row["mp_image_name_01"] = names[0] if names else ""
+    return rows
+
+
 def _build_rows(
     msr: str,
     class_name: str,
@@ -1161,7 +1197,9 @@ def get_msr_file(
     # would make every parentless MSR one identical program.
     program_key = parent["recipe_name"] if parent else msr
     eqp_id = parent["eqp_id"] if parent else ""
-    rows = _build_rows(msr, class_name, total_images, health, program_key, eqp_id)
+    rows = _with_amat_images(
+        _build_rows(msr, class_name, total_images, health, program_key, eqp_id), parent
+    )
 
     # One row is one measurement and each carries its own sequence, so this set
     # is simply every row — the office invariant len(rows) == len(dynamic_fdc)
@@ -1233,8 +1271,13 @@ def _pickle_records(rows: list[MsrFileRow]) -> list[dict[str, Any]]:
             if key not in _CONTRACT_ONLY_COLUMNS
         }
         # One numbered column per image, as the office pickle stores them.
+        frames = [parse_frame_name(name) for name in row["mp_image_names"]]
         for index, name in enumerate(row["mp_image_names"], start=1):
-            rec[f"mp_image_name {index:02d}"] = name
+            # A Provision column holds the bare image ID (OFFICE-VERIFY).
+            frame = frames[index - 1]
+            rec[f"mp_image_name {index:02d}"] = str(frame[1]) if frame else name
+        if any(frames):
+            rec["provision_image_refs"] = tuple(frames)
         out.append(rec)
     return out
 

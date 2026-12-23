@@ -30,6 +30,7 @@ with FtpClient(host="10.0.0.1", user="u", password="p") as ftp:
     entries = ftp.list_entries("/MEAS")                # MLSD (dirs vs files)
     details = ftp.list_details("/MEAS")                # LIST (size + mtime, KST)
     data = ftp.download(names[0])                      # RETR -> bytes
+    head = ftp.read_range(names[0], 0, 4096)           # REST + RETR -> 일부만 (큰 파일용)
     ftp.upload("/INBOX/report.csv", b"a,b\n")          # STOR
     ftp.remove("/MEAS/stale.dat")                      # DELE
     ftp.put("/INBOX/a.csv", b"a,b\n")                  # temp STOR → RNTO, 있으면 TargetExists

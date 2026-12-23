@@ -30,7 +30,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
-from ftplib import FTP, error_perm, error_temp
+from ftplib import FTP, error_perm, error_reply, error_temp
 from io import BytesIO
 
 # Shared NLST normalization lives in core.listing so single-server and fan-out
@@ -427,6 +427,60 @@ class FtpClient:
             self._discard()
             raise
         return buf.getvalue()
+
+    def read_range(
+        self,
+        remote_path: str,
+        offset: int,
+        length: int,
+        *,
+        deadline: float | None = None,
+    ) -> bytes:
+        """Fetch up to ``length`` bytes from ``offset`` (REST + RETR).
+
+        For a file too large to fetch whole. Only ``length`` bytes are read;
+        the data connection is then closed on a server that is still sending.
+        Fewer bytes come back only at end of file. A server without REST raises
+        ``error_perm`` -- there is no fallback to a full download.
+        """
+        if offset < 0 or length <= 0:
+            raise ValueError(f"bad range: offset={offset} length={length}")
+        if self._ftp is None:  # discarded by an earlier range read or limit
+            self.__enter__()
+        ftp = self._ftp
+        started = time.monotonic()
+        buf = bytearray()
+        try:
+            ftp.voidcmd("TYPE I")
+            # Checked by hand: ftplib passes any non-error reply to REST, and a
+            # stale one would mean reading from the start of the file.
+            reply = ftp.sendcmd(f"REST {offset}")
+            if not reply.startswith("350"):
+                raise error_reply(reply)
+            with ftp.transfercmd(f"RETR {remote_path}") as conn:
+                while len(buf) < length:
+                    _check_deadline(started, deadline, remote_path)
+                    chunk = conn.recv(min(64 * 1024, length - len(buf)))
+                    if not chunk:
+                        break
+                    buf += chunk
+        except (error_perm, error_temp):
+            raise  # a refusal: the control channel is still in step
+        except BaseException:
+            self._discard()
+            raise
+        try:
+            ftp.voidresp()
+        except (error_perm, error_temp) as exc:
+            # The server's complaint about our hang-up. A short read has no
+            # hang-up to complain about, so there it is a broken transfer.
+            if len(buf) < length:
+                raise ConnectionError(f"transfer broke off: {exc}") from exc
+        except Exception:
+            self._discard()  # out of step; the next call reconnects
+            if len(buf) < length:
+                raise
+        return bytes(buf)
 
     def upload(self, remote_path: str, data: bytes) -> None:
         """Store ``data`` at ``remote_path`` (STOR), overwriting if it exists."""

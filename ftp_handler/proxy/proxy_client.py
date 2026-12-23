@@ -1,7 +1,7 @@
 """Single-server FTP client over the HTTP proxy — ``core.FtpClient``'s twin.
 
 For a PC that cannot reach tool FTP (firewalled) but can reach the Flask proxy
-(``flask_proxy.py``). ``home``, ``list_details``, ``download``, ``upload``,
+(``flask_proxy.py``). ``home``, ``list_details``, ``download``, ``read_range``, ``upload``,
 ``put``, ``replace``, ``remove``, ``mkdir`` and ``rmdir`` have ``core.FtpClient``'s exact
 signatures and raise its exceptions, so a call site swaps the import line and
 nothing else::
@@ -44,6 +44,8 @@ Wire (``POST``, JSON body = credentials envelope + operation fields):
         answers ``{home, entries: []}`` after the PWD with no LIST at all.
     /fetch_sknn_v3         {remote_path, max_bytes, deadline_s}
         200 application/octet-stream, the raw file bytes
+    /read_range_sknn_v3    {remote_path, offset, length, deadline_s}
+        200 application/octet-stream, up to ``length`` bytes (short only at EOF)
     /write_sknn_v3         {op: upload|put|replace|remove|makedirs|rmdir, remote_path,
                             data_b64 (upload, put, replace), deadline_s, overwrite (put),
                             floor (mkdir)}
@@ -83,6 +85,7 @@ from . import proxy_downloader as _dl
 
 URL_LIST_DETAILS = "/list_details_sknn_v3"
 URL_FETCH = "/fetch_sknn_v3"
+URL_READ_RANGE = "/read_range_sknn_v3"
 URL_WRITE = "/write_sknn_v3"
 ERROR_STATUS = 422
 _CHUNK = 64 * 1024
@@ -287,6 +290,38 @@ class FtpClient:
             for chunk in resp.iter_content(_CHUNK):
                 if max_bytes is not None and len(buf) + len(chunk) > max_bytes:
                     raise TransferTooLarge(f"{remote_path} exceeds {max_bytes} bytes")
+                _check_deadline(started, deadline, remote_path)
+                buf += chunk
+        except requests.RequestException as exc:
+            raise ProxyError(f"proxy stream broke: {exc}") from exc
+        finally:
+            resp.close()
+        return bytes(buf)
+
+    def read_range(
+        self,
+        remote_path: str,
+        offset: int,
+        length: int,
+        *,
+        deadline: float | None = None,
+    ) -> bytes:
+        """``core.FtpClient.read_range``, run on the proxy.
+
+        A route of its own, not a field on fetch: a proxy host not yet
+        redeployed would ignore the field and send the whole file, while an
+        unknown route is a plain 404 (``ProxyError``).
+        """
+        started = time.monotonic()
+        payload = {
+            "remote_path": remote_path, "offset": offset, "length": length, "deadline_s": deadline
+        }
+        resp = self._post(URL_READ_RANGE, payload, deadline)
+        buf = bytearray()
+        try:
+            for chunk in resp.iter_content(_CHUNK):
+                if len(buf) + len(chunk) > length:
+                    raise ProxyError(f"proxy sent more than the {length} bytes asked for")
                 _check_deadline(started, deadline, remote_path)
                 buf += chunk
         except requests.RequestException as exc:

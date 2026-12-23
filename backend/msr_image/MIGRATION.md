@@ -4,14 +4,55 @@
 
 `msr_image`는 OpenSearch 문서를 읽는 다른 기능들과 달리 **순수 FTP** 소스입니다.
 office 어댑터는 계측 장비(HITACHI SEM) FTP 서버에 직접 접속해 이미지/cond 파일을
-가져오는 relay 역할만 수행하며, 어떤 OpenSearch 인덱스도 조회하지 않습니다.
+가져오는 relay 역할을 수행합니다.
 캐시 계층만 MinIO를 사용합니다.
 
-AMAT(VeritySEM · Provision) 측정은 아직 지원하지 않습니다(2026-12-07). 스큐보아가 AMAT 측정을
-열 수는 있지만, AMAT `class_name`(`recipe_id` 의 마지막 `/` 앞, 예: `FI/S2/POM`)에 `/` 가
-들어가므로 이미지 요청은 라우트의 경로 조각 검사에서 400 이 됩니다. 경로 규칙도 Hitachi
-(`/HITACHI/DEVICE/HD`)뿐입니다. 이미지(C 층)는 Provision 이미지 파일명 확인 뒤 다음 회차에서
-연결합니다. 그때 화면의 class 이름과 이미지 요청 · 캐시의 식별자를 분리합니다.
+Hitachi 이미지는 순수 FTP 입니다. AMAT(VeritySEM · Provision)은 장비 안의 위치를 알아내려고
+측정 이력 문서나 측정 파일을 함께 읽습니다. 아래 절을 봅니다.
+
+## AMAT 이미지 (2026-12-23)
+
+AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트의 경로 조각 검사는 풀지
+않았습니다.** `eqp_ip` 로 장비 명부(`sem_list`)에서 계열을 찾고, AMAT 이면 요청의 `class_name` 을
+버린 뒤 그 자리에 계열 이름(`veritysem` / `provision`)을 넣습니다. 위치는 서버 기록으로만 정합니다.
+규칙은 `amat.py` 에 있습니다.
+
+| 항목 | VeritySEM | Provision |
+| --- | --- | --- |
+| 접속 | tool IP | data IP (`ip_note == "data-ip confirmed"`) |
+| 파일 | `<output_path>/<class_name>/Images/<run>/<JPEG>` | `spreadsheet_path` 옆 `Images/<TIFF>` 의 한 페이지 |
+| 화면의 이미지 이름 | JPEG 파일명 그대로 | `<TIFF 파일명>#<이미지 ID>` |
+| 캐시 key | `<eqp_ip>/veritysem/<msr>/<JPEG>` | `<eqp_ip>/provision/<msr>/<TIFF>#<ID>` |
+| 미리보기 | JPEG 을 그대로 씁니다(CD-SEM 과 같습니다) | 그 페이지만 WebP 로 바꾼 것 |
+| 원본 다운로드 | JPEG | 없습니다. TIFF 가 수 GB 라 내려 주지 않습니다 |
+
+- **VeritySEM run 폴더**: `minio_msr` 의 마지막 이름(원본 KLA 파일명)에서 `YYYYMMDD_HHMMSS_` 를
+  떼어, `Images/` 바로 아래에서 그 접두사로 시작하는 폴더를 찾습니다. 정확히 1개가 아니면 404
+  입니다. 문서의 timestamp 를 쓰거나 슬롯 번호로 폴더 이름을 조립하지 않습니다.
+- **Provision 프레임**: 이미지 ID 는 1부터 세는 페이지 번호입니다. `tiff_frames.py` 가 FTP 구간
+  읽기(`FtpClient.read_range`)로 페이지 위치와 그 페이지의 픽셀만 읽습니다. TIFF 에 없는 ID 는
+  404 이며 다른 페이지로 대신하지 않습니다. 구간 읽기(REST)를 지원하지 않는 서버는 503 이고,
+  파일 전체를 받는 우회 경로는 없습니다.
+- **예전 pickle**: `provision_image_refs` 가 없으면 이미지 ID 만 있으므로 이미지를 보이지 않습니다.
+  다시 적재해야 합니다. 로그에 `has no provision_image_refs` 가 남습니다.
+- **보존**: 두 계열 모두 기존 캐시 prefix 아래에 저장하므로 72시간 정리 작업 둘(앱의
+  `image_cache_purge`, Airflow `minio_purge_image_cache`)이 그대로 지웁니다.
+
+### Office 적용 순서
+
+1. `sem_list` · `msr_file` · `msr_image` 의 `office_example.py` 가 모두 바뀌었습니다. 세 기능의
+   `office.py` 를 함께 갱신합니다. `sem_list` 를 빼면 VeritySEM 이 `no output_path` 503 입니다.
+2. 사무실 Windows PC 에서 Provision 을 보려면 프록시 호스트의 `ftp_handler` 도 올립니다
+   (`/read_range_sknn_v3` 추가, [`deployment-ftp-proxy.md`](../../docs/deployment-ftp-proxy.md)).
+   올리지 않으면 Provision 이미지만 503 이고 나머지는 그대로 동작합니다. Cloud 는 관계없습니다.
+3. `.env` 의 `SKEWNONO_TOOL_FTP_ACCOUNTS` 에 두 계열 계정이 있는지 봅니다.
+4. 적재기 패치를 배포하고 Provision 측정을 다시 적재합니다.
+5. `python -m backend.msr_image.providers.office` 를 실행합니다. 계열마다 장비 3대까지 이미지를
+   1장씩 받아 `OK` / `FAIL` / `CHECK` 를 찍습니다.
+
+`OFFICE-VERIFY`: Provision `Images` 가 `Spreadsheet` 폴더의 옆인지 안인지(둘 다 차례로 찾습니다),
+data host 가 REST 를 지원하는지, 840 페이지 TIFF 의 마지막 이미지를 처음 열 때 걸리는 시간입니다.
+페이지 위치를 앞에서부터 따라가므로 TIFF 마다 처음 한 번은 페이지 수만큼 작은 읽기가 필요합니다.
 
 ## 실측값 (office 확인 2026-08-10)
 

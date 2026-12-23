@@ -45,7 +45,8 @@ used by the host app:
         {"results":[{"host","remote_path"}],
          "failures":[{"host","error","remote_path"}]}
     GET  /healthz_sknn_v3 -> {"status":"ok"}
-    POST /list_details_sknn_v3, POST /fetch_sknn_v3, POST /write_sknn_v3
+    POST /list_details_sknn_v3, POST /fetch_sknn_v3, POST /read_range_sknn_v3,
+    POST /write_sknn_v3
         single-server reads and writes for ``proxy_client.FtpClient`` (wire
         documented there): one fresh FTP connection per request.
 
@@ -111,6 +112,7 @@ URL_HEALTH = "/healthz_sknn_v3"
 # Single-server reads for ``proxy_client.FtpClient``; wire documented there.
 URL_LIST_DETAILS = "/list_details_sknn_v3"
 URL_FETCH = "/fetch_sknn_v3"
+URL_READ_RANGE = "/read_range_sknn_v3"
 URL_WRITE = "/write_sknn_v3"
 ERROR_STATUS = 422
 
@@ -541,6 +543,25 @@ def fetch():
     if denied is not None:
         return denied
     return _single_op(_fetch)
+
+
+def _read_range(ftp, body: dict):
+    remote_path = body.get("remote_path")
+    if not isinstance(remote_path, str) or not remote_path:
+        raise _BadRequest("need a remote_path")
+    offset, length = body.get("offset"), body.get("length")
+    if type(offset) is not int or type(length) is not int:
+        raise _BadRequest("need an integer offset and length")
+    data = ftp.read_range(remote_path, offset, length, deadline=body.get("deadline_s"))
+    return Response(data, mimetype="application/octet-stream")
+
+
+@ftp_proxy_sknn_v3.post(URL_READ_RANGE)
+def read_range():
+    denied = _unauthorized()
+    if denied is not None:
+        return denied
+    return _single_op(_read_range)
 
 
 def _write(ftp, body: dict):

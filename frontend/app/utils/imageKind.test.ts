@@ -72,3 +72,9 @@ test('variantLabelBase strips the rendition half and passes bare labels through'
   assert.equal(variantLabelBase('U'), 'U')
   assert.equal(variantLabelBase('2'), '2')
 })
+
+test('Provision frames are renderable images labelled by position', () => {
+  const names = ['LOT-12.tif#3', 'LOT-12.tif#4']
+  assert.deepEqual(imageVariantLabels(names), ['1', '2'])
+  assert.equal(isTiffName(names[0]), false) // the frame is WebP; the TIFF is never offered
+})

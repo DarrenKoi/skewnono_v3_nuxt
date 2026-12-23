@@ -1,0 +1,312 @@
+"""VeritySEM / Provision images: address rules, office wiring, home routes."""
+
+import time
+from ftplib import error_perm
+from io import BytesIO
+from types import SimpleNamespace
+from urllib.parse import quote
+
+import numpy as np
+import pytest
+from flask import Flask
+from PIL import Image
+
+from backend._core.image_naming import frame_name, parse_frame_name
+from backend.meas_hist.providers import mock as meas_mock
+from backend.msr_image import amat, ftp_accounts
+from backend.msr_image.contracts import ImageLocator
+from backend.msr_image.errors import ImageNotFound, InvalidLocator, SourceUnavailable
+from backend.msr_image.providers import office_example as office
+from backend.msr_image.routes import bp
+
+VERITY = {
+    "eqp_ip": "10.0.0.7", "eqp_id": "VS1", "fab_name": "M14", "eqp_model_cd": "VERITYSEM_5",
+    "output_path": "/D_Drive/Output",
+}
+PROVISION = {
+    "eqp_ip": "10.0.0.8", "eqp_id": "PV1", "fab_name": "M14", "eqp_model_cd": "PROVISION_10",
+    "data_ip": "10.9.9.9", "ip_note": "data-ip confirmed",
+    "spreadsheet_path": "/P_Drive/Export/Spreadsheet",
+}
+HITACHI = {"eqp_ip": "10.0.0.1", "eqp_id": "CD1", "fab_name": "M14", "eqp_model_cd": "CG6300"}
+KLA = "20261102_093339_LOT_1.KLA"
+RUN = "20261102_093339_LOT_12_1"
+ENV = {"SKEWNONO_TOOL_FTP_ACCOUNTS": "VERITYSEM=vuser:vpw,PROVISION=puser:ppw"}
+
+
+@pytest.fixture(autouse=True)
+def roster():
+    ftp_accounts._ROSTER.clear()
+    ftp_accounts._ROSTER.update(rows=[VERITY, PROVISION, HITACHI], at=time.monotonic())
+    office._verity_dir.cache_clear()
+    office._frame_index.cache_clear()
+    yield
+    ftp_accounts._ROSTER.clear()
+
+
+# ── names and folders ───────────────────────────────────────────────────────
+
+
+def test_frame_names_round_trip_and_bare_ids_are_not_frames():
+    assert parse_frame_name(frame_name("lot#1 a.TIF", 12)) == ("lot#1 a.TIF", 12)
+    for name in ("12", "#12", "wafer.tif", "wafer.tif#0", "wafer.tif#", "wafer.jpeg#1"):
+        assert parse_frame_name(name) is None, name
+
+
+def test_the_run_folder_is_the_one_sharing_the_kla_timestamp():
+    prefix = amat.verity_run_prefix(f"amat_sem/veritysem/raw_msr/2026/11/02/M1/{KLA}")
+    assert prefix == "20261102_093339_"
+    images = amat.verity_images_dir(VERITY, "DI/S2/CWE")
+    assert images == "/D_Drive/Output/DI/S2/CWE/Images"
+    other = f"{images}/20261102_093340_LOT_12_1"
+    assert amat.pick_run_dir([f"{images}/{RUN}", other], prefix) == RUN
+    for listed in ([other], [f"{images}/{RUN}", f"{images}/{prefix}x"]):
+        with pytest.raises(ImageNotFound):
+            amat.pick_run_dir(listed, prefix)
+    with pytest.raises(ImageNotFound):
+        amat.verity_run_prefix("a/M1.zip")
+
+
+@pytest.mark.parametrize("bad", ["", "DI/../..", "/DI", "DI//S2", "DI/S2/"])
+def test_a_class_name_cannot_leave_the_output_folder(bad):
+    with pytest.raises(InvalidLocator):
+        amat.verity_images_dir(VERITY, bad)
+
+
+def test_provision_tiff_places():
+    assert amat.provision_tiff_paths(PROVISION, "w.tif") == [
+        "/P_Drive/Export/Images/w.tif", "/P_Drive/Export/Spreadsheet/Images/w.tif",
+    ]
+    assert amat.provision_tiff_paths({**PROVISION, "spreadsheet_path": "/p_drive"}, "w.tif") == [
+        "/p_drive/Images/w.tif"
+    ]
+    with pytest.raises(SourceUnavailable):
+        amat.provision_data_ip({**PROVISION, "ip_note": "tool-ip fallback (no data share)"})
+
+
+def test_only_amat_tools_escape_the_class_name_check(monkeypatch):
+    assert amat.resolve_class("10.0.0.7", "DI/S2/CWE") == "veritysem"
+    assert amat.resolve_class("10.0.0.8", "../x") == "provision"
+    assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
+    for ip in ("10.0.0.1", "10.0.0.99"):
+        with pytest.raises(InvalidLocator):
+            amat.resolve_class(ip, "DI/S2/CWE")
+
+    def down(_ip):
+        raise OSError("redis")
+
+    monkeypatch.setattr(amat, "tool_row", down)
+    assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
+    with pytest.raises(SourceUnavailable):
+        amat.resolve_class("10.0.0.7", "DI/S2/CWE")
+
+
+# ── office adapter: VeritySEM ───────────────────────────────────────────────
+
+
+class _Fleet:
+    specs: list = []
+
+    def __init__(self, **kw):
+        pass
+
+    def list_dirs(self, specs):
+        _Fleet.specs += specs
+        [listing] = specs[0].listings
+        if listing.pattern:
+            paths = [f"{listing.remote_dir}/{RUN}"]
+        else:
+            paths = [f"{listing.remote_dir}/{n}" for n in ("a.jpg", "b.jpeg", "log.txt")]
+        return SimpleNamespace(listings=[SimpleNamespace(paths=paths)], failures=[])
+
+    def download(self, specs, *, on_file=None):
+        _Fleet.specs += specs
+        files = []
+        for spec in specs:
+            for path in spec.files:
+                files.append(SimpleNamespace(remote_path=path, data=path.encode()))
+                if on_file:
+                    on_file(spec.host, path, path.encode())
+        return SimpleNamespace(files=files, failures=[])
+
+
+@pytest.fixture
+def verity(monkeypatch):
+    doc = {"eqp_id": "VS1", "class_name": "DI/S2/CWE", "minio_msr": f"amat_sem/x/M1/{KLA}"}
+    lookups = []
+
+    def parent(family, msr):
+        lookups.append((family, msr))
+        return doc
+
+    _Fleet.specs = []
+    monkeypatch.setattr(office, "FtpFleetDownloader", _Fleet)
+    monkeypatch.setattr(office, "_parent_doc", parent)
+    return SimpleNamespace(doc=doc, lookups=lookups, cfg=office.load_config(ENV))
+
+
+def test_verity_images_come_from_the_run_folder_without_cond(verity):
+    folder = f"/D_Drive/Output/DI/S2/CWE/Images/{RUN}"
+    got = office.fetch_image(ImageLocator("10.0.0.7", "veritysem", "M1", "a.jpg"), _config=verity.cfg)
+    assert (got.data.decode(), got.content_type, got.cond) == (f"{folder}/a.jpg", "image/jpeg", None)
+    assert office.list_images("10.0.0.7", "veritysem", "M1", _config=verity.cfg) == ["a.jpg", "b.jpeg"]
+    seen = {}
+    office.download_all(
+        "10.0.0.7", "veritysem", "M1", ["a.jpg", "b.jpeg", "c.jpg"],
+        lambda name, fetched, error: seen.update({name: (fetched.data.decode(), error)}),
+        concurrency=2, _config=verity.cfg,
+    )
+    assert seen == {n: (f"{folder}/{n}", None) for n in ("a.jpg", "b.jpeg", "c.jpg")}
+    assert verity.lookups == [("veritysem", "M1")], "one search per run, not per image"
+    assert {(s.host, s.user) for s in _Fleet.specs if s.user} == {("10.0.0.7", "vuser")}
+
+
+def test_verity_refuses_a_measurement_of_another_tool(verity):
+    verity.doc["eqp_id"] = "VS2"
+    with pytest.raises(ImageNotFound):
+        office.list_images("10.0.0.7", "veritysem", "M1", _config=verity.cfg)
+
+
+# ── office adapter: Provision ───────────────────────────────────────────────
+
+
+def _wafer(levels):
+    frames = [Image.new("L", (64, 64), level) for level in levels]
+    out = BytesIO()
+    frames[0].save(out, "TIFF", save_all=True, append_images=frames[1:])
+    return out.getvalue()
+
+
+@pytest.fixture
+def provision(monkeypatch):
+    state = SimpleNamespace(
+        files={"/P_Drive/Export/Spreadsheet/Images/w.tif": _wafer([10, 90, 170])},
+        clients=[], error=None, cfg=office.load_config(ENV),
+    )
+
+    class Client:
+        def __init__(self, **kw):
+            state.clients.append(kw)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def read_range(self, path, offset, length, *, deadline=None):
+            if state.error:
+                raise state.error
+            if path not in state.files:
+                raise error_perm("550 not found")
+            return state.files[path][offset : offset + length]
+
+    monkeypatch.setattr(office, "FtpClient", Client)
+    return state
+
+
+def _level(webp: bytes) -> int:
+    with Image.open(BytesIO(webp)) as im:
+        assert im.format == "WEBP"
+        return round(float(np.asarray(im.convert("L")).mean()))
+
+
+def test_provision_serves_exactly_the_page_of_the_id(provision):
+    for image_id, level in ((3, 170), (1, 10), (2, 90)):
+        got = office.fetch_image(
+            ImageLocator("10.0.0.8", "provision", "M1", f"w.tif#{image_id}"), _config=provision.cfg
+        )
+        assert got.content_type == "image/webp" and abs(_level(got.data) - level) <= 2
+    assert {(c["host"], c["user"], c["password"]) for c in provision.clients} == {
+        ("10.9.9.9", "puser", "ppw")
+    }
+
+
+@pytest.mark.parametrize("name, error", [
+    ("w.tif#4", ImageNotFound), ("other.tif#1", ImageNotFound),
+    ("2", InvalidLocator), ("w.tif", InvalidLocator),
+])
+def test_provision_never_substitutes_another_image(provision, name, error):
+    with pytest.raises(error):
+        office.fetch_image(ImageLocator("10.0.0.8", "provision", "M1", name), _config=provision.cfg)
+
+
+def test_provision_host_trouble_is_unavailable_not_missing(provision):
+    for error in (OSError("proxy answered HTTP 404"), error_perm("502 no REST"), office.TransferTimeout("slow")):
+        provision.error = error
+        with pytest.raises(SourceUnavailable):
+            office.fetch_image(
+                ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1"), _config=provision.cfg
+            )
+
+
+def test_provision_job_reports_every_name_once(provision):
+    def run():
+        seen = []
+        office.download_all(
+            "10.0.0.8", "provision", "M1", ["w.tif#3", "7", "w.tif#9", "w.tif#1"],
+            lambda name, fetched, error: seen.append((name, bool(fetched), bool(error))),
+            _config=provision.cfg,
+        )
+        return seen
+
+    assert sorted(run()) == [
+        ("7", False, True), ("w.tif#1", True, False), ("w.tif#3", True, False), ("w.tif#9", False, True),
+    ]
+    provision.error = OSError("down")
+    assert len(run()) == 4 and not any(ok for _, ok, _ in run())
+
+
+# ── routes, at home ─────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    ftp_accounts._ROSTER.clear()
+    monkeypatch.setenv("SKEWNONO_DATA_PROVIDER", "mock")
+    monkeypatch.setenv("IMAGE_CACHE_DIR", str(tmp_path))
+    app = Flask(__name__)
+    app.register_blueprint(bp, url_prefix="/api")
+    return app.test_client()
+
+
+@pytest.mark.parametrize("family, kind, ext", [
+    ("veritysem", "image/svg+xml", ".jpeg"), ("provision", "image/webp", ".webp"),
+])
+def test_an_amat_measurement_lists_and_serves(client, tmp_path, family, kind, ext):
+    row = meas_mock.search_meas_hist(tool_type=family, limit=1)["rows"][0]
+    q = f"eqp_ip={row['eqp_ip']}&class_name={quote(row['class_name'])}&msr={quote(row['msr'])}"
+    names = client.get(f"/api/msr-images?{q}").get_json()["images"]
+    assert names and len(set(names)) == len(names)
+    r = client.get(f"/api/msr-image?{q}&name={quote(names[0])}&preview=1")
+    assert (r.status_code, r.mimetype) == (200, kind)
+    assert ext in r.headers["Content-Disposition"]
+    # MSR + file (+ ID) make the key; the client's class_name does not.
+    assert (tmp_path / row["eqp_ip"] / family / row["msr"] / names[0]).is_file()
+
+
+def test_a_provision_name_without_its_tiff_is_a_400(client):
+    row = meas_mock.search_meas_hist(tool_type="provision", limit=1)["rows"][0]
+    r = client.get("/api/msr-image", query_string={
+        "eqp_ip": row["eqp_ip"], "class_name": row["class_name"], "msr": row["msr"], "name": "12",
+    })
+    assert (r.status_code, r.get_json()["code"]) == (400, "invalid_locator")
+
+
+def test_the_72_hour_sweep_reaches_amat_images(tmp_path):
+    import os
+
+    from backend.msr_image.cache import DiskImageCache
+    from backend.msr_image.config import load_config
+    from backend.msr_image.contracts import FetchedImage
+
+    cache = DiskImageCache(str(tmp_path))
+    old = ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1")
+    new = ImageLocator("10.0.0.7", "veritysem", "M1", "a.jpg")
+    for locator in (old, new):
+        cache.put(locator, FetchedImage(b"x", "image/webp", None))
+    stale = time.time() - 73 * 3600
+    os.utime(tmp_path / "10.0.0.8" / "provision" / "M1" / "w.tif#1", (stale, stale))
+    assert load_config({}).ttl_hours == 72
+    assert cache.purge(72) == 1
+    assert cache.get(old) is None and cache.get(new) is not None

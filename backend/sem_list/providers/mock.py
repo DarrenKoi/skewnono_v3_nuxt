@@ -130,7 +130,6 @@ from typing import Literal
 from backend.ebeam._tool_specs import model_to_tool_type
 from backend.sem_list.contracts import HostProbeFields, PendingToolRow, SemListRow
 
-
 # The fabs actually in operation (user-confirmed 2026-08-03). M12 used to sit
 # where M10 is and was never a real fab — it made every screen that groups by
 # facility show a column nobody could reconcile against the floor.
@@ -411,7 +410,8 @@ def _with_verity_fields(rows: list, seed: int) -> list:
             continue
         if "available" not in row:  # pending
             row.update(HostProbeFields(
-                data_available="", tool_available="", veridity="", checked_at=""
+                output_path="", data_available="", tool_available="", veridity="",
+                checked_at="",
             ))
             continue
         tool_available = "On" if rng.random() < 0.95 else "Off"
@@ -422,6 +422,7 @@ def _with_verity_fields(rows: list, seed: int) -> list:
             if tool_available == "On" else ""
         )
         row.update(HostProbeFields(
+            output_path="/D_Drive/Output",  # every row, office 확인 2026-10-23
             data_available=row["available"],
             tool_available=tool_available,
             veridity=("On" if rng.random() < 44 / 45 else "Off") if has_veridity else "",

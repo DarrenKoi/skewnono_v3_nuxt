@@ -76,6 +76,9 @@ Provision 과 같은 구조이며 규칙만 다릅니다 — VeritySEM 에는 ip
 보여 주며 checked_at 은 KST 로 표시합니다. 구현은 backend/sem_list/MIGRATION.md 의
 PROVISION / VeritySEM 절을 참고합니다.
 
+output_path 는 sem_list 응답에 원문 그대로 실리며, 측정 이미지(msr_image)가 이 값 아래에서
+JPEG 를 찾습니다(meas_hist.txt 의 측정 이미지 절).
+
 FTP 접속 (tool_files, 2026-10-23 구현)
 
 계정은 rtauser 입니다 (user-confirmed 2026-10-23, 비밀번호는 사무실 .env 에만 둡니다).

@@ -58,6 +58,7 @@ import math
 from statistics import fmean, pstdev
 from typing import Any
 
+from backend._core.image_naming import frame_name
 from backend.ebeam._office_meas_hist import (
     ALL_INDICES as _ALL_INDICES,
     MSR_INDICES as _MSR_INDICES,
@@ -65,6 +66,7 @@ from backend.ebeam._office_meas_hist import (
     search as _os_search,
     text as _text,
 )
+from backend.ebeam._tool_specs import model_to_tool_type
 from backend.msr_file.contracts import (
     AlignmentInfo,
     ExeDetailInfo,
@@ -304,6 +306,27 @@ def _mp_image_names(rec: dict[str, Any]) -> list[str]:
     return [name for _, name in sorted(named)]
 
 
+def _provision_image_names(rec: dict[str, Any]) -> list[str]:
+    """One name per ``provision_image_refs`` pair: ``(("wafer.tif", 1), ...)``.
+
+    The only source for a Provision row (office 확인 2026-12-23). A pickle
+    written before the refs existed holds bare image IDs in its
+    ``mp_image_name`` columns; those rows get NO image. The TIFF name is never
+    guessed -- such a measurement has to be loaded again.
+    """
+    refs = rec.get("provision_image_refs")
+    if not isinstance(refs, (tuple, list)):
+        return []  # absent, None, or the NaN of a partly filled column
+    names = []
+    for ref in refs:
+        if not isinstance(ref, (tuple, list)) or len(ref) != 2:
+            continue
+        tiff, image_id = _text(ref[0]), _int_or_none(ref[1])
+        if tiff.lower().endswith((".tif", ".tiff")) and image_id is not None and image_id >= 1:
+            names.append(frame_name(tiff, image_id))
+    return names
+
+
 def _mp_image_fields_disagree(rec: dict[str, Any], names: list[str]) -> bool:
     """Did the row's raw image columns disagree with the derived list?
 
@@ -318,9 +341,9 @@ def _mp_image_fields_disagree(rec: dict[str, Any], names: list[str]) -> bool:
     return bool(names) and not _text(rec.get("mp_image_name_01"))
 
 
-def _row(msr: str, rec: dict[str, Any]) -> MsrFileRow:
+def _row(msr: str, rec: dict[str, Any], provision: bool = False) -> MsrFileRow:
     meas_kind = _text(rec.get("meas_kind")) or None
-    image_names = _mp_image_names(rec)
+    image_names = _provision_image_names(rec) if provision else _mp_image_names(rec)
     return MsrFileRow(
         msr=msr,
         sequence=_int(rec.get("sequence")),
@@ -526,7 +549,13 @@ def build_response(
         or _text(parent.get("class_name"))
     )
     records = _records(payload.get("df_result_data"))
-    rows = [_row(msr, rec) for rec in records]
+    provision = model_to_tool_type(_text(parent.get("eqp_model_cd"))) == "provision"
+    if provision and records and not any("provision_image_refs" in rec for rec in records):
+        _log.warning(
+            "msr_file %s: Provision pickle has no provision_image_refs -- it predates the "
+            "loader patch, so its images stay hidden until it is loaded again", msr,
+        )
+    rows = [_row(msr, rec, provision) for rec in records]
     sequences = sorted({row["sequence"] for row in rows})
 
     # The image trio is derived from one list so the three can never disagree
@@ -536,7 +565,7 @@ def build_response(
     inconsistent = sum(
         1
         for rec, row in zip(records, rows, strict=True)
-        if _mp_image_fields_disagree(rec, row["mp_image_names"])
+        if not provision and _mp_image_fields_disagree(rec, row["mp_image_names"])
     )
     if inconsistent:
         _log.warning(

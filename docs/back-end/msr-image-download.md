@@ -78,6 +78,10 @@ API tokens** 에서 발급하며, 응답에 담긴 평문(`plaintext`)은 **그 
 
 응답은 `{msr, class_name, images: [...], total}` 형태입니다.
 
+AMAT 측정도 같은 인자로 부릅니다. Provision 이미지의 이름은 `wafer.tif#12`(TIFF 파일명 + 이미지 ID)
+이므로 URL 에 넣을 때 `#` 를 `%23` 으로 인코딩합니다. 이 이름은 파일이 아니라 프레임이므로 `ext`
+필터에 걸리지 않으며, `preview` 없이 받아도 그 프레임의 WebP 입니다.
+
 ### 4.3 `POST /api/msr-images` — 캐시 warm job 시작
 
 | 필드(JSON body) | 필수 | 설명 |

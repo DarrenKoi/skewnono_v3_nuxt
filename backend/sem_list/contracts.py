@@ -2,7 +2,6 @@
 
 from typing import Literal, TypedDict
 
-
 __all__ = ["HostProbeFields", "PendingToolRow", "SemListRow"]
 
 
@@ -24,7 +23,8 @@ class HostProbeFields(TypedDict, total=False):
     Provision-only: ``data_ip`` and ``ip_note`` (its data host is a different
     IP) and ``spreadsheet_path`` (the measurement-CSV export folder on that
     data host, verbatim -- case and depth differ per tool). VeritySEM-only:
-    ``veridity`` (tool IP == data IP there).
+    ``veridity`` and ``output_path`` (the measurement folder, verbatim; tool
+    IP == data IP there).
 
     ``""`` in an availability means the tool is absent from that key, which
     is "not probed", not "Off". See docs/datatables/{provision,veritysem}/.
@@ -35,6 +35,7 @@ class HostProbeFields(TypedDict, total=False):
     # (or "" when the tool is missing from v3_df_provision_hosts) is 미연결.
     ip_note: str
     spreadsheet_path: str
+    output_path: str
     data_available: Literal["On", "Off", ""]
     tool_available: Literal["On", "Off", ""]
     # /C_Drive/Veridity/Reports listing. "" also when the tool has no Veridity

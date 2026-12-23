@@ -21,7 +21,6 @@ from backend.msr_file.contracts import MsrFileResponse
 from backend.msr_file.providers import office_example
 from backend.msr_file.providers.mock import DYNAMIC_FDC_SPECS
 
-
 _MSR = "20260701_ADI_CD_BIAS_001_RAEA240031_ECXDX123"
 
 
@@ -476,3 +475,31 @@ def test_a_well_formed_payload_logs_no_image_warning(caplog):
         office_example.build_response(_MSR, _parent(), payload)
 
     assert not any("mp_image columns that disagree" in r.message for r in caplog.records)
+
+
+# ── Provision: names come from provision_image_refs only (office 확인 2026-12-23)
+
+
+def _provision_rows(*records):
+    parent = {"eqp_model_cd": "PROVISION_10", "class_name": "P1A/P1A_GT", "eqp_ip": "10.0.0.8"}
+    payload = {"df_result_data": pd.DataFrame(list(records)), "exe_detail_info": {}}
+    return office_example.build_response("M1", parent, payload)["rows"]
+
+
+def test_provision_rows_name_their_tiff_and_image_id():
+    rows = _provision_rows(
+        {"sequence": 1, "mp_image_name 01": "1", "provision_image_refs": (("w.tif", 1), ("w.tif", 2))},
+        {"sequence": 2, "mp_image_name 01": "3", "provision_image_refs": (("w.tif", 3),)},
+        {"sequence": 3, "mp_image_name 01": "", "provision_image_refs": ()},
+        {"sequence": 4, "mp_image_name 01": "4", "provision_image_refs": (("", 4), ("w.tif", 0), (None, 5))},
+        {"sequence": 5, "mp_image_name 01": "5"},
+    )
+    assert [r["mp_image_names"] for r in rows] == [["w.tif#1", "w.tif#2"], ["w.tif#3"], [], [], []]
+    assert [r["no_of_mp_image"] for r in rows] == [2, 1, 0, 0, 0]
+    assert rows[0]["mp_image_name_01"] == "w.tif#1"
+
+
+def test_an_old_provision_pickle_shows_no_image_and_says_why(caplog):
+    [row] = _provision_rows({"sequence": 1, "no_of_mp_image": 1, "mp_image_name 01": "12"})
+    assert row["mp_image_names"] == [] and row["mp_image_name_01"] == ""
+    assert "provision_image_refs" in caplog.text

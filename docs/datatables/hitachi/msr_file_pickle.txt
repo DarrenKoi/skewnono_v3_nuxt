@@ -186,6 +186,11 @@ columns : value (examples)
                     원본보다 앞에 오는지의 컬럼 순서는 OFFICE-VERIFY 입니다.
                     프런트엔드는 suffix 만으로 라벨을 만들면 이 쌍이 충돌하므로
                     rendition 태그(U·JPG / U·TIF)로 구분합니다.
+"provision_image_refs": **Provision 전용** (office 확인 2026-12-23, 적재기 패치 배포 전).
+                    row 마다 (TIFF 파일명, 이미지 ID) 튜플의 튜플입니다.
+                    예: (("wafer.tif", 1), ("wafer.tif", 2), ("wafer.tif", 3)), 없으면 ().
+                    ID 는 int 이며 TIFF 안의 페이지 번호(1부터)입니다. 패치 전 pickle 에는
+                    이 column 이 없고 ID 만 있어, TIFF 를 알 수 없으므로 다시 적재해야 합니다.
 "meas_condition mag": magnification value (0, 250030, 250044)
 "meas_condition vac": voltage acceleration (0, 500,..)
 "meas_condition pixel": "0,0", "512,512"

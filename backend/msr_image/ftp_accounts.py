@@ -29,8 +29,7 @@ from backend.ebeam._tool_specs import model_to_tool_type
 from backend.msr_image.config import ImageConfig
 from backend.msr_image.errors import InvalidToolIp
 
-
-__all__ = ["account_for", "ftp_account_lookup"]
+__all__ = ["account_for", "ftp_account_lookup", "tool_row"]
 
 _LOG = logging.getLogger(__name__)
 
@@ -106,6 +105,11 @@ def _roster() -> list[Mapping[str, Any]]:
         return _ROSTER["rows"]
     _ROSTER.update(rows=rows, at=now)
     return rows
+
+
+def tool_row(eqp_ip: str) -> Mapping[str, Any] | None:
+    """The sem_list row of one tool, from the TTL-cached roster."""
+    return next((r for r in _roster() if r["eqp_ip"] == eqp_ip), None)
 
 
 def ftp_account_lookup(cfg: ImageConfig) -> Callable[[str], dict[str, str]]:

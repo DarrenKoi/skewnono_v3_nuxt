@@ -6,13 +6,15 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
+from backend._core.image_naming import parse_frame_name
 from backend.msr_image import data
+from backend.msr_image.amat import resolve_class
 from backend.msr_image.cache import cache_key, make_cache
 from backend.msr_image.config import load_config
 from backend.msr_image.contracts import FetchedImage, ImageListResponse, ImageLocator
 from backend.msr_image.errors import MsrImageError
 from backend.msr_image.jobs import make_registry
-from backend.msr_image.paths import validate_locator, validate_segment, validate_tool_ip
+from backend.msr_image.paths import validate_segment, validate_tool_ip
 from backend.msr_image.preview import to_preview, wants_preview
 from backend.msr_image.single_flight import single_flight
 
@@ -80,6 +82,10 @@ def _served_name(name: str, converted_to: str | None) -> str:
     verbatim, and at home the mock serves SVG bytes under a ``.jpeg`` name, so
     a type-only check would rename a file nobody converted.
     """
+    frame = parse_frame_name(name)
+    if frame is not None:
+        # A Provision frame is WebP from the start: "wafer.tif#12" -> wafer_12.webp
+        return f"{frame[0].rsplit('.', 1)[0]}_{frame[1]}.webp"
     ext = _RENDITION_EXTS.get(converted_to or "")
     if ext is None or name.lower().endswith(ext):
         return name
@@ -121,9 +127,9 @@ def list_images_route():
         return jsonify({"error": f"unknown ext {ext!r}; allowed: {allowed}"}), 400
     try:
         validate_tool_ip(args["eqp_ip"], cfg.allowed_subnets)
-        validate_segment(args["class_name"], "class_name")
         validate_segment(args["msr"], "msr")
-        names = data.list_images(args["eqp_ip"], args["class_name"], args["msr"])
+        class_name = resolve_class(args["eqp_ip"], args["class_name"])
+        names = data.list_images(args["eqp_ip"], class_name, args["msr"])
     except MsrImageError as exc:
         return _error(exc)
     if ext:
@@ -146,14 +152,16 @@ def serve_image_route():
     if len(args["name"]) > 256:
         return jsonify({"error": "name too long"}), 400
     cfg = load_config()
-    locator = ImageLocator(args["eqp_ip"], args["class_name"], args["msr"], args["name"])
     preview = _wants_preview()
     # The content type the preview transform PRODUCED, when it changed one; None
     # on the plain path. Drives the served filename — see _served_name.
     converted_to = None
     try:
         validate_tool_ip(args["eqp_ip"], cfg.allowed_subnets)
-        validate_locator(args["class_name"], args["msr"], args["name"])
+        validate_segment(args["msr"], "msr")
+        validate_segment(args["name"], "name")
+        class_name = resolve_class(args["eqp_ip"], args["class_name"])
+        locator = ImageLocator(args["eqp_ip"], class_name, args["msr"], args["name"])
         cache = _get_cache(cfg)  # may raise ConfigError (office misconfig)
 
         # ?preview=1 — a browser-renderable rendition (TIFF → WebP, by content
@@ -303,12 +311,12 @@ def download_all_route():
     # synchronous 4xx/5xx. Anything that touches the tool is the worker's job.
     try:
         validate_tool_ip(eqp_ip, cfg.allowed_subnets)
-        validate_segment(class_name, "class_name")
         validate_segment(msr, "msr")
         for n in names or []:
             if len(n) > 256:
                 return jsonify({"error": "name too long"}), 400
-            validate_segment(n, "name")  # class_name/msr are validated once above
+            validate_segment(n, "name")
+        class_name = resolve_class(eqp_ip, class_name)
         cache = _get_cache(cfg)  # may raise ConfigError (office misconfig)
     except MsrImageError as exc:
         return _error(exc)

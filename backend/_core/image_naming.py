@@ -11,6 +11,7 @@ name.
 
 from __future__ import annotations
 
+import re
 
 # The stem suffixes HV-SEM tools append when ONE targeting point is shot as
 # several images: IMMS0001-U.jpeg / -T / -M / -L, and the same on MSR result
@@ -24,3 +25,21 @@ from __future__ import annotations
 # on a tool is still discovered. Add it here — in one place — once the office
 # confirms one, and the mocks and the reader learn it together.
 HV_SEM_STEM_SUFFIXES: tuple[str, ...] = ("U", "T", "M", "L")
+
+
+# Provision keeps every image of a wafer as pages of ONE TIFF, so a file name
+# alone does not name an image. The pickle carries (TIFF 파일명, 이미지 ID) pairs
+# and the app passes them around as one opaque name, "wafer.tif#12". The ID is
+# the 1-BASED page number (office 확인 2026-12-23: three TIFFs of 840/640/640
+# pages, CSV ids exactly 1..N, no id tag inside the file).
+_FRAME_NAME = re.compile(r"(?P<tiff>.*\.tiff?)#(?P<id>[1-9][0-9]*)", re.IGNORECASE)
+
+
+def frame_name(tiff: str, image_id: int) -> str:
+    return f"{tiff}#{image_id}"
+
+
+def parse_frame_name(name: str) -> tuple[str, int] | None:
+    """``(TIFF 파일명, 1-based page)``, or None when ``name`` is not a frame."""
+    match = _FRAME_NAME.fullmatch(name)
+    return (match["tiff"], int(match["id"])) if match else None

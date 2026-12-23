@@ -31,6 +31,12 @@ open FTP to tools directly and routes through an HTTP proxy, while the Linux
 cloud deploy downloads directly. Both expose the same surface, so only the
 import line differs.
 
+AMAT images live elsewhere (office 확인 2026-12-23; ../amat.py and
+docs/datatables/{veritysem,provision}/): VeritySEM JPEGs in a per-run folder on
+the tool, Provision frames as pages of a several-GB wafer TIFF on the data host.
+Here both list exactly the names msr_file's mock put in the rows, no folder
+search or TIFF read happens, and every image is found.
+
 SECURITY, and the reason `paths.validate_*` exists: the backend connects to
 whatever IP the client sends, making the eqp_ip check an SSRF guard, and
 class_name/msr/name are interpolated into both an FTP path and a filesystem
@@ -42,7 +48,8 @@ import hashlib
 from collections.abc import Callable
 
 from backend._core.cond_cursor import FRAME, format_cursor_info
-from backend._core.image_naming import HV_SEM_STEM_SUFFIXES
+from backend._core.image_naming import HV_SEM_STEM_SUFFIXES, parse_frame_name
+from backend.msr_image import amat
 from backend.msr_image.contracts import FetchedImage, ImageLocator
 
 OnFile = Callable[[str, FetchedImage | None, str | None], None]
@@ -59,6 +66,8 @@ _STEM_SUFFIXES = HV_SEM_STEM_SUFFIXES
 
 
 def list_images(eqp_ip: str, class_name: str, msr: str) -> list[str]:
+    if class_name in amat.FAMILIES:  # what the route sends for an AMAT tool
+        return amat.row_image_names(msr)
     count = 3 + _seed(eqp_ip, class_name, msr) % 6  # 3..8 shots
     # Office tools serve JPEG previews alongside TIFF originals (confirmed
     # 2026-07-24) — every 4th shot is a .tif so the frontend's no-preview
@@ -132,7 +141,25 @@ def _cond(locator: ImageLocator) -> str:
     ))
 
 
+def _frame_webp(locator: ImageLocator, image_id: int) -> bytes:
+    """A real WebP: a Provision page is WebP by the time the adapter returns it."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    im = Image.new("L", (240, 240), 60 + _seed(locator.name) % 120)
+    ImageDraw.Draw(im).text((12, 112), f"{locator.msr}\nID {image_id}", fill=255)
+    out = BytesIO()
+    im.save(out, "WEBP")
+    return out.getvalue()
+
+
 def fetch_image(locator: ImageLocator) -> FetchedImage:
+    if locator.class_name in amat.FAMILIES:  # neither family has a cond sidecar
+        if locator.class_name == "provision":
+            _, image_id = amat.require_frame(parse_frame_name(locator.name), locator.name)
+            return FetchedImage(_frame_webp(locator, image_id), "image/webp", None)
+        return FetchedImage(_svg(locator), "image/svg+xml", None)
     # Bytes are always the SVG placeholder, but .tif names carry image/tiff so
     # the frontend's TIFF download-fallback path is reachable offline.
     if locator.name.lower().endswith((".tif", ".tiff")):

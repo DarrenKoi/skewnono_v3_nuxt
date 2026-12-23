@@ -112,7 +112,8 @@ OFFICE-VERIFY
 FTP 접속 (tool_files, 2026-10-23 구현)
 
 계정은 wf 이며 tool IP(eqp_ip) 와 data IP(data_ip) 모두 같은 계정으로 접속합니다
-(user-confirmed 2026-10-23, 비밀번호는 사무실 .env 에만 둡니다). FTP 접속 화면에서 Tool / Data
+(user-confirmed 2026-10-23, 비밀번호는 사무실 .env 에만 둡니다). 측정 이미지 TIFF 도 data IP 의
+spreadsheet_path 옆 Images 에서 읽습니다(../veritysem/meas_hist.txt 의 측정 이미지 절). FTP 접속 화면에서 Tool / Data
 호스트를 골라 둘러봅니다. 각 호스트의 로그인 폴더는 OFFICE-VERIFY 입니다.
 
 spreadsheet_path 는 sem_list 응답에 그대로 실려(정규화 없음) FTP 접속 화면의 "측정 CSV 폴더"

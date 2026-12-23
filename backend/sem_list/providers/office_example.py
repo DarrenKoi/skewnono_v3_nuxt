@@ -231,7 +231,7 @@ _HOST_KEY_COLUMNS = {
         "eqp_id", "data_ip", "spreadsheet_path", "ip_note", "available", "checked_at"
     },
     _PROVISION_VERSION_KEY: {"eqp_ip", "version", "available"},
-    _VERITY_HOSTS_KEY: {"eqp_id", "available", "veridity", "checked_at"},
+    _VERITY_HOSTS_KEY: {"eqp_id", "output_path", "available", "veridity", "checked_at"},
     _VERITY_VERSION_KEY: {"eqp_ip", "version", "available"},
 }
 _DATA_IP_CONFIRMED = "data-ip confirmed"
@@ -307,7 +307,7 @@ def _verity_frame(
     """
     _require_columns(hosts, _HOST_KEY_COLUMNS[_VERITY_HOSTS_KEY], _VERITY_HOSTS_KEY)
     _require_columns(versions, _HOST_KEY_COLUMNS[_VERITY_VERSION_KEY], _VERITY_VERSION_KEY)
-    hosts = hosts[["eqp_id", "available", "veridity", "checked_at"]].rename(
+    hosts = hosts[["eqp_id", "output_path", "available", "veridity", "checked_at"]].rename(
         columns={"available": "data_available"}
     ).drop_duplicates(subset=["eqp_id"], keep="last")
     versions = versions[["eqp_ip", "version", "available"]].rename(
@@ -332,6 +332,7 @@ def _host_fields(rec: dict) -> HostProbeFields:
         # Verbatim (/P_Drive/Export/Spreadsheet, /p_drive, ...): never normalized.
         fields["spreadsheet_path"] = _text_or_blank(rec["spreadsheet_path"])
     if "veridity" in rec:  # VeritySEM
+        fields["output_path"] = _text_or_blank(rec["output_path"])  # verbatim
         # "-" = the tool has no Veridity suite (empty veridity_path), by design
         # (office 확인 2026-10-23). Not Off: it gets no pill, like "not probed".
         veridity = rec["veridity"]

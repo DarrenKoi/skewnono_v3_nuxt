@@ -5,6 +5,7 @@ Office agent 의 회신을 원문 그대로 남기고, 읽은 방법과 반영�
 | 회신 | 날짜 | 답하는 문서 | 반영 |
 | --- | --- | --- | --- |
 | 1 | 2026-12-07 | 03 (적재기 출력 규격), 04 (점검표) | 측정 이력 · MSR 부모 조회 연결, 스큐보아 계열 페이지 |
+| 2 | 2026-12-23 | 01 의 C (측정 이미지) | VeritySEM · Provision 이미지 연결 |
 
 ## 회신 1 — 2026-12-07
 
@@ -54,6 +55,46 @@ Office agent 의 회신을 원문 그대로 남기고, 읽은 방법과 반영�
 
 ### 남은 것
 
-- 이미지(C 층): 아직 연결하지 않았습니다. AMAT 측정의 갤러리는 이미지를 찾지 못합니다.
+- 이미지(C 층): 회신 2 에서 연결했습니다.
 - 웨이퍼 die 위 점 배치: Provision 좌표 수정의 운영 반영 · 백필 뒤 함께 검증합니다.
-- VeritySEM die 경계, Provision 이미지 파일명: office 확인 대기.
+- VeritySEM die 경계: office 확인 대기.
+
+## 회신 2 — 2026-12-23 (측정 이미지)
+
+### 원문
+
+> VeritySEM: 적재된 Jpeg 파일명은 정상. "/" 가 든 class_name 때문에 API가 400을 반환하고, FTP
+> 어댑터는 hitach 전용임. 검증을 풀지 말고 서버에서 측정 장비 정보로
+> `<output_path>/<recipe parent>/Images/<run>/<filename>`을 해석할 것. 장비 3대에서 실제 JPEG 확인.
+>
+> Provision: office 패치가 df_result_data.provision_image_refs에 (TIFF 파일명, 이미지 ID)를 보존함.
+> data_ip의 spreadsheet 옆 Images에서 Tiff 확인. ID에 대응하는 프레임만 WebP로 변환하고, 캐시 키는
+> MSR + TIFF + ID로 구분할 것. 수 GB Tiff를 요청마다 내려받거나 메모리에 통째로 올리지 말 것. ID만
+> 있으면 데이터는 파일명을 추측하지 말 것.
+>
+> office 패치는 아직 미배포. 기존 pickle에는 새 필드가 없으므로 과거 데이터는 별도 재처리 필요
+
+Home 의 질문에 대한 답:
+
+> (이미지 ID ↔ 프레임) 1부터 시작. 장비 2대에서 tiff 3개를 받아 확인해보니, tiff는 각각 840, 640,
+> 640 페이지였고, csv의 id는 모두 1~N이었습니다. 별도 이미지 id 태그는 발견되지 않았음. 틀리다고 다른
+> 프레임으로 대체하지 말 것.
+>
+> (refs 모양) 튜플의 튜플. 안쪽 튜플은 tiff 파일명 :str, 이미지 ID :int
+>
+> (run 폴더) recipe parent는 class_name 입니다. run은 KLA 파일명 전체와 같은 게 아닙니다. Images/
+> 바로 아래에서 원본 KLA 파일명의 `YYYYMMDD_HHMMSS_` 접두사가 같은 디렉터리 하나를 찾으면 됩니다.
+> 슬롯 번호로 폴더명을 조립하지 말고, 검색 결과의 timestamp가 아닌 원본 KLA 파일명에서 접두사를
+> 뽑으세요. 전부 일치했고 중복 0입니다.
+
+### 읽은 방법
+
+- 답의 예시에서 KLA 는 `DI/S2/CWE`, 이미지는 `DI/S2/CWD` 로 적혀 있었습니다. "recipe parent 는
+  class_name" 이라는 설명에 따라 같은 폴더(`CWE`)로 읽었습니다.
+- "spreadsheet 옆 Images" 는 `Spreadsheet` 폴더의 옆으로 읽고, 거기 없으면 그 안의 `Images` 를
+  봅니다. 파일명이 정확히 같아야 하므로 다른 wafer 가 나오지 않습니다.
+
+### 반영 (home)
+
+- `backend/msr_image/MIGRATION.md` 의 AMAT 절에 규칙과 Office 적용 순서를 적었습니다.
+- 이 폴더의 05 번 2-14(이미지가 표시되지 않음)는 이 반영 뒤에는 "이미지가 표시됨" 이 기대값입니다.
