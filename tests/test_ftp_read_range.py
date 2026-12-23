@@ -30,6 +30,8 @@ class _Handler(socketserver.StreamRequestHandler):
         self._reply("220 ready")
         for raw in self.rfile:
             verb, _, arg = raw.decode("latin-1").strip().partition(" ")
+            if verb != "RETR":
+                rest = 0  # a strict server: REST counts for the next command only
             if verb == "PASV":
                 pasv = socket.create_server(("127.0.0.1", 0))
                 port = pasv.getsockname()[1]
@@ -112,13 +114,7 @@ def ftp(request, server, monkeypatch):
 def test_each_range_is_exact_and_the_rest_is_not_transferred(ftp, server, extra_reply):
     server.extra_reply = extra_reply  # some servers answer a hang-up twice
     for offset in (0, 1_000_003, 5, 7_000_000):
-        try:
-            got = ftp.read_range("/big", offset, 1000)
-        except Exception:
-            # Out of step after a double answer: an error is acceptable, wrong
-            # bytes are not. The next call works again.
-            got = ftp.read_range("/big", offset, 1000)
-        assert got == BIG[offset : offset + 1000]
+        assert ftp.read_range("/big", offset, 1000) == BIG[offset : offset + 1000]
     assert server.sent < len(BIG) * 3, "the server sent whole files"
 
 
@@ -139,7 +135,9 @@ def test_a_server_without_rest_is_refused_not_read_whole(ftp, server):
     assert server.sent == 0
 
 
-def test_the_direct_client_keeps_one_login(server):
+@pytest.mark.parametrize("extra_reply", [False, True])
+def test_the_direct_client_keeps_one_login(server, extra_reply):
+    server.extra_reply = extra_reply
     with FtpClient(host="127.0.0.1", port=server.server_address[1], user="u", password="p") as ftp:
         for offset in range(0, 50_000, 5000):
             ftp.read_range("/big", offset, 100)

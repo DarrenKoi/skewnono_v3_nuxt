@@ -11,7 +11,7 @@
   점 배치는 office 좌표 확인 뒤의 일입니다.
 
 - Provision 이미지 (2026-12-23): 이름을 `provision_image_refs` 에서만 만듭니다
-  (`("wafer.tif", 12)` → `wafer.tif#12`). 그 column 이 없는 예전 pickle 은 이미지가 0장이며
+  (`("wafer.tif", 12)` → `wafer.tif#12.webp`). 그 column 이 없는 예전 pickle 은 이미지가 0장이며
   다시 적재해야 합니다. 나머지는 `msr_image/MIGRATION.md` 의 AMAT 절에 있습니다.
 
 ## Rules

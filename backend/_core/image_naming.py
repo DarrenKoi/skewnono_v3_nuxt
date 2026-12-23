@@ -29,14 +29,14 @@ HV_SEM_STEM_SUFFIXES: tuple[str, ...] = ("U", "T", "M", "L")
 
 # Provision keeps every image of a wafer as pages of ONE TIFF, so a file name
 # alone does not name an image. The pickle carries (TIFF 파일명, 이미지 ID) pairs
-# and the app passes them around as one opaque name, "wafer.tif#12". The ID is
-# the 1-BASED page number (office 확인 2026-12-23: three TIFFs of 840/640/640
+# and the app passes them around as one opaque name, "wafer.tif#12.webp" -- WebP
+# because that is what a frame is served as. The ID is the 1-BASED page number (office 확인 2026-12-23: three TIFFs of 840/640/640
 # pages, CSV ids exactly 1..N, no id tag inside the file).
-_FRAME_NAME = re.compile(r"(?P<tiff>.*\.tiff?)#(?P<id>[1-9][0-9]*)", re.IGNORECASE)
+_FRAME_NAME = re.compile(r"(?P<tiff>.*\.tiff?)#(?P<id>[1-9][0-9]*)\.webp", re.IGNORECASE)
 
 
 def frame_name(tiff: str, image_id: int) -> str:
-    return f"{tiff}#{image_id}"
+    return f"{tiff}#{image_id}.webp"
 
 
 def parse_frame_name(name: str) -> tuple[str, int] | None:

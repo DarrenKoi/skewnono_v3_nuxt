@@ -428,7 +428,7 @@ export const apiGroups: ApiGroup[] = [
           { name: 'class_name', kind: 'query', required: true, note: 'locator의 class_name' },
           { name: 'idw', kind: 'query', required: true, note: 'locator의 idw' },
           { name: 'idp', kind: 'query', required: true, note: 'locator의 idp' },
-          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' }
+          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' }
         ],
         response: 'image/jpeg',
         auth: '토큰 가능',

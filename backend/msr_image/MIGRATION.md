@@ -21,8 +21,8 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 | --- | --- | --- |
 | 접속 | tool IP | data IP (`ip_note == "data-ip confirmed"`) |
 | 파일 | `<output_path>/<class_name>/Images/<run>/<JPEG>` | `spreadsheet_path` 옆 `Images/<TIFF>` 의 한 페이지 |
-| 화면의 이미지 이름 | JPEG 파일명 그대로 | `<TIFF 파일명>#<이미지 ID>` |
-| 캐시 key | `<eqp_ip>/veritysem/<msr>/<JPEG>` | `<eqp_ip>/provision/<msr>/<TIFF>#<ID>` |
+| 화면의 이미지 이름 | JPEG 파일명 그대로 | `<TIFF 파일명>#<이미지 ID>.webp` |
+| 캐시 key | `<eqp_ip>/veritysem/<msr>/<JPEG>` | `<eqp_ip>/provision/<msr>/<TIFF>#<ID>.webp` |
 | 미리보기 | JPEG 을 그대로 씁니다(CD-SEM 과 같습니다) | 그 페이지만 WebP 로 바꾼 것 |
 | 원본 다운로드 | JPEG | 없습니다. TIFF 가 수 GB 라 내려 주지 않습니다 |
 
@@ -32,9 +32,10 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 - **Provision 프레임**: 이미지 ID 는 1부터 세는 페이지 번호입니다. `tiff_frames.py` 가 FTP 구간
   읽기(`FtpClient.read_range`)로 페이지 위치와 그 페이지의 픽셀만 읽습니다. TIFF 에 없는 ID 는
   404 이며 다른 페이지로 대신하지 않습니다. 구간 읽기(REST)를 지원하지 않는 서버는 503 이고,
-  파일 전체를 받는 우회 경로는 없습니다.
+  파일 전체를 받는 우회 경로는 없습니다. 찾은 페이지 위치는 프로세스 안에 기억하며, 60초마다 TIFF
+  첫 블록이 그대로인지 확인하고 바뀌었으면 처음부터 다시 찾습니다.
 - **예전 pickle**: `provision_image_refs` 가 없으면 이미지 ID 만 있으므로 이미지를 보이지 않습니다.
-  다시 적재해야 합니다. 로그에 `has no provision_image_refs` 가 남습니다.
+  다시 적재해야 합니다. ID 가 정수가 아니거나 1보다 작은 쌍도 버립니다. 로그에 `has no provision_image_refs` 가 남습니다.
 - **보존**: 두 계열 모두 기존 캐시 prefix 아래에 저장하므로 72시간 정리 작업 둘(앱의
   `image_cache_purge`, Airflow `minio_purge_image_cache`)이 그대로 지웁니다.
 

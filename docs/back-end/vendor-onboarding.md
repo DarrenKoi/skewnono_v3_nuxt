@@ -118,6 +118,10 @@ HV-SEM 이 마침 겹치는 부분이 많아 하나로 처리할 수 있었을 �
 어댑터 안에서 분기합니다. 동작하는 코드이므로 그대로 두지만 **본보기가 아닙니다.**
 두 계열이 갈라지면 그때 `hitachi/` 를 `cdsem/` · `hvsem/` 으로 쪼갭니다.
 
+`msr_image` 는 예외로 한 `office.py` 가 모든 계열을 다룹니다(2026-12-23). VeritySEM 은 폴더를
+찾는 방법만 다르고 내려받기는 Hitachi 와 같으며, 요청의 `class_name` 자리에 들어온 계열 이름으로
+갈라집니다. 경로 규칙은 `msr_image/amat.py`, TIFF 읽기는 `msr_image/tiff_frames.py` 에 따로 있습니다.
+
 패밀리 단위가 주는 두 번째 이득은 **readiness 를 표현할 수 있다는 점**입니다.
 `amat/office.py` 하나로는 "VeritySEM 은 연계됐고 Provision 은 아직"이라는
 상태를 표현할 수 없어 둘 다 연계된 척하거나 둘 다 막는 것 중 하나밖에 못

@@ -29,7 +29,7 @@ Neither has a cond sidecar.
 import logging
 from collections.abc import Callable, Mapping
 from ftplib import all_errors, error_perm
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import PurePosixPath
 from platform import system
 from typing import Any
@@ -49,9 +49,10 @@ from backend.msr_image import amat
 from backend.msr_image.config import ImageConfig, load_config
 from backend.msr_image.contracts import FetchedImage, ImageLocator
 from backend.msr_image.errors import ImageNotFound, MsrImageError, SourceUnavailable
-from backend.msr_image.ftp_accounts import account_for, ftp_account_lookup, tool_row
+from backend.msr_image.ftp_accounts import account_for, ftp_account_lookup
 from backend.msr_image.paths import cond_path, image_dir
 from backend.msr_image.preview import to_preview
+from backend.msr_image.single_flight import single_flight
 from backend.msr_image.tiff_frames import FrameIndex, PageMissing, TiffError
 from ftp_handler.core import TransferTimeout
 
@@ -165,16 +166,17 @@ def _downloader(cfg: ImageConfig, images_per_connection: int = 1) -> FtpFleetDow
 # ── VeritySEM: which folder holds this run ──────────────────────────────────
 
 
-def _parent_doc(family: str, msr: str) -> dict[str, Any]:
-    """The measurement's own meas_hist document."""
+def _verity_doc(msr: str) -> dict[str, Any]:
+    """What the measurement's own meas_hist document says about its folder."""
     # Lazy: only AMAT images need OpenSearch; Hitachi stays pure FTP.
-    from backend.ebeam._office_meas_hist import AMAT_INDEX, msr_clause, search
+    from backend.ebeam._office_meas_hist import AMAT_INDEX, fetch_hits, msr_clause, text
 
-    body = {"query": {"bool": {"filter": [msr_clause([msr])]}}, "size": 1}
-    hits = search(AMAT_INDEX[family]).search_raw(body).get("hits", {}).get("hits", [])
-    if not hits:
-        raise ImageNotFound(f"no {family} measurement: {msr}")
-    return hits[0].get("_source", {})
+    fields = ("eqp_id", "class_name", "minio_msr")
+    query = {"bool": {"filter": [msr_clause([msr])]}}
+    docs = fetch_hits(AMAT_INDEX["veritysem"], query, 1, source=list(fields))
+    if not docs:
+        raise ImageNotFound(f"no VeritySEM measurement: {msr}")
+    return {field: text(docs[0].get(field)) for field in fields}
 
 
 def _list_paths(cfg: ImageConfig, eqp_ip: str, listing: ListDir) -> list[str]:
@@ -193,22 +195,26 @@ def _list_paths(cfg: ImageConfig, eqp_ip: str, listing: ListDir) -> list[str]:
 # an FTP listing. A failure is not cached (lru_cache keeps returns only).
 @lru_cache(maxsize=1024)
 def _verity_dir(eqp_ip: str, eqp_id: str, output_path: str, msr: str) -> str:
-    doc = _parent_doc("veritysem", msr)
-    if doc.get("eqp_id") != eqp_id:
+    doc = _verity_doc(msr)
+    if doc["eqp_id"] != eqp_id:
         raise ImageNotFound(f"{msr} was not measured on {eqp_id}")
-    row = {"eqp_id": eqp_id, "output_path": output_path}
-    images = amat.verity_images_dir(row, str(doc.get("class_name") or ""))
-    prefix = amat.verity_run_prefix(str(doc.get("minio_msr") or ""))
+    images = amat.verity_images_dir(output_path, doc["class_name"])
+    prefix = amat.verity_run_prefix(doc["minio_msr"])
     listed = _list_paths(load_config(), eqp_ip, ListDir(images, f"{prefix}*"))
     return f"{images}/{amat.pick_run_dir(listed, prefix)}"
 
 
 def _source(eqp_ip: str, class_name: str, msr: str) -> tuple[str, bool]:
-    """``(folder on the tool, whether images there have a cond sidecar)``."""
-    row = tool_row(eqp_ip)
-    if amat.family_of(row) == "veritysem":
-        return _verity_dir(eqp_ip, row["eqp_id"], row.get("output_path") or "", msr), False
-    return image_dir(class_name, msr), True
+    """``(folder on the tool, whether images there have a cond sidecar)``.
+
+    ``class_name`` is the family name for an AMAT tool (amat.resolve_class).
+    """
+    if class_name != "veritysem":
+        return image_dir(class_name, msr), True
+    row = amat.family_row(eqp_ip, "veritysem")
+    where = (eqp_ip, row["eqp_id"], row.get("output_path") or "", msr)
+    # A gallery's first images arrive together; one of them does the lookup.
+    return single_flight(f"verity_dir/{'/'.join(where)}", lambda: _verity_dir(*where)), False
 
 
 # ── Provision: one page out of a wafer TIFF ─────────────────────────────────
@@ -224,6 +230,11 @@ def _frame_index(data_ip: str, path: str) -> FrameIndex:
     return FrameIndex()
 
 
+# (data IP, spreadsheet_path) -> the Images folder that held the last TIFF, so
+# a tool that keeps them in the second place is not asked twice per image.
+_IMAGES_FOLDER: dict[tuple[str, str], str] = {}
+
+
 def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
     account = account_for([row], cfg.ftp_accounts, row["eqp_ip"])
     return FtpClient(
@@ -237,13 +248,15 @@ def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
 
 
 def _fetch_frame(ftp: FtpClient, row: Mapping[str, Any], name: str) -> FetchedImage:
-    tiff, image_id = amat.require_frame(parse_frame_name(name), name)
-    for path in amat.provision_tiff_paths(row, tiff):
-        def read(offset: int, length: int, path: str = path) -> bytes:
-            return ftp.read_range(path, offset, length, deadline=_RANGE_DEADLINE)
-
+    tiff, image_id = amat.require_frame(name)
+    data_ip = amat.provision_data_ip(row)
+    place = (data_ip, row["spreadsheet_path"])
+    paths = amat.provision_tiff_paths(row, tiff)
+    paths.sort(key=lambda path: not path.startswith(_IMAGES_FOLDER.get(place, "\0")))
+    for path in paths:
+        read = partial(ftp.read_range, path, deadline=_RANGE_DEADLINE)
         try:
-            page = _frame_index(row["data_ip"], path).extract(read, image_id)
+            page = _frame_index(data_ip, path).extract(read, image_id)
         except PageMissing as exc:
             raise ImageNotFound(f"{tiff} has no image {image_id}") from exc
         except TiffError as exc:
@@ -252,6 +265,7 @@ def _fetch_frame(ftp: FtpClient, row: Mapping[str, Any], name: str) -> FetchedIm
             if str(exc).startswith("550"):
                 continue  # not in this folder
             raise SourceUnavailable(f"data host refused a range read: {exc}") from exc
+        _IMAGES_FOLDER[place] = path.removesuffix(tiff)
         frame = to_preview(FetchedImage(page, "image/tiff", None))
         if frame.content_type != "image/webp":  # to_preview hands failures back
             raise SourceUnavailable(f"{tiff} image {image_id} could not be converted")
@@ -262,6 +276,9 @@ def _fetch_frame(ftp: FtpClient, row: Mapping[str, Any], name: str) -> FetchedIm
 def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
     """One connection, pages in file order: the page chain is walked once and
     progress is reported from the first page on."""
+    if not names:
+        return  # all cached already, or an old pickle: no reason to log in
+
     def page_order(name: str) -> tuple[str, int]:
         return parse_frame_name(name) or (name, 0)
 
@@ -282,10 +299,10 @@ def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
 
 def list_images(eqp_ip, class_name, msr, _config: ImageConfig | None = None) -> list[str]:
     cfg = _config or load_config()
-    if amat.family_of(tool_row(eqp_ip)) == "provision":
+    if class_name == "provision":
         # The TIFF folder is shared by every wafer; only the measurement file
         # says which pages are this run's.
-        return amat.row_image_names(msr)
+        return amat.row_image_names(eqp_ip, msr)
     directory, _ = _source(eqp_ip, class_name, msr)
     # Listing paths are FULL remote paths (ftp_handler normalizes NLST output
     # to paths RETR accepts). The contract here is BASENAMES — the frontend
@@ -320,8 +337,8 @@ def _image_error(report, img: str) -> str:
 
 def fetch_image(locator: ImageLocator, _config: ImageConfig | None = None) -> FetchedImage:
     cfg = _config or load_config()
-    row = tool_row(locator.eqp_ip)
-    if amat.family_of(row) == "provision":
+    if locator.class_name == "provision":
+        row = amat.family_row(locator.eqp_ip, "provision")
         try:
             with _data_client(cfg, row) as ftp:
                 return _fetch_frame(ftp, row, locator.name)
@@ -355,9 +372,8 @@ def download_all(eqp_ip, class_name, msr, names, on_file: OnFile, concurrency=6,
     reported per image via on_file; the caller (the job worker) writes to
     cache and counts."""
     cfg = _config or load_config()
-    row = tool_row(eqp_ip)
-    if amat.family_of(row) == "provision":
-        _provision_download(cfg, row, names, on_file)
+    if class_name == "provision":
+        _provision_download(cfg, amat.family_row(eqp_ip, "provision"), names, on_file)
         return
     directory, has_cond = _source(eqp_ip, class_name, msr)
     n = max(1, min(concurrency, cfg.ftp_concurrency))
@@ -451,7 +467,7 @@ if __name__ == "__main__":
         for doc in list(by_tool.values())[-3:]:
             try:
                 probe_ip, probe_msr = text(doc.get("eqp_ip")), text(doc.get("msr"))
-                in_file = amat.row_image_names(probe_msr)
+                in_file = amat.row_image_names(probe_ip, probe_msr)
                 if not in_file:
                     print(f"{probe_family}: CHECK -- no image name in the pickle (loaded before the patch?)")
                     continue

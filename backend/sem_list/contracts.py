@@ -2,7 +2,11 @@
 
 from typing import Literal, TypedDict
 
-__all__ = ["HostProbeFields", "PendingToolRow", "SemListRow"]
+__all__ = ["DATA_IP_CONFIRMED", "HostProbeFields", "PendingToolRow", "SemListRow"]
+
+
+# The one ``ip_note`` that makes a Provision data IP usable.
+DATA_IP_CONFIRMED = "data-ip confirmed"
 
 
 class HostProbeFields(TypedDict, total=False):

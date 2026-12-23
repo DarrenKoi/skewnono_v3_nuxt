@@ -22,13 +22,6 @@ def validate_segment(value: str, field: str) -> str:
     return value
 
 
-def validate_locator(class_name: str, msr: str, name: str) -> None:
-    """Validate the three untrusted segments a client sends for an image."""
-    validate_segment(class_name, "class_name")
-    validate_segment(msr, "msr")
-    validate_segment(name, "name")
-
-
 def image_dir(class_name: str, msr: str) -> str:
     return f"{_ROOT}/{class_name}/images/{msr}"
 

@@ -82,10 +82,6 @@ def _served_name(name: str, converted_to: str | None) -> str:
     verbatim, and at home the mock serves SVG bytes under a ``.jpeg`` name, so
     a type-only check would rename a file nobody converted.
     """
-    frame = parse_frame_name(name)
-    if frame is not None:
-        # A Provision frame is WebP from the start: "wafer.tif#12" -> wafer_12.webp
-        return f"{frame[0].rsplit('.', 1)[0]}_{frame[1]}.webp"
     ext = _RENDITION_EXTS.get(converted_to or "")
     if ext is None or name.lower().endswith(ext):
         return name
@@ -104,7 +100,7 @@ def _content_disposition(name: str, kind: str = "inline") -> str:
     audience is Python and curl, so attachment would add browser-behavior
     risk for no gain.
 
-    Both parameter forms are emitted. ``validate_locator`` rejects ``/``,
+    Both parameter forms are emitted. ``validate_segment`` rejects ``/``,
     ``\\`` and control chars but NOT a double quote, so the quoted-string
     form is escaped rather than trusted; and a non-ASCII name cannot ride
     in it at all, because Werkzeug encodes header values as latin-1 and
@@ -152,7 +148,8 @@ def serve_image_route():
     if len(args["name"]) > 256:
         return jsonify({"error": "name too long"}), 400
     cfg = load_config()
-    preview = _wants_preview()
+    # A Provision frame is WebP already, so it has no separate rendition.
+    preview = _wants_preview() and parse_frame_name(args["name"]) is None
     # The content type the preview transform PRODUCED, when it changed one; None
     # on the plain path. Drives the served filename — see _served_name.
     converted_to = None

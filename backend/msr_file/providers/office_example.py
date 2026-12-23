@@ -55,10 +55,11 @@ MIGRATION.md.
 import hashlib
 import logging
 import math
+from numbers import Integral
 from statistics import fmean, pstdev
 from typing import Any
 
-from backend._core.image_naming import frame_name
+from backend._core.image_naming import frame_name, parse_frame_name
 from backend.ebeam._office_meas_hist import (
     ALL_INDICES as _ALL_INDICES,
     MSR_INDICES as _MSR_INDICES,
@@ -321,9 +322,13 @@ def _provision_image_names(rec: dict[str, Any]) -> list[str]:
     for ref in refs:
         if not isinstance(ref, (tuple, list)) or len(ref) != 2:
             continue
-        tiff, image_id = _text(ref[0]), _int_or_none(ref[1])
-        if tiff.lower().endswith((".tif", ".tiff")) and image_id is not None and image_id >= 1:
-            names.append(frame_name(tiff, image_id))
+        tiff, image_id = _text(ref[0]), ref[1]
+        # A real integer only: rounding 1.9 would name another image.
+        if not tiff or isinstance(image_id, bool) or not isinstance(image_id, Integral):
+            continue
+        name = frame_name(tiff, int(image_id))
+        if parse_frame_name(name):  # .tif/.tiff and ID >= 1, as the reader requires
+            names.append(name)
     return names
 
 

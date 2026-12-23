@@ -56,7 +56,12 @@ from backend._runtime.office_redis import (
     redis_client as _redis_client,
 )
 from backend.ebeam._tool_specs import model_to_tool_type
-from backend.sem_list.contracts import HostProbeFields, PendingToolRow, SemListRow
+from backend.sem_list.contracts import (
+    DATA_IP_CONFIRMED,
+    HostProbeFields,
+    PendingToolRow,
+    SemListRow,
+)
 
 logger = logging.getLogger("skewnono.sem_list")
 
@@ -234,7 +239,6 @@ _HOST_KEY_COLUMNS = {
     _VERITY_HOSTS_KEY: {"eqp_id", "output_path", "available", "veridity", "checked_at"},
     _VERITY_VERSION_KEY: {"eqp_ip", "version", "available"},
 }
-_DATA_IP_CONFIRMED = "data-ip confirmed"
 
 # Families whose reachability comes from their own host keys rather than
 # v3_df_sem_avail (user-confirmed 2026-10-23).
@@ -292,7 +296,7 @@ def _provision_frame(
     frame = _family_rows(roster, "provision").merge(hosts, on="eqp_id", how="left").merge(
         versions, on="eqp_ip", how="left"
     )
-    return frame, frame["ip_note"].map(_text_or_blank).eq(_DATA_IP_CONFIRMED).astype(bool)
+    return frame, frame["ip_note"].map(_text_or_blank).eq(DATA_IP_CONFIRMED).astype(bool)
 
 
 def _verity_frame(

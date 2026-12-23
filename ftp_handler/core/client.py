@@ -30,7 +30,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
-from ftplib import FTP, error_perm, error_reply, error_temp
+from ftplib import FTP, error_perm, error_temp
 from io import BytesIO
 
 # Shared NLST normalization lives in core.listing so single-server and fan-out
@@ -452,12 +452,10 @@ class FtpClient:
         buf = bytearray()
         try:
             ftp.voidcmd("TYPE I")
-            # Checked by hand: ftplib passes any non-error reply to REST, and a
-            # stale one would mean reading from the start of the file.
-            reply = ftp.sendcmd(f"REST {offset}")
-            if not reply.startswith("350"):
-                raise error_reply(reply)
-            with ftp.transfercmd(f"RETR {remote_path}") as conn:
+            # ftplib opens the data connection first and sends REST right before
+            # RETR. The order matters: some servers forget the restart point at
+            # any command in between, and would then send the start of the file.
+            with ftp.transfercmd(f"RETR {remote_path}", rest=offset) as conn:
                 while len(buf) < length:
                     _check_deadline(started, deadline, remote_path)
                     chunk = conn.recv(min(64 * 1024, length - len(buf)))
@@ -469,17 +467,25 @@ class FtpClient:
         except BaseException:
             self._discard()
             raise
+        if len(buf) < length:  # end of file: an ordinary finished transfer
+            try:
+                ftp.voidresp()
+            except BaseException:
+                self._discard()
+                raise
+            return bytes(buf)
+        # We hung up on a server that may still be sending. It answers once
+        # (426, or 226 if it was done) or twice (426, then 226); a NOOP shows
+        # which, because its own reply comes last.
         try:
-            ftp.voidresp()
-        except (error_perm, error_temp) as exc:
-            # The server's complaint about our hang-up. A short read has no
-            # hang-up to complain about, so there it is a broken transfer.
-            if len(buf) < length:
-                raise ConnectionError(f"transfer broke off: {exc}") from exc
+            try:
+                ftp.getresp()
+            except (error_perm, error_temp):
+                pass
+            if ftp.sendcmd("NOOP").startswith("226"):
+                ftp.getresp()
         except Exception:
             self._discard()  # out of step; the next call reconnects
-            if len(buf) < length:
-                raise
         return bytes(buf)
 
     def upload(self, remote_path: str, data: bytes) -> None:

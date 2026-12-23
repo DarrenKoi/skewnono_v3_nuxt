@@ -493,10 +493,11 @@ def test_provision_rows_name_their_tiff_and_image_id():
         {"sequence": 3, "mp_image_name 01": "", "provision_image_refs": ()},
         {"sequence": 4, "mp_image_name 01": "4", "provision_image_refs": (("", 4), ("w.tif", 0), (None, 5))},
         {"sequence": 5, "mp_image_name 01": "5"},
+        {"sequence": 6, "provision_image_refs": (("w.tif", 1.9), ("w.tif", float("inf")), ("w.tif", "2"), ("w.tif", True))},
     )
-    assert [r["mp_image_names"] for r in rows] == [["w.tif#1", "w.tif#2"], ["w.tif#3"], [], [], []]
-    assert [r["no_of_mp_image"] for r in rows] == [2, 1, 0, 0, 0]
-    assert rows[0]["mp_image_name_01"] == "w.tif#1"
+    assert [r["mp_image_names"] for r in rows] == [["w.tif#1.webp", "w.tif#2.webp"], ["w.tif#3.webp"], [], [], [], []]
+    assert [r["no_of_mp_image"] for r in rows] == [2, 1, 0, 0, 0, 0]
+    assert rows[0]["mp_image_name_01"] == "w.tif#1.webp"
 
 
 def test_an_old_provision_pickle_shows_no_image_and_says_why(caplog):

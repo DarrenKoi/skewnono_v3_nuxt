@@ -99,7 +99,7 @@ suffix subset and jpeg/tif mix per row are seeded fabrications.
 AMAT IMAGES (2026-12-23). A VeritySEM row names JPEGs. A Provision row names
 pages of one wafer TIFF: the office pickle carries them in
 ``provision_image_refs`` as ``(("wafer.tif", 1), ("wafer.tif", 2))`` -- IDs are
-1-based and run 1..N over the TIFF -- and the contract as "wafer.tif#1". An
+1-based and run 1..N over the TIFF -- and the contract as "wafer.tif#1.webp". An
 office pickle written before that column has only bare IDs and shows no image;
 home always has the column. See ``_with_amat_images``.
 
@@ -863,7 +863,7 @@ def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> lis
 
     VeritySEM records JPEG names only. Provision keeps a wafer in one TIFF and
     records (file name, image ID) with the IDs running 1..N over the wafer
-    (office 확인 2026-12-23), carried as ``wafer.tif#12``. The TIFF's own name
+    (office 확인 2026-12-23), carried as ``wafer.tif#12.webp``. The TIFF's own name
     and how many images a row has are fabricated (OFFICE-VERIFY).
     """
     family = parent["tool_type"] if parent else ""
@@ -1272,9 +1272,9 @@ def _pickle_records(rows: list[MsrFileRow]) -> list[dict[str, Any]]:
         }
         # One numbered column per image, as the office pickle stores them.
         frames = [parse_frame_name(name) for name in row["mp_image_names"]]
-        for index, name in enumerate(row["mp_image_names"], start=1):
+        pairs = zip(row["mp_image_names"], frames, strict=True)
+        for index, (name, frame) in enumerate(pairs, start=1):
             # A Provision column holds the bare image ID (OFFICE-VERIFY).
-            frame = frames[index - 1]
             rec[f"mp_image_name {index:02d}"] = str(frame[1]) if frame else name
         if any(frames):
             rec["provision_image_refs"] = tuple(frames)

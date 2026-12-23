@@ -40,6 +40,7 @@ def roster():
     ftp_accounts._ROSTER.update(rows=[VERITY, PROVISION, HITACHI], at=time.monotonic())
     office._verity_dir.cache_clear()
     office._frame_index.cache_clear()
+    office._IMAGES_FOLDER.clear()
     yield
     ftp_accounts._ROSTER.clear()
 
@@ -49,14 +50,14 @@ def roster():
 
 def test_frame_names_round_trip_and_bare_ids_are_not_frames():
     assert parse_frame_name(frame_name("lot#1 a.TIF", 12)) == ("lot#1 a.TIF", 12)
-    for name in ("12", "#12", "wafer.tif", "wafer.tif#0", "wafer.tif#", "wafer.jpeg#1"):
+    for name in ("12", "#12.webp", "wafer.tif", "wafer.tif#0.webp", "wafer.tif#12", "wafer.jpeg#1.webp"):
         assert parse_frame_name(name) is None, name
 
 
 def test_the_run_folder_is_the_one_sharing_the_kla_timestamp():
     prefix = amat.verity_run_prefix(f"amat_sem/veritysem/raw_msr/2026/11/02/M1/{KLA}")
     assert prefix == "20261102_093339_"
-    images = amat.verity_images_dir(VERITY, "DI/S2/CWE")
+    images = amat.verity_images_dir("/D_Drive/Output", "DI/S2/CWE")
     assert images == "/D_Drive/Output/DI/S2/CWE/Images"
     other = f"{images}/20261102_093340_LOT_12_1"
     assert amat.pick_run_dir([f"{images}/{RUN}", other], prefix) == RUN
@@ -70,7 +71,7 @@ def test_the_run_folder_is_the_one_sharing_the_kla_timestamp():
 @pytest.mark.parametrize("bad", ["", "DI/../..", "/DI", "DI//S2", "DI/S2/"])
 def test_a_class_name_cannot_leave_the_output_folder(bad):
     with pytest.raises(InvalidLocator):
-        amat.verity_images_dir(VERITY, bad)
+        amat.verity_images_dir("/D_Drive/Output", bad)
 
 
 def test_provision_tiff_places():
@@ -80,14 +81,17 @@ def test_provision_tiff_places():
     assert amat.provision_tiff_paths({**PROVISION, "spreadsheet_path": "/p_drive"}, "w.tif") == [
         "/p_drive/Images/w.tif"
     ]
-    with pytest.raises(SourceUnavailable):
-        amat.provision_data_ip({**PROVISION, "ip_note": "tool-ip fallback (no data share)"})
+    for bad in ({"ip_note": "tool-ip fallback (no data share)"}, {"data_ip": "host.example"}):
+        with pytest.raises(SourceUnavailable):
+            amat.provision_data_ip({**PROVISION, **bad})
 
 
 def test_only_amat_tools_escape_the_class_name_check(monkeypatch):
     assert amat.resolve_class("10.0.0.7", "DI/S2/CWE") == "veritysem"
     assert amat.resolve_class("10.0.0.8", "../x") == "provision"
     assert amat.resolve_class("10.0.0.1", "ADI") == "ADI"
+    with pytest.raises(InvalidLocator):
+        amat.resolve_class("10.0.0.1", "provision")
     for ip in ("10.0.0.1", "10.0.0.99"):
         with pytest.raises(InvalidLocator):
             amat.resolve_class(ip, "DI/S2/CWE")
@@ -135,13 +139,13 @@ def verity(monkeypatch):
     doc = {"eqp_id": "VS1", "class_name": "DI/S2/CWE", "minio_msr": f"amat_sem/x/M1/{KLA}"}
     lookups = []
 
-    def parent(family, msr):
-        lookups.append((family, msr))
+    def parent(msr):
+        lookups.append(msr)
         return doc
 
     _Fleet.specs = []
     monkeypatch.setattr(office, "FtpFleetDownloader", _Fleet)
-    monkeypatch.setattr(office, "_parent_doc", parent)
+    monkeypatch.setattr(office, "_verity_doc", parent)
     return SimpleNamespace(doc=doc, lookups=lookups, cfg=office.load_config(ENV))
 
 
@@ -157,7 +161,7 @@ def test_verity_images_come_from_the_run_folder_without_cond(verity):
         concurrency=2, _config=verity.cfg,
     )
     assert seen == {n: (f"{folder}/{n}", None) for n in ("a.jpg", "b.jpeg", "c.jpg")}
-    assert verity.lookups == [("veritysem", "M1")], "one search per run, not per image"
+    assert verity.lookups == ["M1"], "one search per run, not per image"
     assert {(s.host, s.user) for s in _Fleet.specs if s.user} == {("10.0.0.7", "vuser")}
 
 
@@ -214,7 +218,7 @@ def _level(webp: bytes) -> int:
 def test_provision_serves_exactly_the_page_of_the_id(provision):
     for image_id, level in ((3, 170), (1, 10), (2, 90)):
         got = office.fetch_image(
-            ImageLocator("10.0.0.8", "provision", "M1", f"w.tif#{image_id}"), _config=provision.cfg
+            ImageLocator("10.0.0.8", "provision", "M1", f"w.tif#{image_id}.webp"), _config=provision.cfg
         )
         assert got.content_type == "image/webp" and abs(_level(got.data) - level) <= 2
     assert {(c["host"], c["user"], c["password"]) for c in provision.clients} == {
@@ -223,7 +227,7 @@ def test_provision_serves_exactly_the_page_of_the_id(provision):
 
 
 @pytest.mark.parametrize("name, error", [
-    ("w.tif#4", ImageNotFound), ("other.tif#1", ImageNotFound),
+    ("w.tif#4.webp", ImageNotFound), ("other.tif#1.webp", ImageNotFound),
     ("2", InvalidLocator), ("w.tif", InvalidLocator),
 ])
 def test_provision_never_substitutes_another_image(provision, name, error):
@@ -236,7 +240,7 @@ def test_provision_host_trouble_is_unavailable_not_missing(provision):
         provision.error = error
         with pytest.raises(SourceUnavailable):
             office.fetch_image(
-                ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1"), _config=provision.cfg
+                ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1.webp"), _config=provision.cfg
             )
 
 
@@ -244,15 +248,18 @@ def test_provision_job_reports_every_name_once(provision):
     def run():
         seen = []
         office.download_all(
-            "10.0.0.8", "provision", "M1", ["w.tif#3", "7", "w.tif#9", "w.tif#1"],
+            "10.0.0.8", "provision", "M1", ["w.tif#3.webp", "7", "w.tif#9.webp", "w.tif#1.webp"],
             lambda name, fetched, error: seen.append((name, bool(fetched), bool(error))),
             _config=provision.cfg,
         )
         return seen
 
     assert sorted(run()) == [
-        ("7", False, True), ("w.tif#1", True, False), ("w.tif#3", True, False), ("w.tif#9", False, True),
+        ("7", False, True), ("w.tif#1.webp", True, False), ("w.tif#3.webp", True, False), ("w.tif#9.webp", False, True),
     ]
+    logins = len(provision.clients)
+    office.download_all("10.0.0.8", "provision", "M1", [], print, _config=provision.cfg)
+    assert len(provision.clients) == logins, "nothing to fetch, no login"
     provision.error = OSError("down")
     assert len(run()) == 4 and not any(ok for _, ok, _ in run())
 
@@ -285,6 +292,15 @@ def test_an_amat_measurement_lists_and_serves(client, tmp_path, family, kind, ex
     assert (tmp_path / row["eqp_ip"] / family / row["msr"] / names[0]).is_file()
 
 
+def test_provision_names_belong_to_the_tool_that_measured(client):
+    rows = meas_mock.search_meas_hist(tool_type="provision", limit=200)["rows"]
+    other = next(r for r in rows if r["eqp_ip"] != rows[0]["eqp_ip"])
+    r = client.get("/api/msr-images", query_string={
+        "eqp_ip": other["eqp_ip"], "class_name": "x", "msr": rows[0]["msr"],
+    })
+    assert r.status_code == 404
+
+
 def test_a_provision_name_without_its_tiff_is_a_400(client):
     row = meas_mock.search_meas_hist(tool_type="provision", limit=1)["rows"][0]
     r = client.get("/api/msr-image", query_string={
@@ -301,12 +317,12 @@ def test_the_72_hour_sweep_reaches_amat_images(tmp_path):
     from backend.msr_image.contracts import FetchedImage
 
     cache = DiskImageCache(str(tmp_path))
-    old = ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1")
+    old = ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1.webp")
     new = ImageLocator("10.0.0.7", "veritysem", "M1", "a.jpg")
     for locator in (old, new):
         cache.put(locator, FetchedImage(b"x", "image/webp", None))
     stale = time.time() - 73 * 3600
-    os.utime(tmp_path / "10.0.0.8" / "provision" / "M1" / "w.tif#1", (stale, stale))
+    os.utime(tmp_path / "10.0.0.8" / "provision" / "M1" / "w.tif#1.webp", (stale, stale))
     assert load_config({}).ttl_hours == 72
     assert cache.purge(72) == 1
     assert cache.get(old) is None and cache.get(new) is not None

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageSequence
 
+from backend.msr_image import tiff_frames
 from backend.msr_image.tiff_frames import FrameIndex, PageMissing, TiffError
 
 
@@ -87,6 +88,45 @@ def test_bad_files_are_errors_and_the_index_recovers():
     with pytest.raises(TiffError):
         index.extract(_File(data[: len(data) // 2]), 7)
     assert [im.size for im in ImageSequence.Iterator(Image.open(BytesIO(index.extract(_File(data), 7))))]
+
+
+def test_a_missing_page_or_bad_page_keeps_what_was_learned():
+    data, index = _tiff(pages=30, size=(512, 512)), FrameIndex()
+    with pytest.raises(PageMissing):
+        index.extract(_File(data), 31)
+    file = _File(data)
+    index.extract(file, 30)
+    assert len(file.reads) <= 2
+
+
+def test_pages_in_order_cost_two_reads_each():
+    file, index = _File(_tiff(pages=20, size=(512, 512))), FrameIndex()
+    for page in range(1, 21):
+        index.extract(file, page)
+    assert len(file.reads) <= 2 * 20 + 1
+
+
+def test_a_replaced_file_is_walked_again(monkeypatch):
+    """Codex 2026-12-23: a valid page at a remembered offset is no proof that it
+    is still page 2 -- the first block has to be looked at again."""
+    data = bytearray(_tiff(pages=3, dtype="uint8"))
+    index = FrameIndex()
+    before = index.extract(_File(bytes(data)), 2)
+    first, _, third = index._offsets[:3]
+    count = struct.unpack_from("<H", data, first)[0]
+    struct.pack_into("<I", data, first + 2 + 12 * count, third)  # page 1 -> page 3
+    monkeypatch.setattr(tiff_frames, "_TRUST_SECONDS", 0.0)
+    after = index.extract(_File(bytes(data)), 2)
+    assert after == FrameIndex().extract(_File(bytes(data)), 2) != before
+
+
+def test_an_oversized_strip_table_is_refused_before_it_is_read():
+    n = 2_000_000
+    page = struct.pack("<H", 2) + struct.pack("<HHII", 273, 4, n, 8) + struct.pack("<HHII", 279, 4, n, 8)
+    file = _File(b"II" + struct.pack("<HI", 42, 8) + page + b"\0" * 4 + b"\0" * 100)
+    with pytest.raises(TiffError, match="implausible"):
+        FrameIndex().extract(file, 1)
+    assert max(file.reads) < 1_000_000
 
 
 def test_a_looping_page_chain_ends():

@@ -17,10 +17,17 @@ from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 from typing import Any
 
+from backend._core.image_naming import parse_frame_name
 from backend.ebeam._tool_specs import model_to_tool_type
-from backend.msr_image.errors import ImageNotFound, InvalidLocator, SourceUnavailable
+from backend.msr_image.errors import (
+    ImageNotFound,
+    InvalidLocator,
+    InvalidToolIp,
+    SourceUnavailable,
+)
 from backend.msr_image.ftp_accounts import tool_row
-from backend.msr_image.paths import validate_segment
+from backend.msr_image.paths import validate_segment, validate_tool_ip
+from backend.sem_list.contracts import DATA_IP_CONFIRMED
 
 _LOG = logging.getLogger(__name__)
 
@@ -40,7 +47,8 @@ def resolve_class(eqp_ip: str, class_name: str) -> str:
 
     For an AMAT tool that is the family name, so the cache key becomes
     ``{eqp_ip}/{family}/{msr}/{name}`` and nothing the client typed there is
-    used. Every other tool keeps the strict check on the client's value.
+    used. Every other tool keeps the strict check on the client's value, and
+    may not spell a family name there: providers branch on this slot.
     """
     try:
         family = family_of(tool_row(eqp_ip))
@@ -51,32 +59,39 @@ def resolve_class(eqp_ip: str, class_name: str) -> str:
             raise SourceUnavailable("tool roster is unavailable") from exc
         _LOG.warning("msr_image: roster unavailable, treating %s as Hitachi", eqp_ip)
         family = None
-    return family or validate_segment(class_name, "class_name")
+    if family:
+        return family
+    if class_name in FAMILIES:
+        raise InvalidLocator(f"{eqp_ip} is not a {class_name} tool")
+    return validate_segment(class_name, "class_name")
 
 
-def row_image_names(msr: str) -> list[str]:
+def family_row(eqp_ip: str, family: str) -> Mapping[str, Any]:
+    """The sem_list row of an AMAT tool, refused if it is not that family."""
+    row = tool_row(eqp_ip)
+    if family_of(row) != family:
+        raise InvalidToolIp(f"not a {family} tool: {eqp_ip!r}")
+    return row
+
+
+def row_image_names(eqp_ip: str, msr: str) -> list[str]:
     """Every image the measurement's own file names, in measurement order."""
     from backend.msr_file.data import get_msr_file
 
     payload = get_msr_file(msr)
-    if payload is None:
-        raise ImageNotFound(f"no measurement file: {msr}")
+    if payload is None or payload["eqp_ip"] != eqp_ip:
+        raise ImageNotFound(f"no measurement file of {eqp_ip}: {msr}")
     return list(dict.fromkeys(n for row in payload["rows"] for n in row["mp_image_names"]))
 
 
-def _under(root: str, relative: str) -> str:
-    """``root/relative``; ``relative`` may have several segments, all safe."""
-    for part in relative.split("/"):
+def verity_images_dir(output_path: str, class_name: str) -> str:
+    """The folder that holds one sub-folder per run. ``class_name`` may have
+    several segments; each is checked."""
+    if not output_path.startswith("/"):
+        raise SourceUnavailable("the tool has no output_path in sem_list")
+    for part in class_name.split("/"):
         validate_segment(part, "class_name")
-    return f"{root.rstrip('/')}/{relative}"
-
-
-def verity_images_dir(row: Mapping[str, Any], class_name: str) -> str:
-    """The folder that holds one sub-folder per run."""
-    root = row.get("output_path") or ""
-    if not root.startswith("/"):
-        raise SourceUnavailable(f"no output_path for {row['eqp_id']} in sem_list")
-    return f"{_under(root, class_name)}/Images"
+    return f"{output_path.rstrip('/')}/{class_name}/Images"
 
 
 def verity_run_prefix(minio_msr: str) -> str:
@@ -116,13 +131,17 @@ def provision_tiff_paths(row: Mapping[str, Any], tiff: str) -> list[str]:
 
 
 def provision_data_ip(row: Mapping[str, Any]) -> str:
-    if row.get("ip_note") != "data-ip confirmed" or not row.get("data_ip"):
+    if row.get("ip_note") != DATA_IP_CONFIRMED:
         raise SourceUnavailable(f"no confirmed data IP for {row['eqp_id']}")
-    return row["data_ip"]
+    try:
+        return validate_tool_ip((row.get("data_ip") or "").strip())
+    except InvalidToolIp as exc:
+        raise SourceUnavailable(f"bad data IP for {row['eqp_id']} in sem_list") from exc
 
 
-def require_frame(parsed: tuple[str, int] | None, name: str) -> tuple[str, int]:
+def require_frame(name: str) -> tuple[str, int]:
     """An image ID without its TIFF name is refused, never completed."""
+    parsed = parse_frame_name(name)
     if parsed is None:
         raise InvalidLocator(f"not a Provision image (needs TIFF name and ID): {name!r}")
     return parsed

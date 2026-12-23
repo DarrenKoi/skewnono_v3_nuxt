@@ -28,9 +28,6 @@ export const isTiffName = (name: string | null | undefined): boolean =>
 // NEXT TO its siblings must use imageVariantLabels below, which disambiguates
 // within the list — two chips both reading "U" are unclickable-apart.
 export const imageVariantLabel = (name: string, index: number): string => {
-  // A Provision frame is a page of a wafer TIFF ("LOT-12.tif#3"): the stem is
-  // the wafer's, so it says nothing about this image.
-  if (/\.tiff?#\d+$/i.test(name)) return String(index + 1)
   const stem = name.replace(/\.[^.]+$/, '')
   const match = /-([A-Za-z0-9]{1,3})$/.exec(stem)
   return match?.[1] ?? String(index + 1)

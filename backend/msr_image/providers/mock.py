@@ -48,7 +48,7 @@ import hashlib
 from collections.abc import Callable
 
 from backend._core.cond_cursor import FRAME, format_cursor_info
-from backend._core.image_naming import HV_SEM_STEM_SUFFIXES, parse_frame_name
+from backend._core.image_naming import HV_SEM_STEM_SUFFIXES
 from backend.msr_image import amat
 from backend.msr_image.contracts import FetchedImage, ImageLocator
 
@@ -67,7 +67,7 @@ _STEM_SUFFIXES = HV_SEM_STEM_SUFFIXES
 
 def list_images(eqp_ip: str, class_name: str, msr: str) -> list[str]:
     if class_name in amat.FAMILIES:  # what the route sends for an AMAT tool
-        return amat.row_image_names(msr)
+        return amat.row_image_names(eqp_ip, msr)
     count = 3 + _seed(eqp_ip, class_name, msr) % 6  # 3..8 shots
     # Office tools serve JPEG previews alongside TIFF originals (confirmed
     # 2026-07-24) — every 4th shot is a .tif so the frontend's no-preview
@@ -157,7 +157,7 @@ def _frame_webp(locator: ImageLocator, image_id: int) -> bytes:
 def fetch_image(locator: ImageLocator) -> FetchedImage:
     if locator.class_name in amat.FAMILIES:  # neither family has a cond sidecar
         if locator.class_name == "provision":
-            _, image_id = amat.require_frame(parse_frame_name(locator.name), locator.name)
+            _, image_id = amat.require_frame(locator.name)
             return FetchedImage(_frame_webp(locator, image_id), "image/webp", None)
         return FetchedImage(_svg(locator), "image/svg+xml", None)
     # Bytes are always the SVG placeholder, but .tif names carry image/tiff so
