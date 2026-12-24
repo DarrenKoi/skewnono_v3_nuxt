@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SKEWNONO UI 개선 시안</title>
+<meta name="claude:search" content="SKEWNONO 계측 도구 화면의 UI 개선 시안입니다. 공통 기반과 다섯 화면을 1920×1080 크기로 보여 주며, 현재 화면과 제안 화면을 버튼 하나로 바꿔 비교하고 제안 화면은 직접 눌러 볼 수 있습니다. 종이색 바탕의 before/after 디자인 리뷰 페이지입니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="vbar">
+  <b>SKEWNONO UI 개선 시안</b>
+  <nav class="vtabs" id="vtabs" aria-label="시안"></nav>
+  <div class="vctl">
+    <span class="vseg" id="vmode"><button type="button" data-mode="now">현재</button><button type="button" data-mode="new">제안</button></span>
+    <button type="button" class="vbtn" id="vtheme">다크로 보기</button>
+    <button type="button" class="vbtn" id="vfull">전체 화면</button>
+  </div>
+</header>
+<div id="view"></div>
+<div id="tip" role="tooltip"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
