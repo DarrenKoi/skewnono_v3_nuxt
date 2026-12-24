@@ -170,7 +170,7 @@ const { pageCount, pageStart, pageEnd, pagedRows } = usePagedRows(
 )
 
 // Fab/scope rides in the mono eyebrow; the <h1> stays the fixed page name so
-// the header never renames itself per fab (DESIGN.md §7.8).
+// the header never renames itself per fab (DESIGN.md §Cards & Containers, meta-bar).
 const identity = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ') || '—'}`)
 
 const metaStats = computed<MetaBarStat[]>(() => [

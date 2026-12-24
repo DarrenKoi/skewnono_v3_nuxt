@@ -76,7 +76,7 @@ const windows = reactive<Record<HardwareCategory, DayRange>>({
 })
 
 // Section tab is page-scoped state so navigating away and back keeps the last
-// view (DESIGN.md handoff RULE 5). Search and the On/Off filter stay local —
+// view (DESIGN.md §Cards & Containers, meta-bar). Search and the On/Off filter stay local —
 // they're per-visit scratch, not worth persisting.
 const activeService = useState<HardwareServiceKey>('hw-section', () => defaultHardwareService.key)
 const fdcView = useState<'tool' | 'fleet'>('hw-fdc-view', () => 'tool')
@@ -108,7 +108,7 @@ const rows = computed<SemListRow[]>(() => filterRows(allRows.value ?? [], props.
 const onlineCount = computed(() => rows.value.filter(row => row.available === 'On').length)
 
 // Fab/scope rides in the mono eyebrow; the <h1> stays the fixed page name
-// (DESIGN.md §7.8). ON count is read-only — list filtering lives in the rail.
+// (DESIGN.md §Cards & Containers, meta-bar). ON count is read-only — list filtering lives in the rail.
 const identity = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ') || '—'}`)
 
 const metaStats = computed<MetaBarStat[]>(() => [

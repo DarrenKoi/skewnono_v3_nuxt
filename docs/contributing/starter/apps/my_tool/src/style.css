@@ -107,7 +107,7 @@ body {
 button:not(:disabled) { cursor: pointer; }
 
 /* Page container — 1280px, centered. Do not go full-bleed. */
-.sk-page { max-width: 1280px; margin: 0 auto; padding: 32px; display: grid; gap: 24px; }
+.sk-page { box-sizing: border-box; max-width: 1280px; margin: 0 auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
 /* Card — the only elevated surface. One border, one loose shadow, 14px radius. */
 .dashboard-surface {
@@ -154,7 +154,7 @@ button:not(:disabled) { cursor: pointer; }
   border: 1px solid var(--sk-border); border-radius: var(--sk-r-nav);
   background: var(--sk-surface); color: var(--sk-ink);
 }
-.sk-btn:hover { background: var(--sk-muted-surface); }
+.sk-btn:not(.sk-btn--primary):not(:disabled):hover { background: var(--sk-muted-surface); }
 .sk-btn--primary { background: var(--sk-ink); color: var(--sk-ink-fg); border-color: var(--sk-ink); }
 .sk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
