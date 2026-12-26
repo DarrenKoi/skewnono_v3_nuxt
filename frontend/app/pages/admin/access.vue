@@ -113,7 +113,7 @@
               label="제거"
               icon="i-lucide-user-minus"
               :title="`${row.user_id} 예외를 제거할까요?`"
-              description="이 사번은 바로 모든 데이터 접근이 차단됩니다."
+              description="관리자가 아니면 이 사번의 모든 데이터 접근이 바로 차단됩니다."
               :loading="mutating"
               @confirm="onRemove(row.user_id)"
             />
