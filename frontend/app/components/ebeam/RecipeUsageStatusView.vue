@@ -1,36 +1,30 @@
 <template>
-  <div class="space-y-3">
+  <div class="flex h-full min-h-0 flex-col gap-3">
     <EbeamMetaBar
+      flat
       :eyebrow="`${toolLabel} · ${fabs.join(' + ')}`"
       title="Recipe 현황"
       :as-of="bounds.max ?? undefined"
     >
       <template #toggle>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div
-            role="tablist"
-            aria-label="Recipe 현황 탭"
-            class="inline-flex items-center gap-1"
-          >
-            <SkNavPill
-              v-for="tab in TABS"
-              :key="tab.value"
-              :label="tab.label"
-              :icon="tab.icon"
-              :active="activeTab === tab.value"
-              @click="selectTab(tab.value)"
-            />
-          </div>
-          <EbeamDateRangePopover
-            v-model="dateRange"
-            :anchor-date="bounds.max ?? undefined"
-            :min-date="bounds.min ?? undefined"
-            :presets="DATE_PRESETS"
-            trigger-class="h-9 px-3.5 text-sm"
-          />
-        </div>
+        <SkNavPillGroup
+          :model-value="activeTab"
+          :items="TABS"
+          label="Recipe 현황 탭"
+          @update:model-value="selectTab"
+        />
       </template>
     </EbeamMetaBar>
+
+    <div class="flex shrink-0 items-center">
+      <EbeamDateRangePopover
+        v-model="dateRange"
+        :anchor-date="bounds.max ?? undefined"
+        :min-date="bounds.min ?? undefined"
+        :presets="DATE_PRESETS"
+        trigger-class="h-9 px-3.5 text-sm"
+      />
+    </div>
 
     <AppEmptyState
       v-if="error"
@@ -49,49 +43,24 @@
     />
 
     <template v-else>
-      <div class="dashboard-surface flex flex-wrap divide-x divide-(--sk-border) rounded-[var(--sk-r-card)] py-2.5">
-        <div
-          v-for="kpi in kpis"
-          :key="kpi.label"
-          class="flex min-w-[9rem] flex-1 flex-col px-4"
-        >
-          <span
-            class="text-2xl font-semibold leading-tight tabular-nums"
-            :class="kpi.bad ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'"
-          >{{ kpi.value }}</span>
-          <span class="mt-0.5 sk-meta font-semibold">
-            {{ kpi.label }}
-            <span
-              v-if="kpi.sub"
-              class="font-normal tabular-nums"
-            >· {{ kpi.sub }}</span>
-          </span>
-        </div>
+      <div class="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+        <EbeamRecipeStatusKpis :items="kpis" />
+        <section class="dashboard-surface rounded-[var(--sk-r-card)] px-4 pt-2.5">
+          <h2 class="sk-title">
+            일별 추이
+          </h2>
+          <EbeamRecipeUsageDailyChart
+            :points="data.daily"
+            export-name="recipe-usage-daily-trend"
+            class="h-40"
+          />
+        </section>
       </div>
-
-      <UCard class="dashboard-surface">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon
-              name="i-lucide-trending-up"
-              class="h-4 w-4 text-(--sk-ink-muted)"
-            />
-            <h3 class="sk-title">
-              일별 추이
-            </h3>
-            <span class="sk-meta tabular-nums">{{ data.start_date }} ~ {{ data.end_date }}</span>
-          </div>
-        </template>
-        <EbeamRecipeUsageDailyChart
-          :points="data.daily"
-          export-name="recipe-usage-daily-trend"
-          class="h-[280px]"
-        />
-      </UCard>
 
       <!-- @vue-generic {RecipeUsageRankingRow} -->
       <EbeamFailIssueRankingTable
         v-if="activeTab === 'tat'"
+        class="min-h-104 flex-1"
         title="Recipe별 측정 시간"
         search-placeholder="recipe_id / eqp_id 검색…"
         download-label="Excel 다운로드"
@@ -117,6 +86,7 @@
         <!-- @vue-generic {RecipeUsageFailRow} -->
         <EbeamFailIssueRankingTable
           v-else
+          class="min-h-104 flex-1"
           title="Recipe별 Fail"
           search-placeholder="recipe_id / eqp_id 검색…"
           download-label="Excel 다운로드"
@@ -149,6 +119,7 @@
       <!-- @vue-generic {RecipeUsageEquipmentRow} -->
       <EbeamFailIssueRankingTable
         v-else
+        class="min-h-104 flex-1"
         title="장비별 현황"
         search-placeholder="eqp_id / model / recipe 검색…"
         download-label="Excel 다운로드"
@@ -193,7 +164,7 @@
         </template>
       </EbeamFailIssueRankingTable>
 
-      <ul class="list-disc space-y-0.5 rounded-(--sk-r-chip) bg-(--sk-muted-surface) py-2.5 pl-8 pr-4 sk-meta leading-relaxed">
+      <ul class="shrink-0 list-disc space-y-0.5 rounded-(--sk-r-chip) bg-(--sk-muted-surface) py-2.5 pl-8 pr-4 sk-meta leading-relaxed">
         <li>Fail은 정상 종료되지 않았거나 MES가 최종 데이터로 채택하지 않은 작업 수입니다. 사유는 저장되지 않습니다.</li>
         <li>평균 측정 시간은 측정 시간 합을 작업 수로 나눈 값입니다. 종료되지 않은 작업은 0분으로 집계되므로 fail이 많으면 실제보다 낮게 보입니다.</li>
         <li>데이터는 전날까지 반영됩니다. 오늘 작업은 포함되지 않습니다.</li>
@@ -239,6 +210,7 @@ import {
   rankRecipeFails,
   type RecipeUsageFailRow
 } from '~/utils/recipeUsage'
+import type { RecipeStatusSummaryItem } from '~/utils/recipeStatusSummary'
 import { copyTableToClipboard } from '~/utils/tableExport'
 
 const props = defineProps<{
@@ -326,7 +298,7 @@ const dateRange = computed({
 
 const minutes = (value: number) => formatSecondsAsDuration(value * 60)
 
-const kpis = computed(() => {
+const kpis = computed<RecipeStatusSummaryItem[]>(() => {
   const summary = data.value?.summary
   if (!summary) return []
   return [
@@ -339,7 +311,7 @@ const kpis = computed(() => {
       label: 'Fail',
       value: summary.fail_runs.toLocaleString(),
       sub: formatRate(summary.fail_rate, 1),
-      bad: summary.fail_runs > 0
+      tone: summary.fail_runs > 0 ? 'danger' : undefined
     },
     { label: 'Recipe', value: summary.recipe_count.toLocaleString() },
     {
@@ -388,7 +360,7 @@ const recipeTailColumns = computed<TableColumn<RecipeUsageRankingRow>[]>(() => [
 ])
 
 const tatColumns = computed<TableColumn<RecipeUsageRankingRow>[]>(() => [
-  { accessorKey: 'recipe_id', header: 'recipe_id' },
+  { accessorKey: 'recipe_id', header: 'Recipe' },
   { accessorKey: 'runs', header: '작업 수', cell: ({ row }) => row.original.runs.toLocaleString() },
   { accessorKey: 'wafers', header: 'Wafer', cell: ({ row }) => row.original.wafers.toLocaleString() },
   { accessorKey: 'meas_min', header: '총 측정 시간', cell: ({ row }) => minutes(row.original.meas_min) },
@@ -398,7 +370,7 @@ const tatColumns = computed<TableColumn<RecipeUsageRankingRow>[]>(() => [
 ])
 
 const failColumns = computed<TableColumn<RecipeUsageFailRow>[]>(() => [
-  { accessorKey: 'recipe_id', header: 'recipe_id' },
+  { accessorKey: 'recipe_id', header: 'Recipe' },
   { accessorKey: 'fail_runs', header: 'Fail', cell: ({ row }) => row.original.fail_runs.toLocaleString() },
   { accessorKey: 'runs', header: '작업 수', cell: ({ row }) => row.original.runs.toLocaleString() },
   { accessorKey: 'fail_rate_ranked', header: 'Fail 비율' },
@@ -406,9 +378,9 @@ const failColumns = computed<TableColumn<RecipeUsageFailRow>[]>(() => [
 ])
 
 const equipmentColumns = computed<TableColumn<RecipeUsageEquipmentRow>[]>(() => [
-  { accessorKey: 'eqp_id', header: 'eqp_id' },
+  { accessorKey: 'eqp_id', header: '장비 ID' },
   ...(multiFab.value ? [{ accessorKey: 'fab_name', header: 'Fab' }] : []),
-  { accessorKey: 'eqp_model_cd', header: 'Model' },
+  { accessorKey: 'eqp_model_cd', header: '모델' },
   { accessorKey: 'runs', header: '작업 수', cell: ({ row }) => row.original.runs.toLocaleString() },
   { accessorKey: 'wafers', header: 'Wafer', cell: ({ row }) => row.original.wafers.toLocaleString() },
   { accessorKey: 'meas_min', header: '총 측정 시간', cell: ({ row }) => minutes(row.original.meas_min) },

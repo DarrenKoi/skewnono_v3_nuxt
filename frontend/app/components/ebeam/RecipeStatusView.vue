@@ -1,34 +1,19 @@
 <template>
-  <div class="space-y-3">
+  <div class="flex h-full min-h-0 flex-col gap-3">
     <EbeamMetaBar
+      flat
       :eyebrow="`${toolLabel} · ${fabs.join(' + ')}`"
       title="Recipe 현황"
+      :as-of="asOf[activeTab === 'tat' ? 'tat' : 'fail']"
+      cadence="1시간 주기"
     >
       <template #toggle>
-        <div
-          role="tablist"
-          aria-label="Recipe 현황 탭"
-          class="inline-flex items-center gap-1 rounded-lg bg-zinc-100/70 p-1 dark:bg-zinc-800/60"
-        >
-          <button
-            v-for="tab in TABS"
-            :key="tab.value"
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === tab.value"
-            class="inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors"
-            :class="activeTab === tab.value
-              ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:text-zinc-50 dark:ring-zinc-700/80'
-              : 'text-(--sk-ink-muted) hover:text-(--sk-ink)'"
-            @click="selectTab(tab.value)"
-          >
-            <UIcon
-              :name="tab.icon"
-              class="h-4 w-4"
-            />
-            {{ tab.label }}
-          </button>
-        </div>
+        <SkNavPillGroup
+          :model-value="activeTab"
+          :items="TABS"
+          label="Recipe 현황 탭"
+          @update:model-value="selectTab"
+        />
       </template>
     </EbeamMetaBar>
 
@@ -41,16 +26,16 @@
           v-if="activeTab === 'tat'"
           v-model:include-today="includeToday"
           :fabs="fabs"
-          :tool-label="toolLabel"
           :tool-type="recipeTatToolType"
+          @as-of="asOf.tat = $event"
         />
         <EbeamFailIssueView
           v-else
           v-model:include-today="includeToday"
           :fabs="fabs"
-          :tool-label="toolLabel"
           :tool-type="toolType"
           :section="activeTab"
+          @as-of="asOf.fail = $event"
         />
 
         <template #fallback>
@@ -100,6 +85,10 @@ const lastTab = useState<RecipeStatusTab>('recipe-status-tab', () => 'tat')
 // Chart-only display preference. It is shared across the three kept-alive
 // views for this page visit but deliberately resets on reload/re-entry.
 const includeToday = ref(false)
+
+// The anchor date each kept-alive view last loaded. Per source, because the
+// hidden one can still finish a fetch of its own.
+const asOf = reactive<{ tat?: string, fail?: string }>({})
 
 const queryTab = computed(() => {
   const raw = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab

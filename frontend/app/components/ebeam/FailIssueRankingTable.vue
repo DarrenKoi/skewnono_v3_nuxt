@@ -1,29 +1,43 @@
 <template>
-  <div class="dashboard-surface rounded-[var(--sk-r-card)] px-3.5 py-3">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+  <!-- In a bounded flex column the rows scroll inside the card; anywhere else the
+       card simply grows. -->
+  <div class="dashboard-surface flex min-h-0 flex-col rounded-[var(--sk-r-card)]">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2.5">
       <div class="flex flex-wrap items-center gap-2">
-        <h3 class="sk-title">
+        <h2 class="sk-panel-title">
           {{ title }}
-        </h3>
-        <span class="inline-flex h-5 items-center rounded bg-zinc-100 px-1.5 font-mono text-xs tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+        </h2>
+        <span class="font-mono tabular-nums sk-meta">
           {{ filteredRows.length.toLocaleString() }} / {{ rows.length.toLocaleString() }}
         </span>
         <!-- Badges that only one panel needs (e.g. the TAT view's server-side
              row cap) go here rather than becoming another prop. -->
         <slot name="title-extra" />
-        <EbeamRecipeStatusInlineSummary
-          v-if="summaryItems?.length"
-          :items="summaryItems"
-          :anchor-included="summaryAnchorIncluded"
-        />
       </div>
       <div class="flex items-center gap-2">
+        <div
+          v-if="$slots.chart"
+          role="group"
+          aria-label="표시 방식"
+          class="flex gap-1"
+        >
+          <SkNavPill
+            v-for="mode in DISPLAY_MODES"
+            :key="mode.value"
+            size="sm"
+            :label="mode.label"
+            :icon="mode.icon"
+            :active="display === mode.value"
+            @click="display = mode.value"
+          />
+        </div>
         <UInput
           v-model="search"
+          type="search"
           size="xs"
           :placeholder="searchPlaceholder"
           icon="i-lucide-search"
-          class="w-[12rem]"
+          class="w-56"
         />
         <USelect
           v-model="pageSize"
@@ -54,14 +68,41 @@
       </div>
     </div>
 
+    <!-- The chart draws the same rows in the same order. It hides the header
+         that sorts them, so the sort buttons come along. -->
+    <div
+      v-if="showsChart"
+      class="flex min-h-0 flex-1 flex-col border-t border-(--sk-border) px-4 py-2"
+    >
+      <div class="flex shrink-0 items-center gap-1">
+        <span class="mr-2 sk-meta">정렬 기준</span>
+        <UButton
+          v-for="id in sortableIds"
+          :key="id"
+          size="xs"
+          color="neutral"
+          :variant="sorting[0]?.id === id ? 'subtle' : 'ghost'"
+          :trailing-icon="getSortIcon(sorting[0]?.id === id && (sorting[0].desc ? 'desc' : 'asc'))"
+          :aria-pressed="sorting[0]?.id === id"
+          @click="toggleSort(id)"
+        >
+          {{ headerOf(id) }}
+        </UButton>
+      </div>
+      <slot name="chart" />
+    </div>
+
     <UTable
+      v-else
       v-model:sorting="sorting"
-      :columns="columns"
+      class="min-h-0 flex-1 border-t border-(--sk-border)"
+      :columns="tableColumns"
       :data="pagedRows"
-      :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: !!pinLast }"
+      :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
       :meta="meta"
+      :empty="rows.length ? '검색 조건에 맞는 항목이 없습니다.' : '이 기간에 집계된 항목이 없습니다.'"
       sticky="header"
-      :ui="tableUi"
+      :ui="analyticsTableUi"
     >
       <template
         v-for="id in sortableIds"
@@ -80,10 +121,44 @@
         </UButton>
       </template>
 
+      <!-- The sorted column carries its bar, so the ranking is read once. The
+           scale is every row's maximum: a search never stretches the bars. -->
+      <template
+        v-for="id in sortableIds"
+        :key="id"
+        #[`${id}-cell`]="ctx"
+      >
+        <div
+          v-if="sorting[0]?.id === id"
+          class="flex items-center justify-end gap-3"
+        >
+          <span
+            aria-hidden="true"
+            class="h-2.5 flex-1"
+          >
+            <span
+              class="block h-full rounded-r-[3px]"
+              :style="{ width: barWidth(ctx.row.original as T, id), background: sk.series }"
+            />
+          </span>
+          <span class="min-w-20 font-semibold">
+            <slot
+              :name="`${id}-cell`"
+              v-bind="ctx"
+            >{{ cellText(ctx) }}</slot>
+          </span>
+        </div>
+        <slot
+          v-else
+          :name="`${id}-cell`"
+          v-bind="ctx"
+        >
+          {{ cellText(ctx) }}
+        </slot>
+      </template>
+
       <!-- Forward parent-provided cell slots (e.g. #actions-cell) so panels
-           can add per-row controls without widening this component's API.
-           `title-extra` is ours and renders in the header, so it must not be
-           handed to UTable as well. -->
+           can add per-row controls without widening this component's API. -->
       <template
         v-for="(_, name) in tableSlots"
         :key="name"
@@ -96,19 +171,21 @@
       </template>
     </UTable>
 
-    <div class="mt-2 flex items-center justify-between sk-meta">
+    <div
+      v-if="!showsChart"
+      class="flex shrink-0 items-center justify-between border-t border-(--sk-border-soft) px-4 py-1.5 sk-meta"
+    >
       <span class="tabular-nums">
-        Page {{ page }} / {{ pageCount }}
-        <span class="ml-2 text-(--sk-ink-muted)">
-          {{ pageStart }}–{{ pageEnd }} of {{ filteredRows.length.toLocaleString() }}
-        </span>
+        {{ filteredRows.length.toLocaleString() }}개 중 {{ pageStart }}–{{ pageEnd }} · {{ page }} / {{ pageCount }} 페이지
       </span>
+      <span v-if="rows.length">막대는 정렬한 열의 최댓값 기준입니다</span>
       <div class="flex gap-1">
         <UButton
           size="xs"
           color="neutral"
           variant="ghost"
           icon="i-lucide-chevron-left"
+          aria-label="이전 페이지"
           :disabled="page <= 1"
           @click="page -= 1"
         />
@@ -116,7 +193,8 @@
           size="xs"
           color="neutral"
           variant="ghost"
-          trailing-icon="i-lucide-chevron-right"
+          icon="i-lucide-chevron-right"
+          aria-label="다음 페이지"
           :disabled="page >= pageCount"
           @click="page += 1"
         />
@@ -128,8 +206,8 @@
 <script setup lang="ts" generic="T extends object">
 import type { TableColumn } from '@nuxt/ui'
 import type { SortingState, TableMeta } from '@tanstack/vue-table'
-import type { RecipeStatusSummaryItem } from '~/utils/recipeStatusSummary'
 import type { RankingTableState } from '~/utils/rankingTable'
+import { analyticsTableUi } from '~/utils/tableUi'
 
 // Generic ranking table — Align (by eqp_id) and Meas (by recipe) panels
 // share the same pagination/sort/search/Excel machinery and only differ in
@@ -137,8 +215,6 @@ import type { RankingTableState } from '~/utils/rankingTable'
 // FailIssueView focused on layout instead of repeating table boilerplate.
 const props = defineProps<{
   title: string
-  summaryItems?: readonly RecipeStatusSummaryItem[]
-  summaryAnchorIncluded?: boolean
   searchPlaceholder: string
   rows: readonly T[]
   columns: TableColumn<T>[]
@@ -167,12 +243,21 @@ const emit = defineEmits<{
 
 const downloadLabel = computed(() => props.downloadLabel ?? 'Excel')
 
-// `title-extra` is ours and renders in the header, so it must not also be
-// handed to UTable by the passthrough below.
+// `title-extra` and `chart` are ours, and the sortable cells are wrapped with
+// their bar above, so none of them may also reach UTable by the passthrough.
 const slots = useSlots()
-const tableSlots = computed(() =>
-  Object.fromEntries(Object.entries(slots).filter(([name]) => name !== 'title-extra'))
-)
+const tableSlots = computed(() => {
+  const own = new Set(['title-extra', 'chart', ...props.sortableIds.map(id => `${id}-cell`)])
+  return Object.fromEntries(Object.entries(slots).filter(([name]) => !own.has(name)))
+})
+
+const DISPLAY_MODES = [
+  { value: 'table', label: '표', icon: 'i-lucide-table-2' },
+  { value: 'chart', label: '막대 차트', icon: 'i-lucide-bar-chart-horizontal' }
+] as const
+const display = ref<typeof DISPLAY_MODES[number]['value']>('table')
+
+const sk = useChartPalette()
 
 const pageSizeOptions = PAGE_SIZE_OPTIONS
 
@@ -182,18 +267,48 @@ const pageSizeNumber = computed(() => Number.parseInt(pageSize.value, 10))
 const page = ref(1)
 const sorting = ref<SortingState>([{ id: props.defaultSortId, desc: true }])
 
-// 헤더에 배경을 주지 않는 이유는 RecipeTatFleetTable.vue의 같은 블록에 있습니다:
-// sticky 헤더가 이미 테마 surface 위에 앉아 있습니다. 타입은 .sk-label에 맡깁니다.
-const tableUi = {
-  tr: 'transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
-  td: 'py-1.5 px-3 whitespace-nowrap overflow-hidden text-ellipsis tabular-nums sk-value',
-  th: 'py-2 px-3 sk-label'
+const columnId = (column: TableColumn<T>) => String(column.id ?? ('accessorKey' in column ? column.accessorKey : ''))
+const headerOf = (id: string) => props.columns.find(column => columnId(column) === id)?.header
+
+// Numbers right-aligned, and the sorted one wide enough to hold its bar.
+const tableColumns = computed<TableColumn<T>[]>(() => props.columns.map((column) => {
+  const id = columnId(column)
+  if (!props.sortableIds.includes(id)) return column
+  const width = sorting.value[0]?.id === id ? 'w-[32%]' : ''
+  return {
+    ...column,
+    enableSorting: true,
+    meta: { class: { th: `text-right ${width}`, td: 'text-right font-mono tabular-nums' } }
+  } as TableColumn<T>
+}))
+
+const toggleSort = (id: string) => {
+  const current = sorting.value[0]
+  sorting.value = [{ id, desc: current?.id === id ? !current.desc : true }]
+}
+
+type CellContext = { row: { original: unknown }, column: { columnDef: { cell?: unknown } }, getValue: () => unknown }
+const cellText = (ctx: CellContext) => {
+  const { cell } = ctx.column.columnDef
+  return typeof cell === 'function' ? cell(ctx) : ctx.getValue()
 }
 
 const getSortableNumber = (row: T, id: string) => {
   const value = (row as Record<string, unknown>)[id]
   return typeof value === 'number' ? value : 0
 }
+
+// A pinned row (a rate from too few runs) neither sets the scale nor draws a bar.
+const barMax = computed(() => {
+  const id = sorting.value[0]?.id
+  if (!id) return 0
+  const pinned = props.pinLast?.[id]
+  return props.rows.reduce((max, row) => pinned?.(row) ? max : Math.max(max, getSortableNumber(row, id)), 0)
+})
+const barWidth = (row: T, id: string) =>
+  barMax.value > 0 && !props.pinLast?.[id]?.(row)
+    ? `${getSortableNumber(row, id) / barMax.value * 100}%`
+    : '0'
 
 const filteredRows = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -214,6 +329,9 @@ const sortedRows = computed(() => {
     return (av - bv) * dir
   })
 })
+
+// With nothing to draw, the table is what says so.
+const showsChart = computed(() => Boolean(slots.chart) && display.value === 'chart' && sortedRows.value.length > 0)
 
 const { pageCount, pageStart, pageEnd, pagedRows } = usePagedRows(
   sortedRows, pageSizeNumber, page

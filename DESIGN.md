@@ -528,7 +528,7 @@ Two pill groups that answer different questions never share a line without a sep
 
 ### Tables
 
-**`data-table`** (`UTable`, cell classes from `utils/tableUi.ts` through `:ui` — `:meta` carries only `tr`) — sticky header on `--sk-surface`; sort icons with `aria-sort` (UTable adds it only to columns with `enableSorting: true`); numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. In a status column the normal state stays quiet (a dot and its word); only a problem gets a badge, a `--sk-bad-tint` row and the first place in the default order. A sort the user picks wins over that order. The empty state is a message in the `empty` prop or `#empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
+**`data-table`** (`UTable`, cell classes from `utils/tableUi.ts` through `:ui` — `:meta` carries only `tr`) — sticky header on `--sk-surface`; sort icons with `aria-sort` (UTable adds it only to columns with `enableSorting: true`); numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. In a ranking the sorted column draws its own bar, scaled to the largest value of the whole list, so a search never stretches it and no second chart repeats the table. In a status column the normal state stays quiet (a dot and its word); only a problem gets a badge, a `--sk-bad-tint` row and the first place in the default order. A sort the user picks wins over that order. The empty state is a message in the `empty` prop or `#empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
 
 ### Inputs & Forms
 
@@ -589,7 +589,7 @@ Code that does not follow this document yet. Do not copy it.
 
 - **Crimson used as a fill.** `chipClass(active)` (`utils/chipClass.ts`; grep `chipClass(` for its callers around 디바이스 통계) paints active filters crimson on `bg-white` / zinc instead of using `<SkChip>`. Also `CompareCart.vue`, `SavePresetDialog.vue`, `devstat/StepHeading.vue`, `skewvoir/workspace/LeftRail.vue`, `chat/ChatSidebar.vue`, `chat/ChatFeedbackControls.vue`.
 - **The `info` color is NuxtUI's stock blue**, 3.24:1 as badge text on 배너 공지, and has no token.
-- **White / zinc segmented controls.** The tabs on Recipe 현황 and the service row on H/W 관리 still carry their own skin and should wear `.sk-tab`.
+- **White / zinc segmented controls.** The service row on H/W 관리 still carries its own skin and should wear `.sk-tab`.
 - **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
 - **No `aria-sort` on the 디바이스 통계 table**, which sorts outside UTable.

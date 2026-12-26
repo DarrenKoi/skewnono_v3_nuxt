@@ -16,6 +16,8 @@ export interface RecipeStatusSummaryItem {
   label: string
   value: string
   tone?: 'danger'
+  /** A second line that is not a comparison (`작업당`, `전체 12대`). */
+  sub?: string
   delta?: RecipeStatusSummaryDelta
 }
 
@@ -84,7 +86,7 @@ export const resolveRecipeStatusSummaryValue = (
 ): string => pending ? '—' : (value ?? '—')
 
 interface FailSummaryInput {
-  failLabel: 'Align fails' | 'Meas fails'
+  failLabel: 'Align Fail' | 'Meas Fail'
   failCount: string
   totalMeasurements: string
   failRatio: string
@@ -102,16 +104,16 @@ export const buildFailSummaryItems = (
   delta?: RecipeStatusDeltaInput<FailDeltaKey>
 ): RecipeStatusSummaryItem[] => [
   { label: input.failLabel, value: input.failCount, tone: 'danger', ...resolveDelta('failCount', delta) },
-  { label: 'Total measurements', value: input.totalMeasurements, ...resolveDelta('totalMeasurements', delta) },
-  { label: 'Fail ratio', value: input.failRatio, ...resolveDelta('failRatio', delta) }
+  { label: '전체 측정 장수', value: input.totalMeasurements, ...resolveDelta('totalMeasurements', delta) },
+  { label: 'Fail 비율', value: input.failRatio, ...resolveDelta('failRatio', delta) }
 ]
 
 export const buildTatSummaryItems = (
   input: TatSummaryInput,
   delta?: RecipeStatusDeltaInput<TatDeltaKey>
 ): RecipeStatusSummaryItem[] => [
-  { label: 'Total TAT', value: input.totalTat, ...resolveDelta('totalTat', delta) },
-  { label: 'Distinct recipes', value: input.distinctRecipes, ...resolveDelta('distinctRecipes', delta) },
-  { label: 'Total executions', value: input.totalExecutions, ...resolveDelta('totalExecutions', delta) },
-  { label: 'Avg meastime', value: input.avgMeastime, ...resolveDelta('avgMeastime', delta) }
+  { label: '총 TAT', value: input.totalTat, ...resolveDelta('totalTat', delta) },
+  { label: 'Recipe', value: input.distinctRecipes, ...resolveDelta('distinctRecipes', delta) },
+  { label: '측정 수', value: input.totalExecutions, ...resolveDelta('totalExecutions', delta) },
+  { label: '평균 측정 시간', value: input.avgMeastime, ...resolveDelta('avgMeastime', delta) }
 ]

@@ -19,6 +19,11 @@
       class="sk-tab"
       @click="emit('update:modelValue', item.value)"
     >
+      <UIcon
+        v-if="item.icon"
+        :name="item.icon"
+        class="size-4"
+      />
       {{ item.label }}
       <span
         v-if="item.count != null"
@@ -30,7 +35,7 @@
 
 <script setup lang="ts" generic="T extends string">
 const props = defineProps<{
-  items: readonly { value: T, label: string, count?: number }[]
+  items: readonly { value: T, label: string, icon?: string, count?: number }[]
   modelValue: T
   /** Group name for assistive tech, e.g. FDC 보기. */
   label: string

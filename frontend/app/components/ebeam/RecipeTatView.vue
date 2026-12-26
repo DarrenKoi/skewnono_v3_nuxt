@@ -1,58 +1,40 @@
 <template>
-  <div class="space-y-3">
-    <EbeamMetaBar
-      :eyebrow="identity"
-      title="Recipe TAT"
-      :subtitle="metaSubtitle"
-      :as-of="summary?.anchor_date"
-      cadence="1시간 주기"
-    >
-      <template #toggle>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <!-- 뷰 전환은 NAVIGATE 동작이라 SkNavPill(ink fill)입니다. 직접 만든
-               white/zinc 세그먼트 컨트롤은 DESIGN.md가 이름을 대어 금지한
-               패턴이었습니다 — 트레이 배경이 zinc를 종이 위로 끌고 들어옵니다. -->
-          <div class="inline-flex items-center gap-1">
-            <SkNavPill
-              v-for="mode in VIEW_MODES"
-              :key="mode.value"
-              :label="mode.label"
-              :icon="mode.icon"
-              :active="viewMode === mode.value"
-              @click="viewMode = mode.value"
-            />
-          </div>
-          <EbeamDateRangePopover
-            v-model="dateRange"
-            :anchor-date="summary?.anchor_date"
-            trigger-class="h-9 px-3.5 text-sm"
-          />
-          <span
-            v-if="viewMode === 'by-device' && selectedLot"
-            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
-          >
-            <UIcon
-              name="i-lucide-target"
-              class="h-3.5 w-3.5"
-            />
-            {{ selectedLot }}
-          </span>
-        </div>
-      </template>
-
-      <!-- 「데이터 기준」 배지 바로 오른쪽. 세 뷰 모드가 공유하는 표시 설정이라
-           특정 차트 카드가 아니라 헤더가 제자리입니다. 뷰 모드·로딩·빈 상태와
-           무관하게 항상 렌더합니다 — 상태에 따라 사라지면 이 줄의 폭이
-           흔들립니다. -->
-      <template #actions>
+  <div class="flex min-h-0 flex-1 flex-col gap-3">
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <SkNavPill
+        v-for="mode in VIEW_MODES"
+        :key="mode.value"
+        :label="mode.label"
+        :icon="mode.icon"
+        :active="viewMode === mode.value"
+        @click="viewMode = mode.value"
+      />
+      <EbeamDateRangePopover
+        v-model="dateRange"
+        :anchor-date="summary?.anchor_date"
+        trigger-class="ml-1 h-9 px-3.5 text-sm"
+      />
+      <span
+        v-if="viewMode === 'by-device' && selectedLot"
+        class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
+      >
+        <UIcon
+          name="i-lucide-target"
+          class="h-3.5 w-3.5"
+        />
+        {{ selectedLot }}
+      </span>
+      <!-- 세 뷰 모드가 공유하는 표시 설정입니다. 뷰 모드·로딩·빈 상태와 무관하게
+           항상 렌더합니다. -->
+      <UTooltip text="집계가 끝나지 않은 기준일을 일별 차트에 함께 그립니다. 다른 숫자는 바뀌지 않습니다.">
         <USwitch
           v-model="includeToday"
           size="sm"
           label="오늘 데이터"
-          class="shrink-0"
+          class="ml-auto shrink-0"
         />
-      </template>
-    </EbeamMetaBar>
+      </UTooltip>
+    </div>
 
     <!-- Device picker (디바이스별 mode only) -->
     <EbeamAnalyticsDevicePicker
@@ -74,96 +56,63 @@
     />
 
     <!-- 디바이스별 mode without a selection: prompt instead of dashboard -->
-    <div
+    <AppEmptyState
       v-else-if="viewMode === 'by-device' && !selectedLot"
-      class="dashboard-surface rounded-[var(--sk-r-card)] px-6 py-12 text-center"
-    >
-      <UIcon
-        name="i-lucide-mouse-pointer-click"
-        class="mx-auto h-6 w-6 text-(--sk-ink-muted)"
-      />
-      <p class="mt-2 sk-body">
-        디바이스를 선택해주세요
-      </p>
-      <p class="mt-1 sk-meta">
-        위에서 디바이스 칩을 클릭하면 해당 디바이스의 Recipe TAT 정보가 표시됩니다.
-      </p>
-    </div>
+      icon="i-lucide-mouse-pointer-click"
+      title="디바이스를 선택해주세요"
+      description="위에서 디바이스 칩을 클릭하면 해당 디바이스의 Recipe TAT 정보가 표시됩니다."
+    />
 
     <template v-else>
       <!-- Empty / loading state -->
+      <AppEmptyState
+        v-if="error"
+        icon="i-lucide-triangle-alert"
+        title="Recipe TAT 데이터를 불러오지 못했습니다."
+        description="잠시 뒤 다시 시도해 주세요."
+      />
       <AppLoadingState
-        v-if="status === 'pending' && !rankingRows.length"
+        v-else-if="status === 'pending' && !rankingRows.length"
         title="Recipe TAT 데이터를 불러오는 중입니다."
       />
       <AppEmptyState
         v-else-if="!rankingRows.length"
-        title="No measurements in this range"
-        description="Try widening the date range or selecting a different fab."
+        title="이 기간에 측정이 없습니다."
+        description="기간을 넓히거나 다른 fab 을 골라 보세요."
       />
 
       <template v-else>
-        <!-- Charts -->
-        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          <UCard class="dashboard-surface">
-            <template #header>
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <UIcon
-                    name="i-lucide-bar-chart-horizontal"
-                    class="h-4 w-4 text-(--sk-ink-muted)"
-                  />
-                  <h3 class="sk-title">
-                    {{ barChartTitle }}
-                  </h3>
-                  <span
-                    v-if="tableSearch.trim()"
-                    class="sk-meta"
-                  >표 검색 적용됨</span>
-                </div>
-                <USelect
-                  v-model="topNLimitText"
-                  size="xs"
-                  :items="topNOptions"
-                  class="w-[6rem]"
-                />
-              </div>
-            </template>
-            <div
-              ref="barEl"
-              class="h-[400px] w-full"
-            />
-          </UCard>
-
-          <UCard class="dashboard-surface">
-            <template #header>
-              <div class="flex items-center gap-2">
-                <UIcon
-                  name="i-lucide-trending-up"
-                  class="h-4 w-4 text-(--sk-ink-muted)"
-                />
-                <h3 class="sk-title">
-                  Daily TAT trend
-                </h3>
-              </div>
-            </template>
+        <div class="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+          <EbeamRecipeStatusKpis
+            :items="tatSummaryItems"
+            :anchor-included="anchorIncluded"
+          />
+          <section class="dashboard-surface rounded-[var(--sk-r-card)] px-4 pt-2.5">
+            <h2 class="sk-title">
+              일별 총 TAT
+            </h2>
+            <p
+              v-if="!visibleTrendPoints.length"
+              class="sk-meta"
+            >
+              집계가 끝나지 않은 기준일뿐입니다. 오늘 데이터를 켜면 보입니다.
+            </p>
             <div
               ref="trendEl"
-              class="h-[400px] w-full"
+              class="h-40 w-full"
             />
-          </UCard>
+          </section>
         </div>
 
-        <!-- Table. The bar chart above reads this table's sort and its
-             sorted rows, so that view comes back out via update:state rather
-             than being recomputed here. -->
+        <!-- The bar chart reads this table's sort and its sorted rows, so that
+             view comes back out via update:state rather than being recomputed
+             here. -->
         <!-- @vue-generic {RecipeTatRow} -->
         <EbeamFailIssueRankingTable
-          title="Ranked recipes"
-          search-placeholder="Search recipe / class…"
+          class="min-h-104 flex-1"
+          title="Recipe 순위"
+          search-placeholder="recipe 이름, class 검색"
           download-label="Excel 다운로드"
-          :summary-items="tatSummaryItems"
-          :summary-anchor-included="anchorIncluded"
           :rows="rankingRows"
           :columns="columns"
           :sortable-ids="sortableColumnIds"
@@ -174,11 +123,32 @@
           @download="downloadRankingExcel"
           @copy="copyRankingTable"
         >
+          <template #chart>
+            <div class="mt-1 flex shrink-0 items-center gap-2">
+              <h3 class="sk-title">
+                {{ barChartTitle }}
+              </h3>
+              <USelect
+                v-model="topNLimitText"
+                size="xs"
+                :items="topNOptions"
+                aria-label="표시할 recipe 수"
+                class="w-24"
+              />
+            </div>
+            <div class="min-h-0 flex-1 overflow-y-auto">
+              <div
+                ref="barEl"
+                class="w-full"
+                :style="{ height: `${barRows.length * 22 + 48}px` }"
+              />
+            </div>
+          </template>
           <template #title-extra>
             <span
               v-if="rankingLimit && rankingRows.length >= rankingLimit"
               class="font-mono text-xs text-(--sk-warn-ink)"
-            >capped at {{ rankingLimit.toLocaleString() }}</span>
+            >상위 {{ rankingLimit.toLocaleString() }}개까지만 받았습니다</span>
           </template>
           <template #actions-cell="{ row }">
             <EbeamRecipeRowActions
@@ -207,6 +177,9 @@ import {
   type RecipeTatRow,
   type RecipeTatToolType
 } from '~/composables/useRecipeTatApi'
+import { formatRate } from '~/composables/useFailIssueApi'
+import { CHART_AXIS_LABEL } from '~/utils/chartType'
+import { NUMBER_COLUMN } from '~/utils/tableUi'
 import { copyTableToClipboard } from '~/utils/tableExport'
 import {
   buildTatSummaryItems,
@@ -222,13 +195,13 @@ const downloadTable = useTableDownload()
 
 const props = defineProps<{
   fabs: string[]
-  toolLabel: string
   toolType: RecipeTatToolType
 }>()
 
 const includeToday = defineModel<boolean>('includeToday', { required: true })
 
-const identity = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ')}`)
+// The page title sits in the parent; it shows the date this view's data ends on.
+const emit = defineEmits<{ asOf: [date: string | undefined] }>()
 
 const fabSegment = computed(() => buildFabSegment(props.fabs))
 
@@ -238,10 +211,10 @@ const fabSegment = computed(() => buildFabSegment(props.fabs))
 const userDateRange = ref({ start: '', end: '' })
 
 const topNOptions = [
-  { label: 'Top 10', value: '10' },
-  { label: 'Top 20', value: '20' },
-  { label: 'Top 30', value: '30' },
-  { label: 'Top 50', value: '50' }
+  { label: '10개', value: '10' },
+  { label: '20개', value: '20' },
+  { label: '30개', value: '30' },
+  { label: '50개', value: '50' }
 ]
 const topNLimitText = ref('20')
 const topNLimit = computed(() => Number.parseInt(topNLimitText.value, 10))
@@ -257,11 +230,6 @@ const VIEW_MODES = [
 type ViewMode = typeof VIEW_MODES[number]['value']
 
 const viewMode = ref<ViewMode>('summary')
-const metaSubtitle = computed(() => {
-  if (viewMode.value === 'by-device') return 'Recipe별 측정 시간 (TAT) 디바이스별로 분석합니다.'
-  if (viewMode.value === 'by-equipment') return '장비(eqp_id)별 측정 부하와 소요 시간을 비교합니다.'
-  return 'Recipe별 측정 시간 (TAT)을 Fab 기준으로 분석합니다.'
-})
 const selectedLot = ref<string | null>(null)
 
 const {
@@ -289,7 +257,7 @@ const cacheKey = computed(
     + `:${queryParams.value.lotCd ?? '*'}`
 )
 
-const { data, status } = await useAsyncData(
+const { data, status, error } = await useAsyncData(
   () => cacheKey.value,
   async () => {
     const [ranking, summary, daily] = await Promise.all([
@@ -317,11 +285,15 @@ const { data: devicesData } = await useAsyncData(
 
 const deviceList = computed(() => devicesData.value?.devices ?? [])
 const recipeDeviceTitle = (device: RecipeTatDeviceRow) =>
-  `${device.exec_count.toLocaleString()} runs · ${formatSecondsCompact(device.total_meastime)}`
+  `측정 ${device.exec_count.toLocaleString()}회 · ${formatSecondsCompact(device.total_meastime)}`
 
 const rankingRows = computed<RecipeTatRow[]>(() => data.value?.ranking.rows ?? [])
 const rankingLimit = computed(() => data.value?.ranking.limit ?? 0)
 const summary = computed(() => data.value?.summary)
+// Held while the next range loads; dropped when it fails.
+watch([status, () => summary.value?.anchor_date] as const, ([state, date]) => {
+  if (state !== 'pending') emit('asOf', state === 'success' ? date : undefined)
+}, { immediate: true })
 const trendPoints = computed(() => data.value?.daily.points ?? [])
 const visibleTrendPoints = computed(() => filterRecipeStatusTrendPoints(
   trendPoints.value,
@@ -385,11 +357,9 @@ const tatSummaryItems = computed(() => buildTatSummaryItems({
   )
 }, tatDelta.value))
 
-// Daily trend line
+// Daily totals. Bars, not a curve: nothing was measured between two days.
 
-// Shared theme palette so the two TAT charts read as distinct hues while
-// staying theme-aware: bar = palette[0], trend = palette[1].
-const { palette } = useEchartsTheme()
+const sk = useChartPalette()
 
 const trendEl = ref<HTMLDivElement | null>(null)
 
@@ -404,34 +374,27 @@ const trendOption = computed<EChartsOption>(() => ({
       if (!point) return ''
       return [
         `<b>${point.date}</b>`,
-        `Total TAT: ${formatSecondsAsDuration(point.total_meastime)}`,
-        `Executions: ${point.exec_count.toLocaleString()}`
+        `총 TAT: ${formatSecondsAsDuration(point.total_meastime)}`,
+        `측정 수: ${point.exec_count.toLocaleString()}`
       ].join('<br/>')
     }
   },
-  grid: { left: 8, right: 24, top: 12, bottom: 28, containLabel: true },
+  grid: { left: 0, right: 0, top: 12, bottom: 4, containLabel: true },
   xAxis: {
     type: 'category',
-    data: visibleTrendPoints.value.map(p => p.date),
-    axisLabel: {
-      fontSize: 10,
-      interval: Math.max(0, Math.floor(visibleTrendPoints.value.length / 8) - 1)
-    }
+    data: visibleTrendPoints.value.map(p => p.date.slice(5).replace('-', '/')),
+    axisTick: { show: false },
+    axisLabel: { ...CHART_AXIS_LABEL, fontSize: 12, hideOverlap: true }
   },
   yAxis: {
     type: 'value',
-    axisLabel: {
-      fontSize: 10,
-      formatter: (v: number) => formatSecondsCompact(v)
-    }
+    splitNumber: 3,
+    axisLabel: { ...CHART_AXIS_LABEL, fontSize: 12, formatter: (v: number) => formatSecondsCompact(v) }
   },
   series: [{
-    type: 'line',
-    smooth: true,
-    showSymbol: false,
-    itemStyle: { color: palette.value[1] },
-    lineStyle: { color: palette.value[1] },
-    areaStyle: { color: palette.value[1], opacity: 0.18 },
+    type: 'bar',
+    barMaxWidth: 48,
+    itemStyle: { color: sk.value.series, borderRadius: [4, 4, 0, 0] },
     data: visibleTrendPoints.value.map(p => p.total_meastime)
   }]
 }))
@@ -481,9 +444,9 @@ const rankingSearchPredicate = (row: RecipeTatRow, term: string) =>
 // that look broken.
 
 const BAR_METRICS: Record<SortableColumnId, { label: string, format: (v: number) => string }> = {
-  total_meastime: { label: 'total TAT', format: v => formatSecondsCompact(v) },
-  avg_meastime: { label: 'avg meastime', format: v => formatSecondsCompact(v) },
-  meas_counts: { label: 'meas count', format: v => v.toLocaleString() }
+  total_meastime: { label: '총 TAT', format: v => formatSecondsCompact(v) },
+  avg_meastime: { label: '평균 측정 시간', format: v => formatSecondsCompact(v) },
+  meas_counts: { label: '측정 수', format: v => v.toLocaleString() }
 }
 
 const barMetric = computed(() => {
@@ -495,8 +458,8 @@ const barRows = computed(() => sortedRankingRows.value.slice(0, topNLimit.value)
 
 const barChartTitle = computed(() => {
   const descending = sorting.value[0]?.desc ?? true
-  const edge = descending ? 'Top' : 'Bottom'
-  return `${edge} ${topNLimit.value} recipes by ${barMetric.value.label}`
+  const edge = descending ? '상위' : '하위'
+  return `${barMetric.value.label} ${edge} ${barRows.value.length}개`
 })
 
 const barEl = ref<HTMLDivElement | null>(null)
@@ -519,30 +482,31 @@ const barOption = computed<EChartsOption>(() => {
         if (!row) return ''
         return [
           `<b>${row.full_name}</b>`,
-          `Total: ${formatSecondsAsDuration(row.total_meastime)}`,
-          `Executions: ${row.meas_counts.toLocaleString()}`,
-          `Avg: ${formatSecondsAsDuration(Math.round(row.avg_meastime))}`
+          `총 TAT: ${formatSecondsAsDuration(row.total_meastime)}`,
+          `측정 수: ${row.meas_counts.toLocaleString()}`,
+          `평균: ${formatSecondsAsDuration(Math.round(row.avg_meastime))}`
         ].join('<br/>')
       }
     },
-    grid: { left: 8, right: 24, top: 12, bottom: 28, containLabel: true },
+    grid: { left: 8, right: 24, top: 8, bottom: 8, containLabel: true },
     xAxis: {
       type: 'value',
       axisLabel: {
-        fontSize: 10,
+        ...CHART_AXIS_LABEL,
+        fontSize: 12,
         formatter: (v: number) => metric.format(v)
       }
     },
     yAxis: {
       type: 'category',
       data: reversed.map(r => r.full_name),
-      axisLabel: { fontSize: 10 }
+      axisLabel: { ...CHART_AXIS_LABEL, fontSize: 12 }
     },
     series: [{
       type: 'bar',
       data: reversed.map(r => r[metric.id]),
       barMaxWidth: 18,
-      itemStyle: { color: palette.value[0], borderRadius: [0, 4, 4, 0] }
+      itemStyle: { color: sk.value.series, borderRadius: [0, 4, 4, 0] }
     }]
   }
 })
@@ -553,39 +517,49 @@ const totalForShare = computed(
   () => rankingRows.value.reduce((sum, row) => sum + row.total_meastime, 0)
 )
 
+// Share of the whole, and the running share down the total-TAT ranking: how few
+// recipes hold most of the time.
+const cumulativeShare = computed(() => {
+  let sum = 0
+  return new Map([...rankingRows.value]
+    .sort((a, b) => b.total_meastime - a.total_meastime)
+    .map(row => [row.full_name, (sum += row.total_meastime) / totalForShare.value]))
+})
+// It only reads as a running total in that order, with nothing filtered out.
+const inTatOrder = computed(() =>
+  sorting.value[0]?.id === 'total_meastime' && sorting.value[0].desc && !tableSearch.value.trim())
+
 const columns: TableColumn<RecipeTatRow>[] = [
-  { accessorKey: 'rank', header: '#', size: 56 },
-  { accessorKey: 'full_name', header: 'full name', size: 240 },
-  { id: 'actions', header: '', size: 96 },
-  { accessorKey: 'class_name', header: 'class', size: 80 },
-  {
-    accessorKey: 'meas_counts',
-    header: 'meas count',
-    size: 96,
-    cell: ({ row }) => row.original.meas_counts.toLocaleString()
-  },
-  {
-    accessorKey: 'avg_meastime',
-    header: 'avg meastime',
-    size: 120,
-    cell: ({ row }) => formatSecondsAsDuration(Math.round(row.original.avg_meastime))
-  },
+  { accessorKey: 'rank', header: '#', size: 48 },
+  { accessorKey: 'full_name', header: 'Recipe', size: 240 },
   {
     accessorKey: 'total_meastime',
-    header: 'total TAT',
-    size: 140,
+    header: '총 TAT',
     cell: ({ row }) => formatSecondsAsDuration(row.original.total_meastime)
   },
   {
     id: 'share',
-    header: 'share',
-    size: 72,
-    cell: ({ row }) => {
-      const total = totalForShare.value
-      if (!total) return '0.00%'
-      return `${(row.original.total_meastime / total * 100).toFixed(2)}%`
-    }
-  }
+    header: '비중',
+    meta: NUMBER_COLUMN,
+    cell: ({ row }) => formatRate(totalForShare.value ? row.original.total_meastime / totalForShare.value : 0)
+  },
+  {
+    id: 'cumulative',
+    header: '누적',
+    meta: NUMBER_COLUMN,
+    cell: ({ row }) => inTatOrder.value ? formatRate(cumulativeShare.value.get(row.original.full_name) ?? 0, 0) : '–'
+  },
+  {
+    accessorKey: 'meas_counts',
+    header: '측정 수',
+    cell: ({ row }) => row.original.meas_counts.toLocaleString()
+  },
+  {
+    accessorKey: 'avg_meastime',
+    header: '평균 측정 시간',
+    cell: ({ row }) => formatSecondsAsDuration(Math.round(row.original.avg_meastime))
+  },
+  { id: 'actions', header: '', size: 160 }
 ]
 
 const exportFileName = computed(() => {

@@ -1,57 +1,40 @@
 <template>
-  <div class="space-y-3">
-    <EbeamMetaBar
-      :eyebrow="identity"
-      :title="viewTitle"
-      :subtitle="metaSubtitle"
-      :as-of="summary?.anchor_date"
-      cadence="1시간 주기"
-    >
-      <template #toggle>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <!-- 뷰 전환은 NAVIGATE 동작이라 SkNavPill(ink fill)입니다. 직접 만든
-               white/zinc 세그먼트 컨트롤은 DESIGN.md가 이름을 대어 금지한
-               패턴이었습니다 — 트레이 배경이 zinc를 종이 위로 끌고 들어옵니다. -->
-          <div class="inline-flex items-center gap-1">
-            <SkNavPill
-              v-for="mode in VIEW_MODES"
-              :key="mode.value"
-              :label="mode.label"
-              :icon="mode.icon"
-              :active="viewMode === mode.value"
-              @click="viewMode = mode.value"
-            />
-          </div>
-          <EbeamDateRangePopover
-            v-model="dateRange"
-            :anchor-date="summary?.anchor_date"
-            trigger-class="h-9 px-3.5 text-sm"
-          />
-          <span
-            v-if="viewMode === 'by-device' && selectedLot"
-            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
-          >
-            <UIcon
-              name="i-lucide-target"
-              class="h-3.5 w-3.5"
-            />
-            {{ selectedLot }}
-          </span>
-        </div>
-      </template>
-
-      <!-- 「데이터 기준」 배지 바로 오른쪽. 세 뷰 모드가 공유하는 표시 설정이라
-           특정 차트 카드가 아니라 헤더가 제자리입니다. align/meas 카드 헤더에
-           하나씩 두던 것을 여기 한 개로 합쳤습니다. -->
-      <template #actions>
+  <div class="flex min-h-0 flex-1 flex-col gap-3">
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <SkNavPill
+        v-for="mode in VIEW_MODES"
+        :key="mode.value"
+        :label="mode.label"
+        :icon="mode.icon"
+        :active="viewMode === mode.value"
+        @click="viewMode = mode.value"
+      />
+      <EbeamDateRangePopover
+        v-model="dateRange"
+        :anchor-date="summary?.anchor_date"
+        trigger-class="ml-1 h-9 px-3.5 text-sm"
+      />
+      <span
+        v-if="viewMode === 'by-device' && selectedLot"
+        class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
+      >
+        <UIcon
+          name="i-lucide-target"
+          class="h-3.5 w-3.5"
+        />
+        {{ selectedLot }}
+      </span>
+      <!-- 세 뷰 모드가 공유하는 표시 설정입니다. 뷰 모드·로딩·빈 상태와 무관하게
+           항상 렌더합니다. -->
+      <UTooltip text="집계가 끝나지 않은 기준일을 일별 차트에 함께 그립니다. 다른 숫자는 바뀌지 않습니다.">
         <USwitch
           v-model="includeToday"
           size="sm"
           label="오늘 데이터"
-          class="shrink-0"
+          class="ml-auto shrink-0"
         />
-      </template>
-    </EbeamMetaBar>
+      </UTooltip>
+    </div>
 
     <!-- Device picker (디바이스별 mode only) -->
     <EbeamAnalyticsDevicePicker
@@ -74,151 +57,78 @@
     />
 
     <!-- 디바이스별 mode without a selection: prompt -->
-    <div
+    <AppEmptyState
       v-else-if="viewMode === 'by-device' && !selectedLot"
-      class="dashboard-surface rounded-2xl px-6 py-12 text-center"
-    >
-      <UIcon
-        name="i-lucide-mouse-pointer-click"
-        class="mx-auto h-6 w-6 text-(--sk-ink-muted)"
-      />
-      <p class="mt-2 text-sm font-medium text-zinc-700 dark:text-zinc-200">
-        디바이스를 선택해주세요
-      </p>
-      <p class="mt-1 text-xs text-(--sk-ink-muted)">
-        위에서 디바이스 칩을 클릭하면 해당 디바이스의 Fail 이슈 정보가 표시됩니다.
-      </p>
-    </div>
+      icon="i-lucide-mouse-pointer-click"
+      title="디바이스를 선택해주세요"
+      description="위에서 디바이스 칩을 클릭하면 해당 디바이스의 Fail 이슈 정보가 표시됩니다."
+    />
 
     <template v-else>
+      <AppEmptyState
+        v-if="error"
+        icon="i-lucide-triangle-alert"
+        title="Fail 이슈 데이터를 불러오지 못했습니다."
+        description="잠시 뒤 다시 시도해 주세요."
+      />
       <AppLoadingState
-        v-if="status === 'pending' && !alignRows.length && !measRows.length"
+        v-else-if="status === 'pending' && !alignRows.length && !measRows.length"
         title="Fail 이슈 데이터를 불러오는 중입니다."
       />
-      <div
+      <AppEmptyState
         v-else-if="!summary?.total_executions"
-        class="dashboard-surface rounded-2xl px-6 py-12 text-center"
-      >
-        <UIcon
-          name="i-lucide-inbox"
-          class="mx-auto h-6 w-6 text-(--sk-ink-muted)"
-        />
-        <p class="mt-2 text-sm font-medium text-zinc-700 dark:text-zinc-200">
-          No measurements in this range
-        </p>
-        <p class="mt-1 text-xs text-(--sk-ink-muted)">
-          Try widening the date range or selecting a different fab.
-        </p>
-      </div>
+        title="이 기간에 측정이 없습니다."
+        description="기간을 넓히거나 다른 fab 을 골라 보세요."
+      />
 
       <template v-else>
-        <!-- Trend chart for the active aspect -->
-        <UCard
-          v-if="showAlign"
-          class="dashboard-surface rounded-2xl"
-        >
-          <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <UIcon
-                  name="i-lucide-trending-up"
-                  class="h-4 w-4 text-(--sk-ink-muted)"
+        <div class="grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+          <EbeamRecipeStatusKpis
+            :items="showAlign ? alignSummaryItems : measSummaryItems"
+            :anchor-included="anchorIncluded"
+          />
+          <section class="dashboard-surface rounded-[var(--sk-r-card)] px-4 pt-2">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="sk-title">
+                일별 {{ failLabel }}
+              </h2>
+              <div
+                role="group"
+                aria-label="차트 종류"
+                class="flex gap-1"
+              >
+                <SkNavPill
+                  v-for="chartOption in CHART_TYPES"
+                  :key="chartOption.value"
+                  size="sm"
+                  :label="chartOption.label"
+                  :icon="chartOption.icon"
+                  :active="chartType === chartOption.value"
+                  @click="chartType = chartOption.value"
                 />
-                <h3 class="sk-title">
-                  Align fail · daily trend
-                </h3>
-              </div>
-              <div class="flex flex-wrap items-center justify-end gap-3">
-                <div
-                  role="radiogroup"
-                  aria-label="Align fail chart type"
-                  class="inline-flex items-center gap-0.5 rounded-md bg-zinc-100/80 p-0.5 dark:bg-zinc-800/70"
-                >
-                  <button
-                    v-for="chartOption in CHART_TYPES"
-                    :key="chartOption.value"
-                    type="button"
-                    role="radio"
-                    :aria-checked="chartType === chartOption.value"
-                    class="inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-semibold transition-colors"
-                    :class="chartType === chartOption.value
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50'
-                      : 'text-(--sk-ink-muted) hover:text-(--sk-ink)'"
-                    @click="chartType = chartOption.value"
-                  >
-                    <UIcon
-                      :name="chartOption.icon"
-                      class="h-3.5 w-3.5"
-                    />
-                    {{ chartOption.label }}
-                  </button>
-                </div>
               </div>
             </div>
-          </template>
-          <div
-            ref="alignTrendEl"
-            class="h-[400px] w-full"
-          />
-        </UCard>
-
-        <UCard
-          v-if="showMeas"
-          class="dashboard-surface rounded-2xl"
-        >
-          <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <UIcon
-                  name="i-lucide-trending-up"
-                  class="h-4 w-4 text-(--sk-ink-muted)"
-                />
-                <h3 class="sk-title">
-                  Meas fail · daily trend
-                </h3>
-              </div>
-              <div class="flex flex-wrap items-center justify-end gap-3">
-                <div
-                  role="radiogroup"
-                  aria-label="Meas fail chart type"
-                  class="inline-flex items-center gap-0.5 rounded-md bg-zinc-100/80 p-0.5 dark:bg-zinc-800/70"
-                >
-                  <button
-                    v-for="chartOption in CHART_TYPES"
-                    :key="chartOption.value"
-                    type="button"
-                    role="radio"
-                    :aria-checked="chartType === chartOption.value"
-                    class="inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-semibold transition-colors"
-                    :class="chartType === chartOption.value
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50'
-                      : 'text-(--sk-ink-muted) hover:text-(--sk-ink)'"
-                    @click="chartType = chartOption.value"
-                  >
-                    <UIcon
-                      :name="chartOption.icon"
-                      class="h-3.5 w-3.5"
-                    />
-                    {{ chartOption.label }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </template>
-          <div
-            ref="measTrendEl"
-            class="h-[400px] w-full"
-          />
-        </UCard>
+            <p
+              v-if="!visibleTrendPoints.length"
+              class="sk-meta"
+            >
+              집계가 끝나지 않은 기준일뿐입니다. 오늘 데이터를 켜면 보입니다.
+            </p>
+            <div
+              ref="trendEl"
+              class="h-40 w-full"
+            />
+          </section>
+        </div>
 
         <!-- Ranking table for the active aspect -->
         <!-- @vue-generic {FailIssueAlignRow} -->
         <EbeamFailIssueRankingTable
           v-if="showAlign"
-          title="Align fails by recipe"
-          search-placeholder="Search recipe / class"
-          :summary-items="alignSummaryItems"
-          :summary-anchor-included="anchorIncluded"
+          class="min-h-104 flex-1"
+          title="Recipe별 Align Fail"
+          search-placeholder="recipe 이름, class 검색"
+          download-label="Excel 다운로드"
           :rows="alignRows"
           :columns="alignColumns"
           :sortable-ids="alignSortableIds"
@@ -241,10 +151,10 @@
         <!-- @vue-generic {FailIssueMeasRow} -->
         <EbeamFailIssueRankingTable
           v-if="showMeas"
-          title="Meas fails by recipe"
-          search-placeholder="Search recipe / class…"
-          :summary-items="measSummaryItems"
-          :summary-anchor-included="anchorIncluded"
+          class="min-h-104 flex-1"
+          title="Recipe별 Meas Fail"
+          search-placeholder="recipe 이름, class 검색"
+          download-label="Excel 다운로드"
           :rows="measRows"
           :columns="measColumns"
           :sortable-ids="measSortableIds"
@@ -281,6 +191,7 @@ import {
   type FailIssueMeasRow,
   type FailIssueToolType
 } from '~/composables/useFailIssueApi'
+import { CHART_AXIS_LABEL, CHART_LEGEND_LABEL } from '~/utils/chartType'
 import { copyTableToClipboard } from '~/utils/tableExport'
 import {
   buildFailSummaryItems,
@@ -295,7 +206,6 @@ const downloadTable = useTableDownload()
 
 const props = defineProps<{
   fabs: string[]
-  toolLabel: string
   toolType: FailIssueToolType
   // Which failure aspect to render — the merged Recipe 현황 page shows each
   // as its own tab on one shared instance (data + filters survive flips).
@@ -304,14 +214,15 @@ const props = defineProps<{
 
 const includeToday = defineModel<boolean>('includeToday', { required: true })
 
-const sk = useChartPalette()
+// The page title sits in the parent; it shows the date this view's data ends on.
+const emit = defineEmits<{ asOf: [date: string | undefined] }>()
 
-const identity = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ')}`)
+const sk = useChartPalette()
 
 const fabSegment = computed(() => buildFabSegment(props.fabs))
 const showAlign = computed(() => props.section === 'align')
 const showMeas = computed(() => props.section === 'meas')
-const viewTitle = computed(() => props.section === 'align' ? 'Align Fail' : 'Meas Fail')
+const failLabel = computed(() => props.section === 'align' ? 'Align Fail' : 'Meas Fail')
 
 // Empty means "let the server resolve its default window". Computing
 // wall-clock today locally would drift past the mock's ANCHOR_TIME for
@@ -326,22 +237,14 @@ const VIEW_MODES = [
 type ViewMode = typeof VIEW_MODES[number]['value']
 
 const CHART_TYPES = [
-  { value: 'bar', label: 'Bar', icon: 'i-lucide-chart-column' },
-  { value: 'line', label: 'Line', icon: 'i-lucide-chart-no-axes-combined' },
-  { value: 'ratio', label: 'Ratio', icon: 'i-lucide-percent' }
+  { value: 'bar', label: '막대', icon: 'i-lucide-chart-column' },
+  { value: 'line', label: '선', icon: 'i-lucide-chart-no-axes-combined' },
+  { value: 'ratio', label: '비율', icon: 'i-lucide-percent' }
 ] as const
 type ChartType = typeof CHART_TYPES[number]['value']
 
 const viewMode = ref<ViewMode>('summary')
 const chartType = ref<ChartType>('bar')
-const metaSubtitle = computed(() => {
-  const aspect = props.section === 'align' ? 'Align Fail' : 'Measurement Fail'
-  if (viewMode.value === 'by-device') return `${aspect}을 디바이스별로 분석합니다.`
-  if (viewMode.value === 'by-equipment') {
-    return `${aspect}을 장비(eqp_id)별로 비교합니다. 레시피 구성으로 정규화한 지수입니다.`
-  }
-  return `${aspect}을 Fab 기준으로 분석합니다.`
-})
 const selectedLot = ref<string | null>(null)
 
 const {
@@ -367,7 +270,7 @@ const cacheKey = computed(
     + `:${queryParams.value.lotCd ?? '*'}`
 )
 
-const { data, status } = await useAsyncData(
+const { data, status, error } = await useAsyncData(
   () => cacheKey.value,
   async () => {
     const [summary, daily, align, meas] = await Promise.all([
@@ -395,6 +298,10 @@ const { data: devicesData } = await useAsyncData(
 )
 
 const summary = computed(() => data.value?.summary)
+// Held while the next range loads; dropped when it fails.
+watch([status, () => summary.value?.anchor_date] as const, ([state, date]) => {
+  if (state !== 'pending') emit('asOf', state === 'success' ? date : undefined)
+}, { immediate: true })
 const trendPoints = computed(() => data.value?.daily.points ?? [])
 const visibleTrendPoints = computed(() => filterRecipeStatusTrendPoints(
   trendPoints.value,
@@ -405,7 +312,7 @@ const alignRows = computed<FailIssueAlignRow[]>(() => data.value?.align.rows ?? 
 const measRows = computed<FailIssueMeasRow[]>(() => data.value?.meas.rows ?? [])
 const deviceList = computed(() => devicesData.value?.devices ?? [])
 const failDeviceTitle = (device: FailIssueDeviceRow) =>
-  `전체 측정 장수 ${device.exec_count.toLocaleString()} · align fails ${device.align_fail_count} · meas fails ${device.meas_fail_count}`
+  `전체 측정 장수 ${device.exec_count.toLocaleString()} · Align Fail ${device.align_fail_count} · Meas Fail ${device.meas_fail_count}`
 
 // Echo the server-resolved window only inside the getter (vs. mirroring
 // into a ref) so first-load values don't trigger a redundant refetch.
@@ -443,7 +350,7 @@ const failDelta = (section: 'align' | 'meas') => {
 }
 
 const alignSummaryItems = computed(() => buildFailSummaryItems({
-  failLabel: 'Align fails',
+  failLabel: 'Align Fail',
   failCount: resolveRecipeStatusSummaryValue(
     status.value === 'pending',
     summary.value?.align_fail_count.toLocaleString()
@@ -459,7 +366,7 @@ const alignSummaryItems = computed(() => buildFailSummaryItems({
 }, failDelta('align')))
 
 const measSummaryItems = computed(() => buildFailSummaryItems({
-  failLabel: 'Meas fails',
+  failLabel: 'Meas Fail',
   failCount: resolveRecipeStatusSummaryValue(
     status.value === 'pending',
     summary.value?.meas_fail_count.toLocaleString()
@@ -475,14 +382,15 @@ const measSummaryItems = computed(() => buildFailSummaryItems({
 }, failDelta('meas')))
 
 // Trend charts --------------------------------------------------------------
-// One series per chart instead of stacking Align and Meas together. A single
+// One aspect at a time instead of stacking Align and Meas together. A single
 // row can be both an align-fail and a meas-fail, so stacking would
 // mis-represent totals.
 
-const alignTrendEl = ref<HTMLDivElement | null>(null)
-const measTrendEl = ref<HTMLDivElement | null>(null)
+const trendEl = ref<HTMLDivElement | null>(null)
 
-const xAxisDates = computed(() => visibleTrendPoints.value.map(p => p.date))
+const xAxisDates = computed(() => visibleTrendPoints.value.map(p => p.date.slice(5).replace('-', '/')))
+
+const axisLabel = { ...CHART_AXIS_LABEL, fontSize: 12 }
 
 const buildTrendOption = (
   seriesName: string,
@@ -492,7 +400,7 @@ const buildTrendOption = (
 ): EChartsOption => {
   const totalLabel = '전체 측정 장수'
   const isRatio = chartType.value === 'ratio'
-  const ratioSeriesName = `${seriesName} ratio`
+  const ratioSeriesName = `${seriesName} 비율`
   const ratioValues = values.map((value, index) => {
     const total = baseline[index] ?? 0
     return total > 0 ? value / total * 100 : 0
@@ -520,39 +428,22 @@ const buildTrendOption = (
     },
     legend: {
       data: isRatio ? [ratioSeriesName] : [seriesName, totalLabel],
-      bottom: 0,
-      textStyle: { fontSize: 10 }
+      top: 0,
+      itemHeight: 10,
+      textStyle: { ...CHART_LEGEND_LABEL, fontSize: 12 }
     },
-    grid: { left: 8, right: 16, top: 12, bottom: 32, containLabel: true },
+    grid: { left: 0, right: 0, top: 30, bottom: 4, containLabel: true },
     xAxis: {
       type: 'category',
       data: xAxisDates.value,
-      axisLabel: {
-        fontSize: 10,
-        interval: Math.max(0, Math.floor(xAxisDates.value.length / 8) - 1)
-      }
+      axisTick: { show: false },
+      axisLabel: { ...axisLabel, hideOverlap: true }
     },
     yAxis: isRatio
-      ? {
-          type: 'value',
-          name: 'Fail rate',
-          nameTextStyle: { fontSize: 10 },
-          axisLabel: { fontSize: 10, formatter: '{value}%' }
-        }
+      ? { type: 'value', splitNumber: 3, axisLabel: { ...axisLabel, formatter: '{value}%' } }
       : [
-          {
-            type: 'value',
-            name: 'Fails',
-            nameTextStyle: { fontSize: 10 },
-            axisLabel: { fontSize: 10 }
-          },
-          {
-            type: 'value',
-            name: '측정 장수',
-            nameTextStyle: { fontSize: 10 },
-            axisLabel: { fontSize: 10 },
-            splitLine: { show: false }
-          }
+          { type: 'value', splitNumber: 3, minInterval: 1, name: 'Fail', nameTextStyle: { fontSize: 12 }, axisLabel },
+          { type: 'value', splitNumber: 3, name: '측정 장수', nameTextStyle: { fontSize: 12 }, axisLabel, splitLine: { show: false } }
         ],
     series: isRatio
       ? [{
@@ -572,7 +463,7 @@ const buildTrendOption = (
                 type: 'bar',
                 data: values,
                 itemStyle: { color, borderRadius: [4, 4, 0, 0] },
-                barMaxWidth: 14,
+                barMaxWidth: 24,
                 yAxisIndex: 0
               }
             : {
@@ -599,24 +490,14 @@ const buildTrendOption = (
   }
 }
 
-const alignTrendOption = computed<EChartsOption>(() =>
-  buildTrendOption(
-    'Align fails',
-    visibleTrendPoints.value.map(p => p.align_fail_count),
-    sk.value.series,
-    visibleTrendPoints.value.map(p => p.exec_count)
-  ))
+const trendOption = computed<EChartsOption>(() => buildTrendOption(
+  failLabel.value,
+  visibleTrendPoints.value.map(p => showAlign.value ? p.align_fail_count : p.meas_fail_count),
+  showAlign.value ? sk.value.series : sk.value.brand,
+  visibleTrendPoints.value.map(p => p.exec_count)
+))
 
-const measTrendOption = computed<EChartsOption>(() =>
-  buildTrendOption(
-    'Meas fails',
-    visibleTrendPoints.value.map(p => p.meas_fail_count),
-    sk.value.brand,
-    visibleTrendPoints.value.map(p => p.exec_count)
-  ))
-
-useEchart(alignTrendEl, alignTrendOption)
-useEchart(measTrendEl, measTrendOption)
+useEchart(trendEl, trendOption)
 
 // Ranking table configs -----------------------------------------------------
 
@@ -635,58 +516,21 @@ const measSearchPredicate = (row: FailIssueMeasRow, q: string) =>
 
 const alignColumns: TableColumn<FailIssueAlignRow>[] = [
   { accessorKey: 'rank', header: '#', size: 48 },
-  { accessorKey: 'full_name', header: 'full name', size: 220 },
-  { id: 'actions', header: '', size: 96 },
-  { accessorKey: 'class_name', header: 'class', size: 70 },
-  {
-    accessorKey: 'exec_count',
-    header: 'runs',
-    size: 80,
-    cell: ({ row }) => row.original.exec_count.toLocaleString()
-  },
-  {
-    accessorKey: 'align_fail_count',
-    header: 'fails',
-    size: 80,
-    cell: ({ row }) => row.original.align_fail_count.toLocaleString()
-  },
-  {
-    accessorKey: 'align_fail_rate',
-    header: 'rate',
-    size: 80,
-    cell: ({ row }) => formatRate(row.original.align_fail_rate)
-  }
+  { accessorKey: 'full_name', header: 'Recipe', size: 240 },
+  { accessorKey: 'align_fail_count', header: 'Fail', cell: ({ row }) => row.original.align_fail_count.toLocaleString() },
+  { accessorKey: 'align_fail_rate', header: 'Fail 비율', cell: ({ row }) => formatRate(row.original.align_fail_rate) },
+  { accessorKey: 'exec_count', header: '측정 장수', cell: ({ row }) => row.original.exec_count.toLocaleString() },
+  { id: 'actions', header: '', size: 160 }
 ]
 
 const measColumns: TableColumn<FailIssueMeasRow>[] = [
   { accessorKey: 'rank', header: '#', size: 48 },
-  { accessorKey: 'full_name', header: 'full name', size: 220 },
-  { id: 'actions', header: '', size: 96 },
-  { accessorKey: 'class_name', header: 'class', size: 70 },
-  {
-    accessorKey: 'exec_count',
-    header: 'runs',
-    size: 80,
-    cell: ({ row }) => row.original.exec_count.toLocaleString()
-  },
-  {
-    accessorKey: 'meas_fail_count',
-    header: 'fails',
-    size: 80,
-    cell: ({ row }) => row.original.meas_fail_count.toLocaleString()
-  },
-  {
-    accessorKey: 'meas_fail_rate',
-    header: 'rate',
-    size: 80,
-    cell: ({ row }) => formatRate(row.original.meas_fail_rate)
-  },
-  {
-    accessorKey: 'avg_fail_ratio',
-    header: 'avg ratio',
-    size: 90,
-    cell: ({ row }) => formatPercent(row.original.avg_fail_ratio)
-  }
+  { accessorKey: 'full_name', header: 'Recipe', size: 240 },
+  { accessorKey: 'meas_fail_count', header: 'Fail', cell: ({ row }) => row.original.meas_fail_count.toLocaleString() },
+  { accessorKey: 'meas_fail_rate', header: 'Fail 비율', cell: ({ row }) => formatRate(row.original.meas_fail_rate) },
+  { accessorKey: 'avg_fail_ratio', header: '평균 실패 비율', cell: ({ row }) => formatPercent(row.original.avg_fail_ratio) },
+  { accessorKey: 'exec_count', header: '측정 장수', cell: ({ row }) => row.original.exec_count.toLocaleString() },
+  { id: 'actions', header: '', size: 160 }
 ]
 
 // Excel downloads -----------------------------------------------------------

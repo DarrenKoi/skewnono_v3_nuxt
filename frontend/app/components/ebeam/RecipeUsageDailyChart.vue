@@ -39,16 +39,17 @@ const tooltip = (params: unknown) => {
 const option = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: tooltip },
   legend: { top: 0, textStyle: CHART_LEGEND_LABEL },
-  grid: { left: 8, right: 8, top: 36, bottom: 8, containLabel: true },
+  grid: { left: 0, right: 0, top: 30, bottom: 4, containLabel: true },
   xAxis: {
     type: 'category',
-    data: props.points.map(point => point.date.slice(5)),
+    data: props.points.map(point => point.date.slice(5).replace('-', '/')),
     axisLabel: CHART_AXIS_LABEL
   },
   yAxis: [
-    { type: 'value', minInterval: 1, axisLabel: CHART_AXIS_LABEL },
+    { type: 'value', splitNumber: 3, minInterval: 1, axisLabel: CHART_AXIS_LABEL },
     {
       type: 'value',
+      splitNumber: 3,
       splitLine: { show: false },
       axisLabel: { ...CHART_AXIS_LABEL, formatter: (minutes: number) => formatSecondsCompact(minutes * 60) }
     }

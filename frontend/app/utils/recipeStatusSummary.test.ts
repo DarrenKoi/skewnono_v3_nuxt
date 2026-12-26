@@ -12,27 +12,27 @@ import {
 
 test('buildFailSummaryItems keeps the agreed labels and order', () => {
   assert.deepEqual(buildFailSummaryItems({
-    failLabel: 'Align fails',
+    failLabel: 'Align Fail',
     failCount: '12',
     totalMeasurements: '345',
     failRatio: '3.48%'
   }), [
-    { label: 'Align fails', value: '12', tone: 'danger' },
-    { label: 'Total measurements', value: '345' },
-    { label: 'Fail ratio', value: '3.48%' }
+    { label: 'Align Fail', value: '12', tone: 'danger' },
+    { label: '전체 측정 장수', value: '345' },
+    { label: 'Fail 비율', value: '3.48%' }
   ])
 })
 
 test('buildFailSummaryItems supports the Meas fail label', () => {
   assert.deepEqual(buildFailSummaryItems({
-    failLabel: 'Meas fails',
+    failLabel: 'Meas Fail',
     failCount: '7',
     totalMeasurements: '210',
     failRatio: '3.33%'
   }), [
-    { label: 'Meas fails', value: '7', tone: 'danger' },
-    { label: 'Total measurements', value: '210' },
-    { label: 'Fail ratio', value: '3.33%' }
+    { label: 'Meas Fail', value: '7', tone: 'danger' },
+    { label: '전체 측정 장수', value: '210' },
+    { label: 'Fail 비율', value: '3.33%' }
   ])
 })
 
@@ -43,10 +43,10 @@ test('buildTatSummaryItems keeps the agreed labels and order', () => {
     totalExecutions: '678',
     avgMeastime: '5s'
   }), [
-    { label: 'Total TAT', value: '1h 02m 03s' },
-    { label: 'Distinct recipes', value: '45' },
-    { label: 'Total executions', value: '678' },
-    { label: 'Avg meastime', value: '5s' }
+    { label: '총 TAT', value: '1h 02m 03s' },
+    { label: 'Recipe', value: '45' },
+    { label: '측정 수', value: '678' },
+    { label: '평균 측정 시간', value: '5s' }
   ])
 })
 
@@ -66,7 +66,7 @@ test('resolveRecipeStatusSummaryValue keeps unavailable values masked', () => {
 
 const tatInput = { totalTat: '1h', distinctRecipes: '45', totalExecutions: '678', avgMeastime: '5s' }
 const failInput = {
-  failLabel: 'Align fails' as const,
+  failLabel: 'Align Fail' as const,
   failCount: '12',
   totalMeasurements: '345',
   failRatio: '3.48%'
