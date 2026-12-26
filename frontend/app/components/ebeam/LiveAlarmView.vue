@@ -2,8 +2,8 @@
 // Shared view for the 라이브 알람 board, one per tool type. Same shape as the
 // other Ebeam*View components: the page files stay thin wrappers that only
 // resolve the fab and sync navigation state.
-import { boardCounts, distinctLotCount, formatElapsed, filterEvents, groupMeasEvents, scopeGroups } from '~/utils/liveAlarm'
-import type { AlarmFilter } from '~/utils/liveAlarm'
+import { boardCounts, distinctLotCount, formatElapsed, filterEvents, groupMeasEvents, inScope, scopeGroups, KIND_LABEL } from '~/utils/liveAlarm'
+import type { AlarmFilter, ScopeGroup } from '~/utils/liveAlarm'
 import { buildFabSegment } from '~/utils/fab'
 
 const props = defineProps<{
@@ -30,59 +30,62 @@ const scope = computed(() => scopeGroups(events.value))
 
 const filter = useLiveAlarmFilter()
 
-const FILTERS: { value: AlarmFilter, label: string, icon: string }[] = [
-  { value: 'all', label: '전부 보기', icon: 'i-lucide-layers' },
-  { value: 'align', label: 'Align Fail만', icon: 'i-lucide-crosshair' },
-  { value: 'meas', label: '측정 실패만', icon: 'i-lucide-image-off' }
-]
-const FILTER_ORDER: AlarmFilter[] = FILTERS.map(f => f.value)
+const chips = computed<{ value: AlarmFilter, label: string, count: number }[]>(() => [
+  { value: 'all', label: '전체', count: events.value.length },
+  { value: 'align', label: KIND_LABEL.align, count: counts.value.align },
+  { value: 'meas', label: KIND_LABEL.meas, count: counts.value.meas }
+])
 
-// The flat list, used by 'all' and 'align'. 'meas' renders groups instead, so
-// this stays empty there rather than carrying a list nothing reads.
-const visibleEvents = computed(() =>
-  filter.value === 'meas' ? [] : filterEvents(events.value, filter.value)
-)
-const measGroups = computed(() =>
-  filter.value === 'meas' ? groupMeasEvents(events.value) : []
-)
+// The 사건 범위 group the board is narrowed to. It replaces the kind filter
+// while it is on rather than stacking with it: a group counts both kinds, so
+// the two together could leave a group saying 5건 beside an empty board. The
+// stored kind is untouched and comes back when the group is dropped.
+const picked = ref<Pick<ScopeGroup, 'key' | 'label'> | null>(null)
+const pickKind = (value: AlarmFilter) => {
+  picked.value = null
+  filter.value = value
+}
+// The scope chip goes away with the click that clears it, so focus moves to the
+// kind that is back in force.
+const kindChips = ref<HTMLElement | null>(null)
+const clearScope = async () => {
+  picked.value = null
+  await nextTick()
+  kindChips.value?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
+}
+const pickScope = (group: ScopeGroup) => {
+  if (picked.value?.key === group.key) return void (picked.value = null)
+  // Two fabs can share a recipe name, so the chip says which one this is.
+  const fab = multiFab.value && group.fabNames.length === 1 ? `${group.fabNames[0]} · ` : ''
+  picked.value = { key: group.key, label: `${fab}${group.label}` }
+}
+
+const grouped = computed(() => !picked.value && filter.value === 'meas')
+
+// The flat list. 'meas' renders groups instead, so this stays empty there
+// rather than carrying a list nothing reads.
+const visibleEvents = computed(() => {
+  const key = picked.value?.key
+  if (key) return events.value.filter(event => inScope(event, key))
+  return grouped.value ? [] : filterEvents(events.value, filter.value)
+})
+const measGroups = computed(() => grouped.value ? groupMeasEvents(events.value) : [])
 const hasRows = computed(() => visibleEvents.value.length > 0 || measGroups.value.length > 0)
+
+const boardEl = ref<HTMLElement | null>(null)
+watch([filter, picked], () => boardEl.value?.scrollTo(0, 0))
 
 // Per-mode, because "이 팹은 조용하다" and "이 필터에 해당하는 것이 없다" are
 // different facts and a single sentence can only claim one of them.
-const emptyMessage = computed(() => ({
-  all: '최근 20분간 알람이 없습니다.',
-  align: '최근 20분간 Align 실패가 없습니다.',
-  meas: '최근 20분간 측정 실패가 없습니다.'
-}[filter.value]))
-
-// Roving tabindex, mirroring TimeSeries.vue's lens switch: arrow keys move the
-// selection and take focus with it, so the strip is one tab stop, not three.
-const filterTabsEl = ref<HTMLElement | null>(null)
-const tabId = (value: AlarmFilter) => `live-alarm-filter-${value}`
-
-// One stable id shared by all three tabs' aria-controls, rather than one that
-// varies with the selected filter: the board underneath is a single region
-// that changes content, not three separate panels, so the two unselected tabs
-// would otherwise point at an id nothing claims.
-const PANEL_ID = 'live-alarm-board'
-
-const onFilterKeydown = (event: KeyboardEvent): void => {
-  const current = FILTER_ORDER.indexOf(filter.value)
-  let next = current
-
-  if (event.key === 'ArrowLeft') next = (current - 1 + FILTER_ORDER.length) % FILTER_ORDER.length
-  else if (event.key === 'ArrowRight') next = (current + 1) % FILTER_ORDER.length
-  else if (event.key === 'Home') next = 0
-  else if (event.key === 'End') next = FILTER_ORDER.length - 1
-  else return
-
-  event.preventDefault()
-  const target = FILTER_ORDER[next] ?? 'all'
-  filter.value = target
-  nextTick(() => {
-    filterTabsEl.value?.querySelector<HTMLButtonElement>(`#${tabId(target)}`)?.focus()
-  })
-}
+const emptyMessage = computed(() => {
+  if (picked.value) return `최근 20분간 ${picked.value.label} 알람이 더 이상 없습니다.`
+  if (feedStatus.value === 'stale') return '받은 알람 가운데 표시할 것이 없습니다.'
+  return {
+    all: '최근 20분간 알람이 없습니다.',
+    align: '최근 20분간 Align 실패가 없습니다.',
+    meas: '최근 20분간 측정 실패가 없습니다.'
+  }[filter.value]
+})
 
 const eyebrow = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ')}`)
 
@@ -91,12 +94,16 @@ const eyebrow = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ')}`
 // identically without it.
 const sinceLastPoll = computed(() => {
   if (!fetchedAt.value) return '갱신 기록 없음'
+  // The clock advances with each answered poll, so an elapsed label would
+  // freeze at "방금" exactly while nothing is arriving.
+  if (error.value || feedStatus.value === 'stale') return `마지막 수신 ${fetchedAt.value.slice(11, 16)}`
   return `${formatElapsed(Date.now() + serverOffsetMs.value - Date.parse(fetchedAt.value))} 갱신`
 })
 
 // False until the first successful poll: the badge shows "연결 중" instead of
 // "수신 중", so it never contradicts a "연결 불안정" error during startup.
 const status = computed(() => {
+  if (error.value) return { color: 'warning' as const, label: '연결 불안정' }
   if (!hasLoaded.value) return { color: 'neutral' as const, label: '연결 중' }
   return {
     live: { color: 'success' as const, label: '수신 중' },
@@ -105,14 +112,21 @@ const status = computed(() => {
   }[feedStatus.value]
 })
 
-// Alarm counts split by kind, plus the lot count — the alarm count alone reads
-// the same whether one lot tripped four tools or four unrelated lots each
-// tripped one, and those are different problems.
-const metaStats = computed(() => [
-  { key: 'align', value: counts.value.align, label: 'Align Fail', tone: 'bad' as const },
-  { key: 'meas', value: counts.value.meas, label: '측정 실패', tone: 'warn' as const },
-  { key: 'lots', value: distinctLotCount(events.value), label: '관련 lot', tone: 'neutral' as const }
-])
+// A multi-facility board is `stale` as soon as one facility is, and fetched_at
+// is the oldest of them (null when one has no record). The rows may be current
+// for the rest, so this says what may be missing, not that nothing arrives.
+const staleMessage = computed(() => fetchedAt.value
+  ? `수신이 늦어지고 있습니다. ${fetchedAt.value.slice(11, 16)} 이후의 알람은 일부 빠져 있을 수 있습니다.`
+  : '수신 이력을 확인할 수 없는 설비군이 있습니다. 일부 알람이 빠져 있을 수 있습니다.'
+)
+
+// The alarm count alone reads the same whether one lot tripped four tools or
+// four unrelated lots each tripped one, and those are different problems. The
+// counts by kind sit on the chips.
+const metaStats = computed(() => !hasLoaded.value || feedStatus.value === 'not_configured'
+  ? []
+  : [{ key: 'lots', value: distinctLotCount(events.value), label: '관련 lot' }]
+)
 
 useHead({
   title: computed(() =>
@@ -125,65 +139,15 @@ useHead({
 
 <template>
   <div
-    class="space-y-3"
+    class="flex h-full min-h-0 flex-col gap-3"
     @click="markSeen"
   >
     <EbeamMetaBar
+      flat
       :eyebrow="eyebrow"
       title="라이브 알람"
-      subtitle="최근 20분간 발생한 Align 실패 · 측정 실패"
       :stats="metaStats"
     >
-      <!-- Hidden on uncollected fabs: every mode renders the same "not
-           collected" sentence there, so the control would offer a choice that
-           does nothing — see TimeSeries.vue's lensTabsVisible for the
-           precedent.
-
-           These are the board's MAIN tabs, so they ride in the meta bar's
-           #toggle slot in the same segmented skin every other toggle in the
-           app uses (Recipe 현황, 장비 상태 sub-tabs, device-statistics fab
-           picker). That replaces the standalone "보기" card, which spent a
-           whole row of the page on a three-way switch.
-
-           Hand-rolled rather than <SkNavPill>, because that component
-           hardcodes `aria-pressed` — a toggle-button semantic invalid on
-           `role="tab"` — and these are real tabs wired to the board below via
-           aria-controls/aria-labelledby with roving-tabindex arrow keys. -->
-      <template
-        v-if="feedStatus !== 'not_configured'"
-        #toggle
-      >
-        <div
-          ref="filterTabsEl"
-          role="tablist"
-          aria-label="알람 종류 필터"
-          class="inline-flex items-center gap-1 rounded-lg bg-zinc-100/70 p-1 dark:bg-zinc-800/60"
-          @keydown="onFilterKeydown"
-        >
-          <button
-            v-for="option in FILTERS"
-            :id="tabId(option.value)"
-            :key="option.value"
-            type="button"
-            role="tab"
-            :tabindex="filter === option.value ? 0 : -1"
-            :aria-selected="filter === option.value"
-            :aria-controls="PANEL_ID"
-            class="inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors"
-            :class="filter === option.value
-              ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:text-zinc-50 dark:ring-zinc-700/80'
-              : 'text-(--sk-ink-muted) hover:text-(--sk-ink)'"
-            @click="filter = option.value"
-          >
-            <UIcon
-              :name="option.icon"
-              class="h-4 w-4"
-            />
-            {{ option.label }}
-          </button>
-        </div>
-      </template>
-
       <template #actions>
         <UBadge
           :color="status.color"
@@ -191,11 +155,10 @@ useHead({
         >
           {{ status.label }}
         </UBadge>
-        <EbeamDataFreshness
-          label="피드"
-          :as-of="sinceLastPoll"
-          cadence="15초 주기"
-        />
+        <span
+          v-if="hasLoaded && feedStatus !== 'not_configured'"
+          class="whitespace-nowrap sk-meta"
+        >최근 20분 · {{ sinceLastPoll }} · 15초 주기</span>
       </template>
     </EbeamMetaBar>
 
@@ -203,94 +166,194 @@ useHead({
       v-if="error"
       color="error"
       variant="subtle"
-      :description="error"
+      class="shrink-0"
+      :description="hasLoaded ? `${error}. 아래는 마지막으로 받은 목록입니다.` : error"
+    />
+    <UAlert
+      v-if="hasLoaded && feedStatus === 'stale'"
+      color="warning"
+      variant="subtle"
+      class="shrink-0"
+      icon="i-lucide-triangle-alert"
+      :description="staleMessage"
     />
 
-    <!-- `Date.now()` is read at render, and a poll replaces `events`, so the
-         clock advances once per poll — the same cadence the rows below use. -->
-    <LiveAlarmScopePanel
-      v-if="feedStatus !== 'not_configured' && events.length > 0"
-      :scope="scope"
-      :server-now="Date.now() + serverOffsetMs"
-      :multi-fab="multiFab"
-    />
-
-    <!-- The tablist is conditional, so the panel only claims to be its
-         tabpanel while a tab actually exists — a dangling aria-labelledby is
-         worse than no relationship at all. The id stays unconditional. -->
+    <!-- Every mode renders the same "not collected" sentence on such a fab, so
+         the chips and the rail would offer choices that do nothing. -->
     <div
-      :id="PANEL_ID"
-      class="dashboard-surface overflow-hidden rounded-[var(--sk-r-card)]"
-      :role="feedStatus !== 'not_configured' ? 'tabpanel' : undefined"
-      :aria-labelledby="feedStatus !== 'not_configured' ? tabId(filter) : undefined"
+      v-if="feedStatus === 'not_configured'"
+      class="dashboard-surface rounded-[var(--sk-r-card)]"
     >
-      <p
-        v-if="feedStatus === 'not_configured'"
-        class="px-4 py-10 text-center sk-body text-(--sk-ink-muted)"
-      >
+      <p class="px-4 py-10 text-center sk-body text-(--sk-ink-muted)">
         {{ fabs.join(' + ') }} 팹은 아직 라이브 알람 수집 대상이 아닙니다.
-      </p>
-
-      <template v-else-if="hasRows">
-        <LiveAlarmRow
-          v-for="event in visibleEvents"
-          :key="event.id"
-          :event="event"
-          :server-offset-ms="serverOffsetMs"
-          :is-new="highlightSet.has(event.id)"
-          :tool-slug="toolType"
-          :fab-segment="fabSegment"
-          :fab-badge="multiFab ? event.fab_name : ''"
-        />
-        <LiveAlarmMeasGroup
-          v-for="group in measGroups"
-          :key="group.key"
-          :group="group"
-          :server-offset-ms="serverOffsetMs"
-          :highlight-ids="highlightIds"
-          :tool-slug="toolType"
-          :fab-segment="fabSegment"
-          :fab-badge="multiFab ? (group.events[0]?.fab_name ?? '') : ''"
-        />
-      </template>
-
-      <AppLoadingState
-        v-else-if="!hasLoaded"
-        variant="inline"
-        title="라이브 알람 피드를 불러오는 중입니다."
-      />
-
-      <p
-        v-else
-        class="px-4 py-10 text-center sk-body text-(--sk-ink-muted)"
-      >
-        {{ emptyMessage }}
       </p>
     </div>
 
-    <!-- Reported outside the board, not as a row: these alarms belong to no
-         fab, so placing them in this fab's list would be a guess. The count
-         is FACILITY-wide (one office call serves every fab in a fac), which
-         the wording has to say — sibling fabs all show the same number, and
-         "이 팹에서" would be a claim the number cannot support. -->
-    <p
-      v-if="unmatchedCount > 0"
-      class="sk-meta"
-    >
-      장비 목록에 없어 팹을 특정할 수 없는 알람이 이 설비군 피드에
-      {{ unmatchedCount }}건 있습니다.
-    </p>
+    <AppLoadingState
+      v-else-if="!hasLoaded"
+      title="라이브 알람 피드를 불러오는 중입니다."
+    />
 
-    <!-- Partial-config footnote: selected fabs the server has no office
-         adapter for yet. Distinct from the unmatched-count paragraph above —
-         that one is alarms with no fab; this one is fabs with no alarms at
-         all, silently missing from the merged board otherwise. -->
-    <p
-      v-if="notConfiguredFabs.length"
-      class="sk-meta"
-    >
-      {{ notConfiguredFabs.join(', ') }} 팹은 아직 라이브 알람 수집 대상이
-      아니라 이 보드에 포함되지 않습니다.
-    </p>
+    <template v-else>
+      <div
+        ref="kindChips"
+        role="group"
+        aria-label="알람 종류 필터"
+        class="flex shrink-0 flex-wrap items-center gap-1.5"
+      >
+        <SkChip
+          v-for="chip in chips"
+          :key="chip.value"
+          :label="chip.label"
+          :count="chip.count"
+          :active="!picked && filter === chip.value"
+          @click="pickKind(chip.value)"
+        />
+        <SkChip
+          v-if="picked"
+          class="ml-3"
+          icon="i-lucide-x"
+          :label="`${picked.label} 만`"
+          :count="visibleEvents.length"
+          active
+          @click="clearScope"
+        />
+      </div>
+
+      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_372px] gap-3">
+        <div
+          ref="boardEl"
+          class="dashboard-surface overflow-y-auto rounded-[var(--sk-r-card)]"
+        >
+          <table
+            v-if="hasRows"
+            class="w-full table-fixed text-left [&_td]:px-3 [&_td]:py-0.5"
+          >
+            <thead class="sticky top-0 z-10 bg-(--sk-surface) shadow-[inset_0_-1px_0_var(--sk-border)]">
+              <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-3 [&>th]:py-2 [&>th]:font-semibold">
+                <th
+                  scope="col"
+                  class="w-24"
+                >
+                  발생
+                </th>
+                <th
+                  scope="col"
+                  class="w-26"
+                >
+                  유형
+                </th>
+                <th
+                  scope="col"
+                  class="w-38"
+                >
+                  장비
+                </th>
+                <th
+                  scope="col"
+                  class="w-64"
+                >
+                  Recipe
+                </th>
+                <th scope="col">
+                  알람
+                </th>
+                <th
+                  scope="col"
+                  class="w-28"
+                >
+                  Lot · FOUP
+                </th>
+                <th
+                  scope="col"
+                  class="w-22"
+                >
+                  등급
+                </th>
+                <th
+                  scope="col"
+                  class="w-30"
+                >
+                  <span class="sr-only">정렬 이미지</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <LiveAlarmRow
+                v-for="event in visibleEvents"
+                :key="event.id"
+                :event="event"
+                :server-offset-ms="serverOffsetMs"
+                :is-new="highlightSet.has(event.id)"
+                :tool-slug="toolType"
+                :fab-segment="fabSegment"
+                :fab-badge="multiFab ? event.fab_name : ''"
+              />
+              <LiveAlarmMeasGroup
+                v-for="group in measGroups"
+                :key="group.key"
+                :group="group"
+                :server-offset-ms="serverOffsetMs"
+                :highlight-ids="highlightIds"
+                :tool-slug="toolType"
+                :fab-segment="fabSegment"
+                :fab-badge="multiFab ? (group.events[0]?.fab_name ?? '') : ''"
+              />
+            </tbody>
+          </table>
+
+          <div
+            v-else
+            class="flex flex-col items-center gap-3 px-4 py-12"
+          >
+            <p class="sk-body text-(--sk-ink-muted)">
+              {{ emptyMessage }}
+            </p>
+            <UButton
+              v-if="events.length"
+              color="neutral"
+              variant="outline"
+              label="전체 보기"
+              @click="pickKind('all')"
+            />
+          </div>
+        </div>
+
+        <!-- `Date.now()` is read at render, and a poll replaces `events`, so the
+             clock advances once per poll — the same cadence the rows use. -->
+        <LiveAlarmScopePanel
+          :scope="scope"
+          :server-now="Date.now() + serverOffsetMs"
+          :multi-fab="multiFab"
+          :picked="picked?.key"
+          @pick="pickScope"
+        />
+      </div>
+
+      <!-- Reported outside the board, not as a row: these alarms belong to no
+           fab, so placing them in this fab's list would be a guess. The count
+           is FACILITY-wide (one office call serves every fab in a fac), which
+           the wording has to say — sibling fabs all show the same number, and
+           "이 팹에서" would be a claim the number cannot support. -->
+      <p
+        v-if="unmatchedCount > 0"
+        class="shrink-0 sk-meta"
+      >
+        장비 목록에 없어 팹을 특정할 수 없는 알람이 이 설비군 피드에
+        {{ unmatchedCount }}건 있습니다.
+      </p>
+
+      <!-- Partial-config footnote: selected fabs the server has no office
+           adapter for yet. Distinct from the unmatched-count paragraph above —
+           that one is alarms with no fab; this one is fabs with no alarms at
+           all, silently missing from the merged board otherwise. -->
+      <p
+        v-if="notConfiguredFabs.length"
+        class="shrink-0 sk-meta"
+      >
+        {{ notConfiguredFabs.join(', ') }} 팹은 아직 라이브 알람 수집 대상이
+        아니라 이 보드에 포함되지 않습니다.
+      </p>
+    </template>
   </div>
 </template>

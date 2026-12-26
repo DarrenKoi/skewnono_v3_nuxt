@@ -589,7 +589,7 @@ Code that does not follow this document yet. Do not copy it.
 
 - **Crimson used as a fill.** `chipClass(active)` (`utils/chipClass.ts`; grep `chipClass(` for its callers around 디바이스 통계) paints active filters crimson on `bg-white` / zinc instead of using `<SkChip>`. Also `CompareCart.vue`, `SavePresetDialog.vue`, `devstat/StepHeading.vue`, `skewvoir/workspace/LeftRail.vue`, `chat/ChatSidebar.vue`, `chat/ChatFeedbackControls.vue`.
 - **The `info` color is NuxtUI's stock blue**, 3.24:1 as badge text on 배너 공지, and has no token.
-- **White / zinc segmented controls.** The tabs on Recipe 현황 and 라이브 알람 and the service row on H/W 관리 still carry their own skin and should wear `.sk-tab`.
+- **White / zinc segmented controls.** The tabs on Recipe 현황 and the service row on H/W 관리 still carry their own skin and should wear `.sk-tab`.
 - **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
 - **No `aria-sort` on the 디바이스 통계 table**, which sorts outside UTable.

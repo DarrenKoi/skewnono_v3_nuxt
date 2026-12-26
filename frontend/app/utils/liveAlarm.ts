@@ -206,7 +206,20 @@ export interface ScopeGroups {
   omitted: { blankRecipe: number, blankLot: number }
 }
 
-type ScopeField = 'recipe_id' | 'eqp_id' | 'lot_id'
+const SCOPE_FIELDS = { recipe: 'recipe_id', tool: 'eqp_id', lot: 'lot_id' } as const
+type ScopeAxis = keyof typeof SCOPE_FIELDS
+
+// The ScopeGroup.key this event falls under on one axis, null when the field is
+// blank. Grouping and filtering both go through here, so a picked group and the
+// rows it leaves on the board cannot disagree.
+const scopeKey = (event: LiveAlarmEvent, axis: ScopeAxis): string | null => {
+  const label = event[SCOPE_FIELDS[axis]]
+  if (!label) return null
+  return axis === 'recipe' ? `recipe:${event.fab_name}:${label}` : `${axis}:${label}`
+}
+
+export const inScope = (event: LiveAlarmEvent, key: string): boolean =>
+  (Object.keys(SCOPE_FIELDS) as ScopeAxis[]).some(axis => scopeKey(event, axis) === key)
 
 const distinctSorted = (values: string[]): string[] =>
   [...new Set(values.filter(Boolean))].sort()
@@ -232,27 +245,24 @@ const summarizeScope = (key: string, label: string, events: LiveAlarmEvent[]): S
   }
 }
 
-// Buckets by `field` (and by fab too when `perFab`), keeps only the groups
-// that reach across 2+ of `span`, and ranks them by that reach. Blank labels
-// are skipped here and counted by the caller.
+// Buckets along one axis, keeps only the groups that reach across 2+ of `span`,
+// and ranks them by that reach. Blank labels are skipped here and counted by
+// the caller.
 const scopeAxis = (
   events: LiveAlarmEvent[],
-  axis: string,
-  field: ScopeField,
-  span: 'toolCount' | 'recipeCount',
-  perFab = false
+  axis: ScopeAxis,
+  span: 'toolCount' | 'recipeCount'
 ): ScopeGroup[] => {
   const buckets = new Map<string, LiveAlarmEvent[]>()
   for (const event of events) {
-    const label = event[field]
-    if (!label) continue
-    const key = perFab ? `${axis}:${event.fab_name}:${label}` : `${axis}:${label}`
+    const key = scopeKey(event, axis)
+    if (!key) continue
     const bucket = buckets.get(key)
     if (bucket) bucket.push(event)
     else buckets.set(key, [event])
   }
   return [...buckets.entries()]
-    .map(([key, bucket]) => summarizeScope(key, bucket[0]?.[field] ?? '', bucket))
+    .map(([key, bucket]) => summarizeScope(key, bucket[0]?.[SCOPE_FIELDS[axis]] ?? '', bucket))
     .filter(group => group[span] >= 2)
     // The key is the last tiebreak because two fabs can share a label.
     .sort((a, b) =>
@@ -268,9 +278,9 @@ const scopeAxis = (
 // not depend on which alarm it raised, and `kinds` reports the split. That is
 // why this does not go through groupMeasEvents, which is meas-only by design.
 export const scopeGroups = (events: LiveAlarmEvent[]): ScopeGroups => ({
-  recipeAcrossTools: scopeAxis(events, 'recipe', 'recipe_id', 'toolCount', true),
-  toolAcrossRecipes: scopeAxis(events, 'tool', 'eqp_id', 'recipeCount'),
-  lotAcrossTools: scopeAxis(events, 'lot', 'lot_id', 'toolCount'),
+  recipeAcrossTools: scopeAxis(events, 'recipe', 'toolCount'),
+  toolAcrossRecipes: scopeAxis(events, 'tool', 'recipeCount'),
+  lotAcrossTools: scopeAxis(events, 'lot', 'toolCount'),
   omitted: {
     blankRecipe: events.filter(e => !e.recipe_id).length,
     blankLot: events.filter(e => !e.lot_id).length

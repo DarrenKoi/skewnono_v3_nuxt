@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 사건 범위: the same 20-minute board, read along three axes instead of by
-// time. Render-only — every number comes from scopeGroups() in the parent, so
-// this adds no request and no state, and nothing here is clickable.
+// time. Every number comes from scopeGroups() in the parent; a click asks the
+// parent to keep only that group's alarms on the board.
 import { formatElapsed } from '~/utils/liveAlarm'
 import type { ScopeGroup, ScopeGroups } from '~/utils/liveAlarm'
 
@@ -13,9 +13,11 @@ const props = defineProps<{
   // More than one fab is selected, so a recipe or lot row has to say which fab
   // it belongs to — the same recipe name in two fabs is two recipes.
   multiFab?: boolean
+  // ScopeGroup.key of the group the board is narrowed to.
+  picked?: string
 }>()
 
-const MAX_ROWS = 3
+defineEmits<{ pick: [group: ScopeGroup] }>()
 
 // The counts line leads with what the axis reaches ACROSS. A lot row would
 // otherwise read "lot 1" every time, so it reports recipes in that slot.
@@ -25,27 +27,26 @@ const columns = computed(() => [
     title: '한 recipe · 여러 장비',
     groups: props.scope.recipeAcrossTools,
     fabBadge: true,
-    counts: (g: ScopeGroup) => `장비 ${g.toolCount} · lot ${g.lotCount} · ${g.eventCount}건`
+    counts: (g: ScopeGroup) => `장비 ${g.toolCount} · lot ${g.lotCount}`
   },
   {
     key: 'tool',
     title: '한 장비 · 여러 recipe',
     groups: props.scope.toolAcrossRecipes,
     fabBadge: false,
-    counts: (g: ScopeGroup) => `recipe ${g.recipeCount} · lot ${g.lotCount} · ${g.eventCount}건`
+    counts: (g: ScopeGroup) => `recipe ${g.recipeCount} · lot ${g.lotCount}`
   },
   {
     key: 'lot',
     title: '한 lot · 여러 장비',
     groups: props.scope.lotAcrossTools,
     fabBadge: true,
-    counts: (g: ScopeGroup) => `장비 ${g.toolCount} · recipe ${g.recipeCount} · ${g.eventCount}건`
+    counts: (g: ScopeGroup) => `장비 ${g.toolCount} · recipe ${g.recipeCount}`
   }
-].map(column => ({
-  ...column,
-  shown: column.groups.slice(0, MAX_ROWS),
-  more: Math.max(0, column.groups.length - MAX_ROWS)
-})))
+])
+
+const alids = (g: ScopeGroup): string =>
+  Object.entries(g.alids).map(([alid, count]) => `${alid}×${count}`).join(' ')
 
 const span = (g: ScopeGroup): string => {
   const minutes = Math.floor((g.lastEpoch - g.firstEpoch) / 60)
@@ -61,97 +62,71 @@ const omittedNote = computed(() => {
     blankRecipe > 0 ? `recipe 없는 알람 ${blankRecipe}건` : '',
     blankLot > 0 ? `lot 없는 알람 ${blankLot}건` : ''
   ].filter(Boolean)
-  return parts.length ? `${parts.join(' · ')}은 해당 열에서 제외했습니다` : ''
+  return parts.length ? `${parts.join(' · ')}은 해당 묶음에서 뺐습니다.` : ''
 })
 </script>
 
 <template>
-  <section class="dashboard-surface rounded-[var(--sk-r-card)] px-4 py-3">
-    <h3 class="sk-panel-title">
-      사건 범위
-    </h3>
+  <section class="dashboard-surface flex min-h-0 flex-col rounded-[var(--sk-r-card)]">
+    <header class="flex shrink-0 items-baseline justify-between border-b border-(--sk-border) px-4 py-2.5">
+      <h2 class="sk-panel-title">
+        사건 범위
+      </h2>
+      <span class="sk-meta">최근 20분 전체 기준</span>
+    </header>
 
-    <div class="mt-3 grid grid-cols-3 gap-x-6">
+    <div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
       <div
         v-for="column in columns"
         :key="column.key"
-        class="min-w-0"
       >
-        <p class="sk-title">
+        <p class="flex items-baseline justify-between sk-title">
           {{ column.title }}
+          <span
+            v-if="!column.groups.length"
+            class="sk-meta"
+          >해당 없음</span>
         </p>
 
-        <p
-          v-if="!column.groups.length"
-          class="mt-2 sk-meta"
-        >
-          해당 없음
-        </p>
-
-        <ul
-          v-else
-          class="mt-1"
-        >
+        <ul class="mt-1.5 space-y-1.5">
           <li
-            v-for="group in column.shown"
+            v-for="group in column.groups"
             :key="group.key"
-            class="border-b border-default py-2 last:border-b-0"
           >
-            <p class="flex items-center gap-1.5">
-              <span class="truncate font-mono text-sm font-semibold text-(--sk-ink)">{{ group.label }}</span>
-              <template v-if="multiFab && column.fabBadge">
+            <button
+              type="button"
+              class="block w-full rounded-(--sk-r-chip) border px-3 py-1.5 text-left transition-colors"
+              :class="picked === group.key
+                ? 'border-(--sk-brand) bg-(--sk-brand-soft)'
+                : 'border-(--sk-border) hover:bg-(--sk-muted-surface)'"
+              :aria-pressed="picked === group.key"
+              @click="$emit('pick', group)"
+            >
+              <span class="flex items-center gap-1.5">
                 <span
-                  v-for="fab in group.fabNames"
-                  :key="fab"
-                  class="sk-fab-badge shrink-0"
-                >
-                  {{ fab }}
-                </span>
-              </template>
-            </p>
-            <p class="mt-0.5 font-mono text-xs tabular-nums text-(--sk-ink)">
-              {{ column.counts(group) }}
-            </p>
-            <p class="mt-0.5 font-mono text-xs tabular-nums text-(--sk-ink-muted)">
-              {{ span(group) }}
-            </p>
-            <div class="mt-1 flex flex-wrap items-center gap-1.5">
-              <span class="font-mono text-xs tabular-nums text-(--sk-ink-muted)">
-                Align <span class="text-(--sk-ink)">{{ group.kinds.align }}</span>
-                · 측정 <span class="text-(--sk-ink)">{{ group.kinds.meas }}</span>
+                  class="truncate sk-value-num text-[13px] font-semibold"
+                  :title="group.label"
+                >{{ group.label }}</span>
+                <template v-if="multiFab && column.fabBadge">
+                  <span
+                    v-for="fab in group.fabNames"
+                    :key="fab"
+                    class="sk-fab-badge shrink-0"
+                  >{{ fab }}</span>
+                </template>
+                <span class="ml-auto shrink-0 sk-value-num font-semibold">{{ group.eventCount }}건</span>
               </span>
-              <UBadge
-                v-for="(count, alid) in group.alids"
-                :key="alid"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-                class="font-mono tabular-nums"
-              >
-                {{ alid }} × {{ count }}
-              </UBadge>
-            </div>
+              <span class="block truncate sk-meta">{{ column.counts(group) }} · {{ span(group) }}</span>
+              <span class="block truncate sk-meta">Align {{ group.kinds.align }} · 측정 {{ group.kinds.meas }} <span class="ml-1 font-mono">{{ alids(group) }}</span></span>
+            </button>
           </li>
         </ul>
-
-        <p
-          v-if="column.more"
-          class="mt-1 sk-meta"
-        >
-          외 {{ column.more }}
-        </p>
       </div>
+
+      <p class="sk-meta">
+        {{ omittedNote }}
+        관측된 범위이며 원인이나 해결을 뜻하지 않습니다.
+      </p>
     </div>
-
-    <p
-      v-if="omittedNote"
-      class="mt-3 sk-hint"
-    >
-      {{ omittedNote }}
-    </p>
-
-    <p class="mt-3 sk-hint">
-      최근 20분 창에서 관측된 범위입니다. 원인이나 해결을 뜻하지 않습니다.
-    </p>
   </section>
 </template>

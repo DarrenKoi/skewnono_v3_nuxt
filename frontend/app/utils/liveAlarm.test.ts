@@ -2,7 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   diffNewIds, formatElapsed, boardCounts, distinctLotCount,
-  filterEvents, groupMeasEvents, scopeGroups
+  filterEvents, groupMeasEvents, inScope, scopeGroups
 } from './liveAlarm.ts'
 import type { LiveAlarmEvent } from './liveAlarm.ts'
 import { makeAlarmEvent } from './liveAlarm.fixtures.ts'
@@ -376,5 +376,27 @@ describe('scopeGroups', () => {
       lotAcrossTools: [],
       omitted: { blankRecipe: 0, blankLot: 0 }
     })
+  })
+})
+
+describe('inScope', () => {
+  const events = [
+    makeAlarmEvent({ id: '1', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: 'A/B', lot_id: 'L1' }),
+    makeAlarmEvent({ id: '2', fab_name: 'R3', eqp_id: 'EQ2', recipe_id: 'A/B', lot_id: 'L1' }),
+    makeAlarmEvent({ id: '3', fab_name: 'R4', eqp_id: 'EQ3', recipe_id: 'A/B', lot_id: 'L2' }),
+    makeAlarmEvent({ id: '4', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: '', lot_id: '' })
+  ]
+
+  it('leaves exactly the alarms the group counted', () => {
+    const scope = scopeGroups(events)
+    const groups = [...scope.recipeAcrossTools, ...scope.toolAcrossRecipes, ...scope.lotAcrossTools]
+    assert.ok(groups.length > 0)
+    for (const group of groups) {
+      assert.equal(events.filter(e => inScope(e, group.key)).length, group.eventCount)
+    }
+  })
+
+  it('keeps the same recipe name in another fab out', () => {
+    assert.deepEqual(events.filter(e => inScope(e, 'recipe:R3:A/B')).map(e => e.id), ['1', '2'])
   })
 })

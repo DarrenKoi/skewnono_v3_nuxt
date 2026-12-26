@@ -45,40 +45,43 @@ const elapsed = computed(() =>
     :fab-badge="fabBadge"
   />
 
-  <div
-    v-else
-    class="border-b border-default last:border-b-0"
-  >
-    <button
-      type="button"
-      class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left transition-colors duration-1000"
-      :class="hasNew ? 'bg-(--sk-accent-tint)' : 'bg-transparent'"
-      :aria-expanded="expanded"
-      @click="expanded = !expanded"
+  <template v-else>
+    <tr
+      class="border-b border-(--sk-border-soft) transition-colors duration-1000"
+      :class="{ 'bg-(--sk-accent-tint)': hasNew }"
     >
-      <UIcon
-        :name="expanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
-        class="size-4 shrink-0 text-(--sk-ink-muted)"
-      />
-
-      <span class="text-lg font-semibold tracking-tight">{{ group.eqpId }}</span>
-      <span
-        v-if="fabBadge"
-        class="sk-fab-badge"
+      <td
+        colspan="8"
+        class="p-0!"
       >
-        {{ fabBadge }}
-      </span>
-      <span class="font-mono text-sm text-(--sk-ink-muted)">{{ group.ppidLabel }}</span>
+        <button
+          type="button"
+          class="flex h-11 w-full items-center gap-x-4 px-3 text-left"
+          :aria-expanded="expanded"
+          @click="expanded = !expanded"
+        >
+          <UIcon
+            :name="expanded ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+            class="size-4 shrink-0 text-(--sk-ink-muted)"
+          />
 
-      <!-- The count is the argument this whole view exists to make, so it is
-           the loudest thing in the header. -->
-      <span class="text-lg font-semibold text-(--sk-warn-ink)">{{ group.count }}건</span>
+          <span class="sk-value-num text-sm font-semibold">{{ group.eqpId }}</span>
+          <span
+            v-if="fabBadge"
+            class="sk-fab-badge"
+          >{{ fabBadge }}</span>
+          <span class="truncate sk-value-num text-[13px]">{{ group.ppidLabel }}</span>
 
-      <span class="text-sm text-muted">{{ elapsed }}</span>
-      <span class="ml-auto sk-meta">관련 lot {{ group.lotCount }}</span>
-    </button>
+          <!-- The count is the argument this whole view exists to make, so it is
+               the loudest thing in the header. -->
+          <span class="shrink-0 text-base font-semibold text-(--sk-warn-ink)">{{ group.count }}건</span>
 
-    <div v-if="expanded">
+          <span class="ml-auto shrink-0 sk-meta">관련 lot {{ group.lotCount }} · 마지막 {{ elapsed }}</span>
+        </button>
+      </td>
+    </tr>
+
+    <template v-if="expanded">
       <LiveAlarmRow
         v-for="event in group.events"
         :key="event.id"
@@ -89,6 +92,6 @@ const elapsed = computed(() =>
         :fab-segment="fabSegment"
         :fab-badge="fabBadge"
       />
-    </div>
-  </div>
+    </template>
+  </template>
 </template>
