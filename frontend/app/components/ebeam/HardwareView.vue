@@ -38,11 +38,9 @@ const hardwareServices: HardwareService[] = [
 ]
 const defaultHardwareService = hardwareServices[0]!
 
-// Two labeled pill clusters in the segment bar (데일리 / 분기).
-const serviceGroups: { category: HardwareCategory, services: HardwareService[] }[] = [
-  { category: '데일리', services: hardwareServices.filter(s => s.category === '데일리') },
-  { category: '분기', services: hardwareServices.filter(s => s.category === '분기') }
-]
+const serviceTabs = hardwareServices.map(service => ({
+  value: service.key, label: service.label, icon: service.icon, group: service.category
+}))
 
 const { filterRows } = useSemListApi()
 const { data: allRows } = await useSemList()
@@ -112,8 +110,7 @@ const onlineCount = computed(() => rows.value.filter(row => row.available === 'O
 const identity = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ') || '—'}`)
 
 const metaStats = computed<MetaBarStat[]>(() => [
-  { key: 'online', label: '장비 ON', value: onlineCount.value, tone: 'ok' },
-  { key: 'total', label: '전체', value: rows.value.length, tone: 'neutral' }
+  { key: 'online', label: '장비 ON', value: `${onlineCount.value} / ${rows.value.length}` }
 ])
 
 const matchesQuery = (row: SemListRow) => {
@@ -277,11 +274,24 @@ const { data: servicePayload, pending: servicePending, error: serviceError } = a
 // A refetch for the same tool and tab (2주/3주/4주, a date pick) keeps the
 // panel mounted on the previous answer, so its sub-tab, filters and chart zoom
 // survive; the spinner used to unmount every panel and reset all of them. A new
-// tool or tab still gets the spinner rather than the old one's data.
-const refreshingInPlace = computed(() => servicePending.value
-  && !!servicePayload.value?.eqp_id
-  && servicePayload.value.service === activeService.value
-  && servicePayload.value.eqp_id === selectedTool.value?.eqp_id)
+// tool keeps the old answer too, but under the OLD tool's name and inert, until
+// its own arrives. A new tab still gets the spinner.
+const answered = computed(() => {
+  const payload = servicePayload.value
+  return payload?.eqp_id && payload.service === activeService.value ? payload : null
+})
+// Not where the screen is drawn from more than that one answer: MDC / SCE drop
+// their picked siblings with the chip, and Fab 전체 is a request of its own.
+const holdsLastTool = computed(() => activeService.value !== 'mdc' && activeService.value !== 'sce'
+  && !(activeService.value === 'fdc' && fdcView.value === 'fleet'))
+const refreshingInPlace = computed(() => servicePending.value && answered.value !== null
+  && (holdsLastTool.value || answered.value.eqp_id === selectedTool.value?.eqp_id))
+// The tool the values on screen belong to: every name beside a value reads this,
+// never the chip, so an old value cannot appear under a new name.
+const shownTool = computed(() => (refreshingInPlace.value
+  && rows.value.find(row => row.eqp_id === answered.value?.eqp_id)) || selectedTool.value)
+const switchingTool = computed(() =>
+  refreshingInPlace.value && shownTool.value?.eqp_id !== selectedTool.value?.eqp_id)
 
 // ---- Recipes measured around a clicked hardware time (데일리 tabs) ----
 // null = closed. Cleared when the tool, tab or window changes: the answer
@@ -343,8 +353,12 @@ const fdcFleet = computed(() => {
   return fleet ? { ...fleet, tools: fleet.tools.filter(tool => modelFilters.value.includes(tool.eqp_model_cd ?? '')) } : null
 })
 
+// Two requests, so for a moment one can hold the next tool and the other the
+// last: another tool's maintenance never marks this tool's chart.
 const overlayEvents = computed<BmPmEvent[]>(() =>
-  showBmPmOverlay.value ? parseBmPmEvents(bmPmPayload.value?.tables ?? []) : []
+  showBmPmOverlay.value && bmPmPayload.value?.eqp_id === servicePayload.value?.eqp_id
+    ? parseBmPmEvents(bmPmPayload.value?.tables ?? [])
+    : []
 )
 
 // ---- Multi-tool comparison (MDC/SCE) ----
@@ -391,7 +405,7 @@ const { data: compareMdcDocs } = await useAsyncData<Record<string, Record<string
 const cohortSettings = computed(() => scopeSettings(
   servicePayload.value?.settings ?? {},
   new Set(rows.value.filter(matchesModel).map(row => toolIdKey(row.eqp_id))),
-  selectedTool.value?.eqp_id ?? ''
+  shownTool.value?.eqp_id ?? ''
 ))
 
 // The backend "동일 fab 장비 · N대" card is redundant on MDC/SCE now that the
@@ -409,43 +423,45 @@ const formatMetricValue = (value: HardwareMetricValue | undefined) => {
 }
 
 const metricToneClass = (tone: HardwareMetricTone = 'neutral') => ({
-  ok: 'text-emerald-700 dark:text-emerald-300',
-  warning: 'text-amber-700 dark:text-amber-300',
-  bad: 'text-rose-700 dark:text-rose-300',
+  ok: 'text-(--sk-ok-ink)',
+  warning: 'text-(--sk-warn-ink)',
+  bad: 'text-(--sk-bad-ink)',
   neutral: 'text-(--sk-ink)'
 })[tone]
 </script>
 
 <template>
-  <div class="min-w-0 w-full space-y-4">
-    <!-- ===== Page meta bar — fixed title + scope eyebrow + ON/전체 stats ===== -->
+  <div class="min-w-0 w-full space-y-3">
+    <!-- What to look at rides the title line; which tool, the strip below. -->
     <EbeamMetaBar
+      flat
       :eyebrow="identity"
       title="H/W 관리"
-      subtitle="등록된 장비들의 Hardware 상태를 확인합니다."
       cadence="4시간 주기"
       :stats="metaStats"
-    />
+    >
+      <template #toggle>
+        <SkNavPillGroup
+          v-model="activeService"
+          :items="serviceTabs"
+          label="H/W 항목"
+        />
+      </template>
+    </EbeamMetaBar>
 
     <!-- ===== Tool strip — which tool everything below is computed for =====
-         This was a 320px list rail beside the detail. It sits above the results
-         now (DESIGN.md §Layout, the scope-bar rule): the page has exactly one
-         required decision — the tool — and every card and chart below is
-         computed for that one tool, so the decision belongs first in reading
-         order, and the detail (FDC's per-key grid, the MDC/SCE comparison
-         charts) gets the full width instead of `1fr` beside a rail.
+         It sits above the results (DESIGN.md §Layout, the scope-bar rule): the
+         page has exactly one required decision — the tool.
 
          Two chip rows, two roles. Model chips NARROW the roster, so they take
          the terracotta FILTER fill — and the model is also the page's gate:
          there is no "all models" chip, and nothing below opens until one is
-         picked. The tool chip picks the one subject among peers — the ink fill
-         that the rail's selected row already used, and the `tone="ink"` SkChip
-         that skewvoir's ParamCoverageList uses for the same "one of these"
-         choice. Different roles, so the two fills do not mix. -->
-    <section class="dashboard-surface rounded-[var(--sk-r-card)] p-4">
+         picked. The tool chip picks the one subject among peers — the ink fill,
+         as in skewvoir's ParamCoverageList. -->
+    <section class="dashboard-surface space-y-2 rounded-[var(--sk-r-card)] px-4 py-3">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p class="shrink-0 sk-panel-title">
-          장비 선택
+        <p class="w-8 shrink-0 sk-label">
+          모델
         </p>
         <div
           role="group"
@@ -464,10 +480,10 @@ const metricToneClass = (tone: HardwareMetricTone = 'neutral') => ({
           </SkChip>
         </div>
 
-        <!-- Availability + search sit at the trailing edge: they refine the
-             roster the model row already narrowed, rather than define it — so
-             they appear with the model, not before it (three zero chips beside
-             an empty strip would read as a filter that hid everything). -->
+        <!-- Availability + search refine the roster the model row already
+             narrowed, so they appear with the model, not before it (three zero
+             chips beside an empty strip would read as a filter that hid
+             everything). -->
         <div
           v-if="modelPicked"
           class="ml-auto flex flex-wrap items-center gap-1.5"
@@ -478,7 +494,7 @@ const metricToneClass = (tone: HardwareMetricTone = 'neutral') => ({
             :count="availabilityCounts.all"
             @click="availabilityFilter = 'all'"
           >
-            All
+            전체
           </SkChip>
           <SkChip
             size="sm"
@@ -501,9 +517,9 @@ const metricToneClass = (tone: HardwareMetricTone = 'neutral') => ({
             size="sm"
             icon="i-lucide-search"
             color="neutral"
-            variant="subtle"
-            placeholder="장비 ID, Model, IP 검색"
-            class="w-52"
+            placeholder="장비 ID, 모델, IP 검색"
+            aria-label="장비 검색"
+            class="ml-2 w-52"
           />
           <UButton
             v-if="hasActiveListControls"
@@ -517,361 +533,297 @@ const metricToneClass = (tone: HardwareMetricTone = 'neutral') => ({
         </div>
       </div>
 
-      <!-- Tool chips — click to switch the detail below. `toolChips` is
-           deduplicated, so the id is a safe key here (the rail keyed by
-           position because it kept sem_list's repeated ids as separate rows).
-
-           Capped at about four rows: a single fab holds up to ~20 tools of one
-           type, which fits, but a multi-fab union can reach 60+, and a strip
+      <!-- `toolChips` is deduplicated, so the id is a safe key here. Capped at
+           about four rows: a multi-fab union can reach 60+ tools, and a strip
            that tall pushes the data it exists to select below the fold. -->
-      <div
-        v-if="toolChips.length"
-        role="group"
-        aria-label="장비 선택"
-        class="mt-3 flex max-h-[9.5rem] flex-wrap gap-1.5 overflow-y-auto"
-      >
-        <SkChip
-          v-for="row in toolChips"
-          :key="row.eqp_id"
-          size="sm"
-          tone="ink"
-          :active="row.eqp_id === selectedToolId"
-          :title="`${row.vendor_nm} ${row.eqp_model_cd} · ${row.fab_name} · ${row.eqp_ip} · ${row.version}`"
-          @click="selectTool(row.eqp_id)"
+      <div class="flex items-start gap-x-4">
+        <p class="flex h-7 w-8 shrink-0 items-center sk-label">
+          장비
+        </p>
+        <div
+          v-if="toolChips.length"
+          role="group"
+          aria-label="장비 선택"
+          class="flex max-h-[9.5rem] min-w-0 flex-1 flex-wrap gap-1.5 overflow-y-auto"
         >
-          <span class="inline-flex items-center gap-1.5 font-mono">
-            <!-- On keeps the semantic green on either fill; Off rides
-                 currentColor so it stays visible on the ink fill, where the
-                 subtle-ink token would vanish. -->
-            <span
-              class="h-1.5 w-1.5 rounded-full"
-              :class="row.available === 'On' ? 'bg-(--sk-ok)' : 'bg-current opacity-40'"
-            />
-            {{ row.eqp_id }}
-          </span>
-        </SkChip>
+          <SkChip
+            v-for="row in toolChips"
+            :key="row.eqp_id"
+            size="sm"
+            tone="ink"
+            :active="row.eqp_id === selectedToolId"
+            :title="`${row.vendor_nm} ${row.eqp_model_cd} · ${row.fab_name} · ${row.eqp_ip} · ${row.version}`"
+            @click="selectTool(row.eqp_id)"
+          >
+            <span class="inline-flex items-center gap-1.5 font-mono">
+              <!-- On keeps the semantic green on either fill; Off rides
+                   currentColor so it stays visible on the ink fill, where the
+                   subtle-ink token would vanish. -->
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="row.available === 'On' ? 'bg-(--sk-ok)' : 'bg-current opacity-40'"
+              />
+              {{ row.eqp_id }}
+            </span>
+          </SkChip>
+        </div>
+        <p
+          v-else
+          class="flex min-h-7 items-center sk-meta"
+        >
+          {{ modelPicked ? '검색·필터 조건에 맞는 장비가 없습니다.' : '모델을 고르면 그 모델의 장비가 여기에 나타납니다.' }}
+        </p>
+        <span
+          v-if="toolChips.length && toolChips.length < modelToolCount"
+          class="flex h-7 shrink-0 items-center gap-1 sk-meta"
+        >{{ modelToolCount }}대 중 <b class="font-mono font-semibold text-(--sk-ink)">{{ toolChips.length }}</b>대</span>
       </div>
-      <p
-        v-else-if="!modelPicked"
-        class="mt-3 sk-body"
-      >
-        모델을 고르면 그 모델의 장비가 여기에 나타납니다.
-      </p>
-      <p
-        v-else
-        class="mt-3 sk-body"
-      >
-        검색·필터 조건에 맞는 장비가 없습니다.
-      </p>
-
-      <!-- The rail row used to carry vendor / model / fab / ip / version under
-           each id; a chip cannot, so the SELECTED tool's line moves here. -->
-      <p
-        v-if="selectedTool"
-        class="mt-2.5 flex flex-wrap items-baseline gap-x-2 sk-field-label"
-      >
-        <strong class="font-mono font-semibold text-(--sk-ink)">{{ selectedTool.eqp_id }}</strong>
-        <span>{{ selectedTool.vendor_nm }} {{ selectedTool.eqp_model_cd }}</span>
-        <span>·</span>
-        <span>{{ selectedTool.fab_name }}</span>
-        <span>·</span>
-        <span class="font-mono">{{ selectedTool.eqp_ip }}</span>
-        <span>·</span>
-        <span class="font-mono">{{ selectedTool.version }}</span>
-        <!-- Both numbers are data values, so both take full ink (DESIGN.md
-             §Colors); only the words between them stay on the label tone. -->
-        <span class="ml-auto">
-          {{ modelFilters.join(' + ') }}
-          <strong class="font-mono tabular-nums text-(--sk-ink)">{{ modelToolCount }}</strong>대 중
-          <strong class="font-mono tabular-nums text-(--sk-ink)">{{ toolChips.length }}</strong>대 표시
-        </span>
-      </p>
     </section>
 
-    <!-- ===== Service navigation + detail — full width ===== -->
-    <div class="flex min-w-0 flex-col gap-3">
-      <!-- Service tabs — the tool itself is chosen in the strip above. -->
-      <section class="dashboard-surface flex flex-wrap items-center rounded-[var(--sk-r-card)] px-4 py-3">
-        <!-- Segment tabs: BLACK = NAVIGATE (the detail view changes).
-             Grouped into 데일리 / 분기 clusters by measurement cadence. -->
-        <div
-          role="tablist"
-          aria-label="섹션 전환"
-          class="flex flex-wrap items-end gap-x-4 gap-y-2"
+    <EbeamHardwareRecipeWindowSlideover
+      v-if="selectedTool"
+      :tool-type="toolType"
+      :eqp-id="selectedTool.eqp_id"
+      :at="inspectAt"
+      @close="inspectAt = null"
+    />
+    <!-- Gated on the model (DESIGN.md §Layout, scope-bar rule): until one is
+         picked the results name the missing choice instead of showing a tool
+         nobody chose. -->
+    <AppEmptyState
+      v-if="!modelPicked"
+      title="모델을 선택하세요."
+      description="고른 모델의 첫 장비 H/W 상태가 바로 열립니다. 모델은 여러 개를 함께 고를 수 있습니다."
+    />
+    <AppEmptyState
+      v-else-if="!selectedTool"
+      title="조건에 맞는 장비가 없습니다."
+      :description="`${modelFilters.join(' + ')} 장비 중 검색어와 On/Off 조건을 만족하는 장비가 없습니다.`"
+      hint="검색어를 지우거나 On/Off 를 전체로 돌리면 장비가 다시 나타납니다."
+    />
+    <section
+      v-else
+      class="dashboard-surface rounded-[var(--sk-r-card)]"
+    >
+      <header class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-(--sk-border-soft) px-4 py-2.5">
+        <h2 class="font-mono text-[19px] font-bold text-(--sk-ink)">
+          {{ shownTool?.eqp_id }}
+        </h2>
+        <span class="sk-field-label">
+          {{ shownTool?.vendor_nm }} {{ shownTool?.eqp_model_cd }} · {{ shownTool?.fab_name }} ·
+          <span class="font-mono">{{ [shownTool?.eqp_ip, shownTool?.version].filter(Boolean).join(' · ') }}</span>
+        </span>
+        <span
+          v-if="servicePending"
+          role="status"
+          class="inline-flex items-center gap-1.5 sk-meta"
         >
-          <div
-            v-for="group in serviceGroups"
-            :key="group.category"
-            class="flex flex-col gap-1"
-          >
-            <span class="px-0.5 sk-label">
-              {{ group.category }}
-            </span>
-            <div class="flex overflow-hidden rounded-[10px] border border-(--sk-border)">
-              <SkNavPill
-                v-for="service in group.services"
-                :key="service.key"
-                role="tab"
-                :aria-selected="activeService === service.key"
-                :label="service.label"
-                :icon="service.icon"
-                :active="activeService === service.key"
-                size="sm"
-                class="!rounded-none !border-0 !px-3.5"
-                @click="activeService = service.key"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+          <UIcon
+            name="i-lucide-loader-circle"
+            class="size-3.5 animate-spin"
+          />
+          {{ switchingTool ? `${selectedTool.eqp_id} 로 바꾸는 중입니다.` : '불러오는 중입니다.' }}
+        </span>
 
-      <!-- Service detail — gated on the model (DESIGN.md §Layout, scope-bar
-           rule): until one is picked there is no tool, and the results name
-           the missing choice instead of showing a tool nobody chose. -->
-      <EbeamHardwareRecipeWindowSlideover
-        v-if="selectedTool"
-        :tool-type="toolType"
-        :eqp-id="selectedTool.eqp_id"
-        :at="inspectAt"
-        @close="inspectAt = null"
-      />
-      <AppEmptyState
-        v-if="!modelPicked"
-        title="모델을 선택하세요."
-        description="위 장비 선택에서 모델을 고르면 그 모델의 장비 목록이 열리고, 첫 장비의 H/W 상태가 여기에 표시됩니다. 모델은 여러 개를 함께 고를 수 있습니다."
-        hint="장비를 바꾸려면 chip 을 누르세요. 검색과 On/Off 는 고른 모델 안에서 목록을 좁힙니다."
-      />
-      <AppEmptyState
-        v-else-if="!selectedTool"
-        title="조건에 맞는 장비가 없습니다."
-        :description="`${modelFilters.join(' + ')} 장비 중 검색어와 On/Off 조건을 만족하는 장비가 없습니다.`"
-        hint="검색어를 지우거나 On/Off 를 All 로 돌리면 장비가 다시 나타납니다."
-      />
-      <section
-        v-else
-        class="dashboard-surface flex-1 rounded-[var(--sk-r-card)] p-4"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="sk-heading">
-              {{ activeServiceDetail.title }}
-            </h2>
-            <p class="mt-1 max-w-2xl sk-body">
-              {{ activeServiceDetail.description }}
-            </p>
-          </div>
-          <div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
-            <div
-              v-if="windowPickerVisible"
-              class="flex items-center gap-2"
-            >
-              <div class="flex overflow-hidden rounded-[10px] border border-(--sk-border)">
-                <SkNavPill
-                  v-for="preset in windowPresets"
-                  :key="preset.days"
-                  :label="preset.label"
-                  :active="isPresetActive(preset.days)"
-                  size="sm"
-                  class="!rounded-none !border-0 !px-3"
-                  @click="activeWindow = lastDays(preset.days)"
-                />
-              </div>
-              <EbeamDateRangePopover
-                v-model="activeWindow"
-                :presets="windowPresets"
-                :anchor-date="todayStamp()"
-              />
-            </div>
-            <!-- BM/PM 수직 마커 오버레이 on/off — 시간축 차트가 있는 탭에서만 -->
-            <USwitch
-              v-if="overlayToggleVisible"
-              v-model="showBmPmOverlay"
+        <div class="ml-auto flex flex-wrap items-center gap-1.5">
+          <template v-if="windowPickerVisible">
+            <SkChip
+              v-for="preset in windowPresets"
+              :key="preset.days"
               size="sm"
-              label="BM/PM 표시"
+              :label="preset.label"
+              :active="isPresetActive(preset.days)"
+              @click="activeWindow = lastDays(preset.days)"
             />
+            <EbeamDateRangePopover
+              v-model="activeWindow"
+              :presets="windowPresets"
+              :anchor-date="todayStamp()"
+            />
+          </template>
+          <!-- BM/PM 수직 마커 오버레이 on/off — 시간축 차트가 있는 탭에서만 -->
+          <USwitch
+            v-if="overlayToggleVisible"
+            v-model="showBmPmOverlay"
+            size="sm"
+            label="BM/PM 표시"
+            class="ml-2"
+          />
+        </div>
+      </header>
+
+      <p
+        v-if="serviceError"
+        class="px-4 py-3 sk-body text-(--sk-bad-ink)"
+      >
+        {{ activeServiceDetail.label }} 요청 실패: {{ serviceError.message }}
+      </p>
+      <AppLoadingState
+        v-else-if="servicePending && !refreshingInPlace"
+        variant="inline"
+        :title="`${activeServiceDetail.label} 데이터를 불러오는 중입니다.`"
+      />
+      <!-- Another tool's answer is on its way: what is here can be read, under
+           its own name, but not operated. -->
+      <div
+        v-else-if="servicePayload"
+        :key="shownTool?.eqp_id"
+        class="flex flex-col gap-2 px-4 pb-4 pt-2.5 text-sm transition-opacity"
+        :class="{ 'opacity-50': switchingTool }"
+        :inert="switchingTool"
+      >
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span class="flex items-center gap-1 sk-title">
+            {{ activeServiceDetail.title }}
+            <SkInfoTip
+              :label="activeServiceDetail.label"
+              :text="activeServiceDetail.description"
+            />
+          </span>
+          <span class="inline-flex items-center gap-1.5 sk-meta">
+            <span
+              class="size-1.5 rounded-full"
+              :class="servicePayload.available ? 'bg-(--sk-ok)' : 'bg-(--sk-warn)'"
+            />
+            {{ servicePayload.available ? 'Available' : 'Not available' }}
+            <span class="font-mono">{{ formatKstDateTime(servicePayload.fetched_at) }}</span>
+          </span>
+          <!-- Compact metric strip (문서수 · 기준일 · 최신 측정 …) -->
+          <dl
+            v-if="visibleCards.length"
+            class="ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1"
+          >
+            <div
+              v-for="card in visibleCards"
+              :key="card.key"
+              class="flex items-baseline gap-1.5"
+            >
+              <dt class="sk-meta">
+                {{ card.label }}
+              </dt>
+              <dd
+                class="font-mono text-xs font-semibold tabular-nums"
+                :class="metricToneClass(card.tone)"
+              >
+                {{ formatMetricValue(card.value) }}<span
+                  v-if="card.unit"
+                  class="ml-0.5 font-normal text-(--sk-ink-muted)"
+                >{{ card.unit }}</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <!-- Normal payloads carry a boilerplate summary that restates the tab
+             description above; only hint/unavailable payloads (empty cards) say
+             something the header doesn't. -->
+        <p
+          v-if="!servicePayload.available || servicePayload.cards.length === 0"
+          class="sk-body"
+        >
+          {{ servicePayload.summary }}
+        </p>
+
+        <!-- BM/PM: master-detail — 예정/이력 job list beside the selected job in full -->
+        <EbeamHardwareBmPmPanel
+          v-if="activeService === 'bm-pm' && servicePayload.tables.length"
+          :tables="servicePayload.tables"
+        />
+
+        <!-- BSM: beam_condition filter + scalar trends + 360° radars (reads docs) -->
+        <EbeamHardwareBsmPanel
+          v-if="activeService === 'bsm'"
+          :docs="servicePayload.docs ?? []"
+          :maintenance-events="overlayEvents"
+        />
+
+        <!-- Reso Center: drift scatter + best-reso trend + focus sweep -->
+        <EbeamHardwareResoCenterPanel
+          v-else-if="activeService === 'reso-center'"
+          :docs="servicePayload.docs ?? []"
+          :maintenance-events="overlayEvents"
+        />
+
+        <!-- FDC: fdc_key sub-tabs -->
+        <EbeamHardwareFdcPanel
+          v-else-if="activeService === 'fdc'"
+          :docs="servicePayload.docs ?? []"
+          :maintenance-events="overlayEvents"
+          :fleet="fdcFleet"
+          :fleet-pending="fdcFleetPending"
+          :fleet-failed="!!fdcFleetError"
+          :has-fleet="toolType === 'cd-sem'"
+          :selected-eqp="shownTool?.eqp_id ?? ''"
+          @inspect-time="inspectAt = $event"
+        />
+
+        <!-- Sharpness: chamber-stub beam quality — condition filter + summ_beam trends + per-degree radars -->
+        <EbeamHardwareSharpnessPanel
+          v-else-if="activeService === 'sharpness'"
+          :docs="servicePayload.docs ?? []"
+          :maintenance-events="overlayEvents"
+          @inspect-time="inspectAt = $event"
+        />
+
+        <!-- MDC: 시계열 (trajectory + per-axis trends) / 비교 sub-tabs -->
+        <EbeamHardwareMdcPanel
+          v-else-if="activeService === 'mdc'"
+          :settings="cohortSettings"
+          :docs="servicePayload.docs ?? []"
+          :compare-docs="compareMdcDocs ?? {}"
+          :selected-eqp="shownTool?.eqp_id ?? ''"
+          :maintenance-events="overlayEvents"
+        />
+
+        <!-- SCE: 비교 (settings + coefficient curve) / 시계열 (bidaily archive) sub-tabs -->
+        <EbeamHardwareScePanel
+          v-else-if="activeService === 'sce'"
+          :settings="cohortSettings"
+          :docs="servicePayload.docs ?? []"
+          :selected-eqp="shownTool?.eqp_id ?? ''"
+          :maintenance-events="overlayEvents"
+        />
+
+        <!-- Generic table renderer (excluded for all dedicated panel services) -->
+        <div
+          v-for="section in (['bm-pm', 'bsm', 'reso-center', 'fdc', 'mdc', 'sce', 'sharpness'].includes(activeService) ? [] : servicePayload.tables)"
+          :key="section.key"
+          class="mt-3 overflow-hidden rounded-xl bg-(--sk-surface) ring-1 ring-(--sk-border-soft)"
+        >
+          <div class="border-b border-(--sk-border-soft) px-3 py-2 sk-title">
+            {{ section.title }}
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-xs">
+              <thead class="bg-zinc-100 text-(--sk-ink-muted) dark:bg-zinc-900">
+                <tr>
+                  <th
+                    v-for="column in section.columns"
+                    :key="column.key"
+                    class="whitespace-nowrap px-3 py-2 sk-label"
+                  >
+                    {{ column.label }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(row, rowIndex) in section.rows"
+                  :key="rowIndex"
+                  class="border-t border-(--sk-border-soft)"
+                >
+                  <td
+                    v-for="column in section.columns"
+                    :key="column.key"
+                    class="whitespace-nowrap px-3 py-2 sk-value-num"
+                  >
+                    {{ formatMetricValue(row[column.key]) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
-
-        <div class="mt-4 rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300">
-          <template v-if="servicePending && !refreshingInPlace">
-            <span class="inline-flex items-center gap-2">
-              <UIcon
-                name="i-lucide-loader-circle"
-                class="h-4 w-4 animate-spin"
-              />
-              {{ activeServiceDetail.label }} 데이터를 불러오는 중...
-            </span>
-          </template>
-          <template v-else-if="serviceError">
-            <span class="text-rose-700 dark:text-rose-300">
-              {{ activeServiceDetail.label }} 요청 실패: {{ serviceError.message }}
-            </span>
-          </template>
-          <template v-else-if="servicePayload">
-            <div class="flex flex-col gap-2">
-              <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold"
-                    :class="servicePayload.available
-                      ? 'text-emerald-700 dark:text-emerald-300'
-                      : 'text-amber-700 dark:text-amber-300'"
-                  >
-                    <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                    {{ servicePayload.available ? 'Available' : 'Not available' }}
-                  </span>
-                  <span class="font-mono text-xs text-(--sk-ink-muted)">
-                    {{ servicePayload.fetched_at }}
-                  </span>
-                  <span
-                    v-if="refreshingInPlace"
-                    class="inline-flex items-center gap-1 text-xs text-(--sk-ink-muted)"
-                  >
-                    <UIcon
-                      name="i-lucide-loader-circle"
-                      class="h-3.5 w-3.5 animate-spin"
-                    />
-                    갱신 중
-                  </span>
-                </div>
-                <!-- Compact metric strip (문서수 · 기준일 · 최신 측정 …) -->
-                <dl
-                  v-if="visibleCards.length"
-                  class="flex flex-wrap items-baseline gap-x-4 gap-y-1"
-                >
-                  <div
-                    v-for="card in visibleCards"
-                    :key="card.key"
-                    class="flex items-baseline gap-1.5"
-                  >
-                    <dt class="sk-field-label">
-                      {{ card.label }}
-                    </dt>
-                    <dd
-                      class="font-mono text-xs font-semibold tabular-nums"
-                      :class="metricToneClass(card.tone)"
-                    >
-                      {{ formatMetricValue(card.value) }}<span
-                        v-if="card.unit"
-                        class="ml-0.5 font-normal text-(--sk-ink-muted)"
-                      >{{ card.unit }}</span>
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-              <!-- Normal payloads carry a boilerplate summary that restates the
-                   tab description above; only hint/unavailable payloads (empty
-                   cards) say something the header doesn't. -->
-              <p v-if="!servicePayload.available || servicePayload.cards.length === 0">
-                {{ servicePayload.summary }}
-              </p>
-
-              <!-- BM/PM: master-detail — 예정/이력 job list beside the selected job in full -->
-              <EbeamHardwareBmPmPanel
-                v-if="activeService === 'bm-pm' && servicePayload.tables.length"
-                :tables="servicePayload.tables"
-              />
-
-              <!-- BSM: beam_condition filter + scalar trends + 360° radars (reads docs) -->
-              <EbeamHardwareBsmPanel
-                v-if="activeService === 'bsm'"
-                :docs="servicePayload.docs ?? []"
-                :maintenance-events="overlayEvents"
-              />
-
-              <!-- Reso Center: drift scatter + best-reso trend + focus sweep -->
-              <EbeamHardwareResoCenterPanel
-                v-else-if="activeService === 'reso-center'"
-                :docs="servicePayload.docs ?? []"
-                :maintenance-events="overlayEvents"
-              />
-
-              <!-- FDC: fdc_key sub-tabs -->
-              <EbeamHardwareFdcPanel
-                v-else-if="activeService === 'fdc'"
-                :docs="servicePayload.docs ?? []"
-                :maintenance-events="overlayEvents"
-                :fleet="fdcFleet"
-                :fleet-pending="fdcFleetPending"
-                :selected-eqp="selectedTool?.eqp_id ?? ''"
-                @inspect-time="inspectAt = $event"
-              />
-
-              <!-- Sharpness: chamber-stub beam quality — condition filter + summ_beam trends + per-degree radars -->
-              <EbeamHardwareSharpnessPanel
-                v-else-if="activeService === 'sharpness'"
-                :docs="servicePayload.docs ?? []"
-                :maintenance-events="overlayEvents"
-                @inspect-time="inspectAt = $event"
-              />
-
-              <!-- MDC: 시계열 (trajectory + per-axis trends) / 비교 sub-tabs -->
-              <EbeamHardwareMdcPanel
-                v-else-if="activeService === 'mdc'"
-                :settings="cohortSettings"
-                :docs="servicePayload.docs ?? []"
-                :compare-docs="compareMdcDocs ?? {}"
-                :selected-eqp="selectedTool?.eqp_id ?? ''"
-                :maintenance-events="overlayEvents"
-              />
-
-              <!-- SCE: 비교 (settings + coefficient curve) / 시계열 (bidaily archive) sub-tabs -->
-              <EbeamHardwareScePanel
-                v-else-if="activeService === 'sce'"
-                :settings="cohortSettings"
-                :docs="servicePayload.docs ?? []"
-                :selected-eqp="selectedTool?.eqp_id ?? ''"
-                :maintenance-events="overlayEvents"
-              />
-
-              <!-- Generic table renderer (excluded for all dedicated panel services) -->
-              <div
-                v-for="section in (['bm-pm', 'bsm', 'reso-center', 'fdc', 'mdc', 'sce', 'sharpness'].includes(activeService) ? [] : servicePayload.tables)"
-                :key="section.key"
-                class="mt-3 overflow-hidden rounded-xl bg-(--sk-surface) ring-1 ring-(--sk-border-soft)"
-              >
-                <div class="border-b border-(--sk-border-soft) px-3 py-2 sk-title">
-                  {{ section.title }}
-                </div>
-                <div class="overflow-x-auto">
-                  <table class="min-w-full text-left text-xs">
-                    <thead class="bg-zinc-100 text-(--sk-ink-muted) dark:bg-zinc-900">
-                      <tr>
-                        <th
-                          v-for="column in section.columns"
-                          :key="column.key"
-                          class="whitespace-nowrap px-3 py-2 sk-label"
-                        >
-                          {{ column.label }}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr
-                        v-for="(row, rowIndex) in section.rows"
-                        :key="rowIndex"
-                        class="border-t border-(--sk-border-soft)"
-                      >
-                        <td
-                          v-for="column in section.columns"
-                          :key="column.key"
-                          class="whitespace-nowrap px-3 py-2 sk-value-num"
-                        >
-                          {{ formatMetricValue(row[column.key]) }}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </template>
-          <span v-else>
-            <span class="font-semibold text-zinc-900 dark:text-zinc-100">{{ activeServiceDetail.label }}</span>
-            정보는 선택한 장비를 기준으로 열립니다.
-          </span>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
 </template>

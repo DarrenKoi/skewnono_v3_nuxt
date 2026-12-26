@@ -173,9 +173,9 @@ useEchart(chartEl, option, { exportName: `hw-monitor-${props.toolType}` })
 <template>
   <div class="min-w-0 w-full space-y-4">
     <EbeamMetaBar
+      flat
       :eyebrow="`${toolLabel} · ${fabs.join(' + ') || '—'}`"
       title="H/W 관리"
-      subtitle="장비의 하드웨어 로그를 10분 단위로 집계한 추세를 확인합니다."
       cadence="10분 주기"
       :stats="metaStats"
     />

@@ -5,11 +5,31 @@
     class="mt-3 space-y-3"
     @click="onInspectClick"
   >
-    <SkNavPillGroup
-      v-model="fdcView"
-      :items="viewOptions"
-      label="FDC 보기"
-    />
+    <div class="flex items-end justify-between gap-4 border-b border-(--sk-border-soft)">
+      <SkNavPillGroup
+        v-if="fdcView === 'tool' && availableKeys.length"
+        v-model="activeKey"
+        class="-mb-px"
+        :items="keyItems"
+        label="FDC 항목"
+      />
+      <!-- One tool, or the same check across its whole fab. -->
+      <div
+        v-if="hasFleet"
+        role="group"
+        aria-label="FDC 보기"
+        class="mb-1.5 ml-auto flex gap-1"
+      >
+        <SkNavPill
+          v-for="option in viewOptions"
+          :key="option.value"
+          size="sm"
+          :label="option.label"
+          :active="fdcView === option.value"
+          @click="pickedView = option.value"
+        />
+      </div>
+    </div>
 
     <EbeamHardwareFdcFleetView
       v-if="fdcView === 'fleet' && (fleetPending || fleet)"
@@ -19,16 +39,8 @@
     />
     <AppEmptyState
       v-else-if="fdcView === 'fleet'"
-      title="Fab 전체 FDC 집계가 없습니다."
+      :title="fleetFailed ? 'Fab 전체 FDC 집계를 불러오지 못했습니다.' : 'Fab 전체 FDC 집계가 없습니다.'"
     />
-    <!-- fdc_key sub-tabs -->
-    <SkNavPillGroup
-      v-show="fdcView === 'tool'"
-      v-model="activeKey"
-      :items="keyItems"
-      label="FDC 항목"
-    />
-
     <div
       v-if="fdcView === 'tool' && availableKeys.length === 0"
       class="rounded-xl bg-(--sk-surface) px-4 py-8 text-center sk-body ring-1 ring-(--sk-border-soft)"
@@ -41,23 +53,24 @@
       v-else-if="fdcView === 'tool' && activeKey === 'ContactpinConductionInfo'"
       class="overflow-x-auto rounded-xl bg-(--sk-surface) ring-1 ring-(--sk-border-soft)"
     >
-      <p class="px-3 pt-2 sk-meta">
-        행을 누르면 그 시점 앞뒤 30분의 측정 recipe 를 봅니다.
-      </p>
       <table class="min-w-full text-left text-xs">
         <thead class="bg-(--sk-muted-surface) text-(--sk-ink-muted)">
           <tr>
             <th class="px-3 py-2 sk-label">
-              Timestamp
+              측정 시각
             </th>
             <th class="px-3 py-2 sk-label">
               Ch
             </th>
             <th class="px-3 py-2 sk-label">
-              Judgment
+              판정
             </th>
-            <th class="px-3 py-2 text-right sk-label">
-              Values
+            <th
+              v-for="n in 4"
+              :key="n"
+              class="px-3 py-2 text-right sk-label"
+            >
+              값 {{ n }}
             </th>
             <th
               class="px-3 py-2 text-right sk-label"
@@ -74,43 +87,58 @@
                 />
               </span>
             </th>
+            <th class="px-3 py-2">
+              <span class="sr-only">앞뒤 30분 recipe</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="(row, i) in contactpinRows"
             :key="i"
-            class="cursor-pointer border-t border-(--sk-border-soft) hover:bg-(--sk-accent-tint) focus-visible:bg-(--sk-accent-tint) focus-visible:outline-none"
+            class="cursor-pointer border-t border-(--sk-border-soft) hover:bg-(--sk-muted-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--sk-ink)"
+            :class="{ warn: 'bg-(--sk-warn-soft)/40', bad: 'bg-(--sk-bad-tint)' }[row.state as string]"
             tabindex="0"
             :aria-label="`${row.ts} ${row.channel} ${row.judgment} — 이 시점 측정 recipe 보기`"
             @click="emit('inspect-time', row.ts)"
             @keydown.enter="emit('inspect-time', row.ts)"
           >
             <td class="px-3 py-2 sk-value-num">
-              {{ row.ts }}
+              {{ row.ts.replace('T', ' ') }}
             </td>
             <td class="px-3 py-2 sk-value-num">
               {{ row.channel }}
             </td>
             <td class="px-3 py-2">
               <span
-                class="rounded px-1.5 py-0.5 text-xs font-bold"
-                :class="{
-                  ok: 'bg-(--sk-ok-soft) text-(--sk-ok-ink)',
-                  warn: 'bg-(--sk-warn-soft) text-(--sk-warn-ink)',
-                  bad: 'bg-(--sk-bad-soft) text-(--sk-bad-ink)',
-                  unknown: 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'
-                }[row.state]"
+                v-if="row.state === 'ok'"
+                class="sk-value"
               >{{ row.judgment }}</span>
+              <UBadge
+                v-else
+                variant="subtle"
+                :color="row.state === 'warn' ? 'warning' : row.state === 'bad' ? 'error' : 'neutral'"
+                :label="row.judgment || '판정 없음'"
+              />
             </td>
-            <td class="px-3 py-2 text-right sk-value-num">
-              {{ row.values.map(v => formatFixed(v, 1, '-')).join(' · ') }}
+            <td
+              v-for="n in 4"
+              :key="n"
+              class="px-3 py-2 text-right sk-value-num"
+            >
+              {{ formatFixed(row.values[n - 1], 1, '-') }}
             </td>
             <td class="px-3 py-2 text-right sk-value-num">
               {{ formatFixed(row.spread, 1, '-') }}
             </td>
             <td class="px-3 py-2 text-right sk-value-num">
               {{ formatFixed(row.rate, 1, '-') }}
+            </td>
+            <td
+              aria-hidden="true"
+              class="whitespace-nowrap px-3 py-2 text-right sk-meta"
+            >
+              앞뒤 30분 recipe ›
             </td>
           </tr>
         </tbody>
@@ -280,13 +308,17 @@ const props = defineProps<{
   maintenanceEvents?: BmPmEvent[]
   fleet: FdcFleet | null
   fleetPending: boolean
+  fleetFailed?: boolean
+  // Only CD-SEM has the fab-wide aggregate.
+  hasFleet?: boolean
   selectedEqp: string
 }>()
 
 // A timestamp the reader wants the measured recipes for (offset-less KST).
 const emit = defineEmits<{ 'inspect-time': [at: string] }>()
 
-const fdcView = useState<'tool' | 'fleet'>('hw-fdc-view', () => 'tool')
+const pickedView = useState<'tool' | 'fleet'>('hw-fdc-view', () => 'tool')
+const fdcView = computed(() => props.hasFleet ? pickedView.value : 'tool')
 const viewOptions = [{ value: 'tool', label: '장비' }, { value: 'fleet', label: 'Fab 전체' }] as const
 
 const { palette, surface } = useEchartsTheme()

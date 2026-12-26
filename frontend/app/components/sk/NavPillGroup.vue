@@ -9,33 +9,45 @@
     @keydown.left.prevent="move($event, -1)"
     @keydown.right.prevent="move($event, 1)"
   >
-    <button
-      v-for="item in items"
+    <template
+      v-for="(item, index) in items"
       :key="item.value"
-      type="button"
-      role="tab"
-      :aria-selected="item.value === modelValue"
-      :tabindex="item.value === modelValue ? 0 : -1"
-      class="sk-tab"
-      @click="emit('update:modelValue', item.value)"
     >
-      <UIcon
-        v-if="item.icon"
-        :name="item.icon"
-        class="size-4"
-      />
-      {{ item.label }}
+      <!-- A caption between runs of tabs. The tab names carry it too, so it is
+           hidden here rather than read as a stray child of the tablist. -->
       <span
-        v-if="item.count != null"
-        class="font-mono text-xs font-medium tabular-nums text-(--sk-ink-muted)"
-      >{{ item.count }}</span>
-    </button>
+        v-if="item.group && item.group !== items[index - 1]?.group"
+        aria-hidden="true"
+        class="self-center sk-label"
+        :class="{ 'ml-3 border-l border-(--sk-border) pl-4': index > 0 }"
+      >{{ item.group }}</span>
+      <button
+        type="button"
+        role="tab"
+        :aria-label="item.group ? `${item.group} ${item.label}` : undefined"
+        :aria-selected="item.value === modelValue"
+        :tabindex="item.value === modelValue ? 0 : -1"
+        class="sk-tab"
+        @click="emit('update:modelValue', item.value)"
+      >
+        <UIcon
+          v-if="item.icon"
+          :name="item.icon"
+          class="size-4"
+        />
+        {{ item.label }}
+        <span
+          v-if="item.count != null"
+          class="font-mono text-xs font-medium tabular-nums text-(--sk-ink-muted)"
+        >{{ item.count }}</span>
+      </button>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
 const props = defineProps<{
-  items: readonly { value: T, label: string, icon?: string, count?: number }[]
+  items: readonly { value: T, label: string, icon?: string, count?: number, group?: string }[]
   modelValue: T
   /** Group name for assistive tech, e.g. FDC 보기. */
   label: string
