@@ -26,12 +26,14 @@ const STORAGE_KEY = 'sk:dismissed_announcement_ids'
 const { data } = useAnnouncements()
 
 // One line when it fits; a long body wraps and is never cut. Text stays ink, so
-// the level color is carried by the icon and the tint.
+// the level color is carried by the icon and the tint. Centered on the bar: the
+// close button is out of the flow, and px-11 keeps the text clear of it.
 const announcementUi = {
-  root: 'items-center px-3.5 py-2',
-  wrapper: 'flex-row flex-wrap items-baseline gap-x-3 [overflow-wrap:anywhere]',
+  root: 'items-center justify-center px-11 py-2',
+  wrapper: 'flex-initial flex-row flex-wrap items-baseline justify-center gap-x-3 text-center [overflow-wrap:anywhere]',
   title: 'font-semibold text-(--sk-ink)',
-  description: 'mt-0 text-(--sk-ink)'
+  description: 'mt-0 text-(--sk-ink)',
+  actions: 'absolute inset-y-0 right-3.5 items-center'
 }
 
 const dismissedIds = ref<Set<string>>(new Set())
