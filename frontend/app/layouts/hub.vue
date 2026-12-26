@@ -4,11 +4,7 @@
       class="dashboard-bg-layer"
       aria-hidden="true"
     />
-    <!-- The landing page only (user decision 2026-12-27): 운영 로그 shares this layout. -->
-    <AnnouncementBanner
-      v-if="$route.path === '/'"
-      class="shrink-0"
-    />
+    <AnnouncementBanner class="shrink-0" />
     <NavAppHeader />
 
     <main class="flex-1">

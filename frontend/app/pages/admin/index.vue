@@ -110,7 +110,7 @@ const adminLinks = [
     to: '/admin/announcements',
     icon: 'i-lucide-megaphone',
     title: '배너 공지',
-    description: '랜딩 페이지 상단에 뜨는 배너 공지를 올리고 내립니다.'
+    description: '화면 상단에 뜨는 배너 공지를 올리고 내립니다.'
   }
 ]
 </script>

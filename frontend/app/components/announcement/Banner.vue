@@ -49,7 +49,11 @@ onMounted(() => {
   }
 })
 
-const visible = computed(() => (data.value ?? []).filter(a => !dismissedIds.value.has(a.id)))
+// Everywhere for 긴급, which must also reach a reader who enters by a bookmark;
+// the landing page only for the rest (user decision 2026-12-27).
+const route = useRoute()
+const visible = computed(() => (data.value ?? []).filter(a =>
+  !dismissedIds.value.has(a.id) && (a.level === 'critical' || route.path === '/')))
 
 const dismiss = (id: string) => {
   const next = new Set(dismissedIds.value)
