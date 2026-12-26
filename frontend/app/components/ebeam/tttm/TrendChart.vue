@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard-surface rounded-[var(--sk-r-card)] px-5 py-4">
+  <div class="dashboard-surface flex min-w-0 flex-col rounded-[var(--sk-r-card)] px-5 py-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <p class="sk-title">
         skew 트렌드 · BM/PM 마커
@@ -11,7 +11,7 @@
     </div>
     <div
       ref="el"
-      class="mt-2 h-80 w-full"
+      class="mt-2 min-h-80 w-full flex-1"
     />
     <p class="mt-1.5 sk-field-label">
       점은 장비별 일별 잔차입니다. 빨간 선은 MDC가 바뀐 PM, 주황 선은 MDC가 그대로인 BM입니다.

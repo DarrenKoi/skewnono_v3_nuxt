@@ -1,15 +1,16 @@
 <template>
-  <div>
-    <div class="flex items-baseline justify-between gap-2">
-      <label
-        :for="id"
-        class="sk-label"
-      >허용 오차</label>
-      <span class="font-mono text-sm font-semibold tabular-nums text-(--sk-ink)">
-        {{ modelValue.toFixed(3) }} nm · {{ toleranceIndex.toFixed(2) }}×
-      </span>
-    </div>
-
+  <div class="flex items-center gap-2.5">
+    <label
+      :for="id"
+      class="sk-label"
+    >허용 오차</label>
+    <!-- The knob reads in nm because the server's tolerance_range does, but the
+         grouping is CD-relative. Without the tip the same position would
+         silently mean different things per cell. -->
+    <SkInfoTip
+      label="허용 오차"
+      :text="`모니터 웨이퍼 ${MONITOR_WAFER_CD_NM} nm 기준이며, 파라미터마다 그 CD에 비례해 적용합니다. 범위는 ${range.min.toFixed(2)}~${range.max.toFixed(2)} nm입니다.`"
+    />
     <input
       :id="id"
       type="range"
@@ -17,27 +18,14 @@
       :max="range.max"
       :step="range.step"
       :value="modelValue"
-      :disabled="disabled"
-      :aria-disabled="disabled || undefined"
-      class="mt-2 w-full accent-(--sk-brand) disabled:opacity-50"
-      @input="onInput"
-      @change="onCommit"
+      :aria-valuetext="`${modelValue.toFixed(3)} nm`"
+      class="w-52 accent-(--sk-brand)"
+      @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"
+      @change="emit('commit', Number(($event.target as HTMLInputElement).value))"
     >
-    <!-- 12px, not the 11px micro-label tier: these are the knob's endpoints —
-         data values — and DESIGN.md's floor is that a value never renders
-         below 12px. -->
-    <div class="flex justify-between font-mono text-xs tabular-nums text-(--sk-ink)">
-      <span>{{ range.min.toFixed(2) }}</span>
-      <span>{{ range.max.toFixed(2) }}</span>
-    </div>
-
-    <!-- The knob reads in nm because the server's tolerance_range does, but the
-         grouping is CD-relative. Without this line the same slider position
-         would silently mean different things per cell and the screen would
-         never say so. -->
-    <p class="mt-2 sk-field-label leading-relaxed">
-      모니터 웨이퍼 {{ MONITOR_WAFER_CD_NM }} nm 기준이며, 각 측정 항목의 CD에 비례해 적용합니다.
-    </p>
+    <span class="w-[8.5rem] whitespace-nowrap text-right font-mono text-sm font-semibold tabular-nums text-(--sk-ink)">
+      {{ modelValue.toFixed(3) }} nm · {{ toleranceIndex.toFixed(2) }}×
+    </span>
   </div>
 </template>
 
@@ -49,8 +37,6 @@ defineProps<{
   range: { min: number, max: number, step: number }
   /** The nm value read as a fraction of CD's 1% — what grouping actually uses. */
   toleranceIndex: number
-  /** No scope to judge yet — the slider stays visible so the step reads, but inert. */
-  disabled?: boolean
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: number]
@@ -62,16 +48,5 @@ const emit = defineEmits<{
   'commit': [value: number]
 }>()
 
-// The label and the slider are stacked now rather than side by side, so they
-// need an explicit pairing — a wrapping <label> would put the slider inside its
-// own caption's hit area.
 const id = useId()
-
-const onInput = (e: Event) => {
-  emit('update:modelValue', Number((e.target as HTMLInputElement).value))
-}
-
-const onCommit = (e: Event) => {
-  emit('commit', Number((e.target as HTMLInputElement).value))
-}
 </script>

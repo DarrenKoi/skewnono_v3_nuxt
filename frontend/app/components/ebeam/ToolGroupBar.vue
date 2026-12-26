@@ -1,16 +1,10 @@
 <template>
-  <div class="dashboard-surface rounded-[var(--sk-r-card)] p-4">
-    <!-- 장비 모델 그룹 — 누구를 비교할지. 비교 대상(recipe · 수집 기간)이 측정
-         데이터를 정하고, 이 바는 그 데이터 안에서 비교에 넣을 장비를 고릅니다.
-         두 실험실 페이지가 같은 저장 설정을 쓰므로 한쪽에서 바꾸면 다른 쪽도
-         같이 바뀝니다. -->
-    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <p class="sk-panel-title flex items-center gap-1.5">
-        장비 모델 그룹
-        <!-- The skew payload behind these dropdowns is slow at the office
-             (hundreds of MinIO GETs), and a refetch keeps the previous roster
-             on screen — so the spinner, not the roster, is what says "still
-             computing". -->
+  <!-- 비교할 장비. 두 대부터 비교가 되므로 해제는 막지 않고, 부족하면 조건 카드가
+       알려 줍니다. -->
+  <div class="min-w-0">
+    <div class="mb-1.5 flex h-6 items-center gap-3">
+      <p class="flex items-center gap-1.5 sk-label">
+        비교할 장비
         <UIcon
           v-if="pending"
           name="i-lucide-loader-circle"
@@ -18,16 +12,42 @@
           aria-label="불러오는 중"
         />
       </p>
-      <p class="sk-hint">
-        {{ hint }}
-      </p>
+      <span
+        v-if="groups.length"
+        class="sk-field-label"
+      >{{ tools.length }}대 중 <strong class="font-mono tabular-nums text-(--sk-ink)">{{ selected.length }}</strong>대</span>
+      <span
+        v-if="groups.length"
+        class="flex items-center gap-1"
+      >
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-list-checks"
+          :disabled="selected.length === tools.length"
+          @click="emit('update:selected', fleetIds)"
+        >
+          전체 선택
+        </UButton>
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-eraser"
+          :disabled="selected.length === 0"
+          @click="emit('update:selected', [])"
+        >
+          전체 해제
+        </UButton>
+      </span>
     </div>
 
     <!-- One dropdown per model code, not a chip per tool. A fab carries up to
          ~18 CD-SEMs; laid out as chips they filled the width of the page. The
          trigger always says "몇 대 중 몇 대" so the collapsed state never hides
          how much is selected. -->
-    <div class="mt-3 flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap gap-1.5">
       <USelectMenu
         v-for="group in groups"
         :key="group.model"
@@ -103,50 +123,13 @@
     </div>
 
     <!-- An empty roster is two different facts, and the loading one must not
-         read as "this fab has no tools": the skew payload carries the roster,
-         so there is nothing to group until it lands. -->
+         read as "this fab has no tools". -->
     <p
       v-if="!groups.length"
-      class="mt-2 sk-field-label"
+      class="sk-field-label"
     >
       {{ pending ? '장비 목록을 불러오는 중입니다.' : '이 FAB 의 장비 목록이 비어 있습니다.' }}
     </p>
-    <div
-      v-else
-      class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
-    >
-      <span class="sk-field-label">
-        {{ tools.length }}대 중 <strong class="font-mono tabular-nums text-(--sk-ink)">{{ selected.length }}대</strong> 선택
-      </span>
-      <span
-        v-if="selected.length < 2"
-        class="text-xs text-(--sk-bad-ink)"
-      >
-        비교하려면 2대 이상이어야 합니다.
-      </span>
-      <span class="ml-auto flex items-center gap-1">
-        <UButton
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-list-checks"
-          :disabled="selected.length === tools.length"
-          @click="emit('update:selected', fleetIds)"
-        >
-          전체 선택
-        </UButton>
-        <UButton
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-eraser"
-          :disabled="selected.length === 0"
-          @click="emit('update:selected', [])"
-        >
-          전체 해제
-        </UButton>
-      </span>
-    </div>
   </div>
 </template>
 
@@ -156,13 +139,7 @@ import { groupToolsByModel, orderSelection, type ToolGroup } from '~/utils/tttmT
 import type { ToolRef } from '~/composables/useTttmApi'
 
 /**
- * 장비 모델 그룹 — which tools are in the comparison.
- *
- * Its own bar since 2026-08-27, between 비교 대상 (recipe · 수집 기간) and
- * 분석 조건: the three are three steps — what data, whose tools, how to judge —
- * and the tool cell had shared a row with the recipe, where it read as one
- * choice among three and its 해제 was quietly refused (see `apply`). See
- * DESIGN.md §Layout — the scope-bar rule.
+ * Which tools are in the comparison: a cell of the 장비간 스큐 condition card.
  *
  * Selection is exactly the listed tools. A fresh user starts with none
  * (2026-09-11): picking a few is easier than clearing the rest.
@@ -191,11 +168,9 @@ const props = withDefaults(defineProps<{
    * is only drawn inside this set. Omitted = every tool was asked for.
    */
   answered?: string[]
-  hint?: string
 }>(), {
   pending: false,
-  answered: undefined,
-  hint: '비교할 장비를 모델별로 선택합니다.'
+  answered: undefined
 })
 
 const emit = defineEmits<{

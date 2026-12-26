@@ -435,10 +435,11 @@ A page moves to a wider row only by agreement. The header follows the page: shel
 
 **The rail rule.** On a list-plus-detail page, every control that changes *what is being analysed* lives in the rail, and the results column may only switch *which view of the same answer* it shows. A results column that re-filters the data is not list-plus-detail and goes back to one column; a filter that only narrows one table's own rows stays in that table. Members: Mag/Pixel 가이드 (392px rail), AFM 측정 상세 (300px point rail).
 
-**The scope-bar rule.** Where results mean nothing until the user has chosen, the choice is one or more full-width bars *above* the results, in the order the data flows: what to fetch, which tools, then what to do with the answer. Members: 장비간 스큐 관리 (`EbeamScopeBar` → `ebeam/ToolGroupBar.vue` → `ebeam/RequestBar.vue` → `EbeamAnalysisBar`) and H/W 관리 (장비 선택, gated on the model).
+**The scope-bar rule.** Where results mean nothing until the user has chosen, the choice is one full-width card *above* the results, its parts in the order the data flows: what to fetch, which tools, then the request. Members: 장비간 스큐 관리 (`ebeam/LabView.vue`) and H/W 관리 (장비 선택, gated on the model).
 
 - **Gate the results.** Until the choice is made the results area is an `AppEmptyState` naming what is missing — never a skeleton, never a zeroed card.
-- **Disable, do not hide.** A later bar is mounted from the start and disabled with a caption naming the missing step.
+- **Name the missing step.** Every part is mounted from the start, and one line says what is still missing. Only a control whose choices come from the answer (파라미터) waits for it.
+- **Fold after the answer.** The card on 장비간 스큐 관리 folds to one line that states the conditions of the *answer*, not of the form. When the two differ it stays open and says so, and the results keep to the answer until the next request.
 - **Never refuse a click silently.** 전체 해제 may leave zero tools; the results area answers with "2대 이상 고르세요".
 - **Default only what is honest.** Within a chosen model the first tool may auto-select. A fold across every recipe or model that nobody chose may not.
 - A subject picked from a chart is picked on the chart: clicking a dot on 장비 그룹 배치도 selects the tool, clicking it again clears it.

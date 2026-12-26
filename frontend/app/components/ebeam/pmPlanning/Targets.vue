@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <p class="sk-title">
-          튜닝 목표 — 그룹 중심
+          튜닝 목표
         </p>
         <template v-if="pickedTool">
           <span class="sk-card-id text-[16px]">{{ pickedTool }}</span>
@@ -28,7 +28,7 @@
       v-if="!pickedTool"
       class="mt-2 sk-body text-(--sk-ink-muted)"
     >
-      배치도에서 장비를 클릭하면 튜닝 목표를 확인할 수 있습니다.
+      배치도의 점이나 위의 장비를 누르면 파라미터별로 얼마나 옮겨야 하는지 보여 줍니다.
     </p>
     <p
       v-else-if="!target"
@@ -66,7 +66,7 @@
           <thead class="bg-(--sk-muted-surface) text-(--sk-ink-muted)">
             <tr>
               <th class="px-3 py-2 sk-label">
-                parameter
+                파라미터
               </th>
               <th class="px-3 py-2 text-right sk-label">
                 현재

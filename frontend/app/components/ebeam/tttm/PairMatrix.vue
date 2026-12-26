@@ -1,20 +1,42 @@
 <template>
-  <div class="dashboard-surface rounded-[var(--sk-r-card)] px-5 py-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <p class="sk-title">
+  <section class="dashboard-surface rounded-[var(--sk-r-card)] px-4 pb-4">
+    <header class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+      <h2 class="sk-title">
         장비쌍 스큐 행렬
-      </p>
-      <span
-        v-if="active"
-        class="sk-count-chip"
-      >불합격 {{ active.failingPairs }}쌍</span>
-      <span
-        v-if="active"
-        class="ml-auto sk-meta"
-      >
-        <template v-if="active.cd.assumed">CD 미상 · 모니터 wafer {{ active.cd.nm }} nm 가정</template>
+      </h2>
+      <!-- "셀 합계" is load-bearing: the count beside the matrix is ONE cell's,
+           and the two differ by design. -->
+      <span class="sk-meta">
+        추천 그룹 <b class="sk-value-num">{{ groupSize }}</b>대 ·
+        비교 셀 <b class="sk-value-num">{{ cells.length }}</b>개 ·
+        허용 오차를 넘는 장비쌍 <b class="sk-value-num">{{ failingPairs }}</b>쌍 (셀 합계)
+        <template v-if="cells[0]?.worstPair">
+          · 최대 <b class="sk-value-num">{{ cells[0].worstPair.skewNm.toFixed(3) }} nm</b> ({{ cellLabel(cells[0].cell) }})
+        </template>
+      </span>
+      <div class="ml-auto">
+        <slot />
+      </div>
+    </header>
+
+    <!-- One cell at a time, worst first; the tab carries each cell's CD-relative
+         index so the ordering is visible without opening them. -->
+    <div
+      v-if="active"
+      class="flex flex-wrap items-end justify-between gap-x-4 border-b border-(--sk-border-soft)"
+    >
+      <SkNavPillGroup
+        class="-mb-px"
+        :model-value="active.cell.cell_id"
+        :items="cellTabs"
+        label="비교 셀"
+        @update:model-value="selectedId = $event"
+      />
+      <span class="pb-2 sk-meta">
+        <template v-if="active.cd.assumed">CD 미상 · 모니터 웨이퍼 {{ active.cd.nm }} nm 가정</template>
         <template v-else>CD {{ active.cd.nm.toFixed(1) }} nm</template>
-        · 기준 {{ active.thresholdNm.toFixed(3) }} nm
+        · 허용 {{ active.thresholdNm.toFixed(3) }} nm
+        · 넘는 장비쌍 <b class="sk-value-num">{{ active.failingPairs }}</b>
         · {{ active.cell.tier === 'direct' ? '직접' : '예측' }}
         · {{ active.cell.confidence }}
         <template
@@ -22,28 +44,6 @@
           :key="l"
         > · {{ l }}</template>
       </span>
-    </div>
-
-    <!-- One cell at a time, worst first. The four matrices used to stack, which
-         put the same 5x5 grid on screen four times and left the reader to work
-         out which one decided anything; the tab label carries each cell's
-         CD-relative index so the ordering is visible without opening them. -->
-    <div
-      v-if="cells.length"
-      class="mt-3 flex flex-wrap gap-1.5"
-    >
-      <SkNavPill
-        v-for="row in cells"
-        :key="row.cell.cell_id"
-        size="sm"
-        :active="row.cell.cell_id === active?.cell.cell_id"
-        @click="selectedId = row.cell.cell_id"
-      >
-        {{ cellLabel(row.cell) }}
-        <template v-if="row.severity !== null">
-          · {{ row.severity.toFixed(2) }}×
-        </template>
-      </SkNavPill>
     </div>
 
     <div
@@ -91,7 +91,7 @@
     >
       이 선택에는 장비쌍을 그릴 수 있는 셀이 없습니다.
     </p>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -104,15 +104,24 @@ const props = defineProps<{
   /** Already ranked worst-first — see rankCells in utils/tttmCells. */
   cells: RankedCell[]
   tools: ToolRef[]
+  /** The recommended group at this tolerance, so the knob shows its effect here too. */
+  groupSize: number
 }>()
 
 // Sticky by cell_id, not by index: the tolerance never reorders the strip (see
 // rankCells) but a recipe change replaces the cells outright, and an index would
 // then silently point at a different cell than the one that was open.
-const selectedId = ref<string | null>(null)
+// useState, so the open cell survives a trip to another tab.
+const selectedId = useState<string | null>('tttm-cell', () => null)
 const active = computed(() =>
   props.cells.find(c => c.cell.cell_id === selectedId.value) ?? props.cells[0] ?? null
 )
+
+const cellTabs = computed(() => props.cells.map(row => ({
+  value: row.cell.cell_id,
+  label: cellLabel(row.cell) + (row.severity === null ? '' : ` · ${row.severity.toFixed(2)}×`)
+})))
+const failingPairs = computed(() => props.cells.reduce((sum, c) => sum + c.failingPairs, 0))
 
 // The prefix is derived from the fleet's own labels, not a literal 'CD-SEM ',
 // which quietly stopped shortening for any other tool family.

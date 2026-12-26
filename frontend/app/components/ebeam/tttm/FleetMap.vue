@@ -1,61 +1,15 @@
 <template>
-  <div class="dashboard-surface min-w-0 rounded-[var(--sk-r-card)] px-5 py-4">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <div class="flex flex-wrap items-baseline gap-2">
-        <p class="sk-title">
-          장비 그룹 배치도
-        </p>
-        <!-- The group's size, in the header rather than over the plot. It used
-             to caption a circle drawn around the members; the circle is gone
-             (see `groupCentroid`) and this is the half of it that was true.
-             Same token as the 1차 그룹 badge on the 튜닝할 장비 card, because it
-             is the same assertion. -->
-        <span
-          v-if="groupCaption"
-          class="sk-badge bg-(--sk-ok-soft) text-(--sk-ink)"
-        >{{ groupCaption }}</span>
-      </div>
-      <!-- PCA: how much of the spread the two drawn axes carry — the honesty
-           figure for a projection, the way stress is for MDS. -->
-      <p
-        v-if="pca"
-        class="font-mono text-xs tabular-nums"
-        :style="{ color: explainedTone.color }"
-      >
-        PCA · PC1 {{ pct(pca.explained[0]) }} · PC2 {{ pct(pca.explained[1]) }} · parameter {{ pca.parameters.length }}개{{ explainedTone.text }}
-      </p>
-      <p
-        v-else
-        class="font-mono text-xs tabular-nums"
-        :style="{ color: stress.color }"
-      >
-        stress {{ map.stress.toFixed(3) }} · {{ stress.text }}
-      </p>
-    </div>
-
-    <div
-      v-if="$slots.default"
-      class="mt-3 max-w-md"
-    >
+  <section class="dashboard-surface flex min-h-0 min-w-0 flex-col rounded-[var(--sk-r-card)]">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-(--sk-border-soft) px-4 py-2.5">
+      <h2 class="flex items-center gap-1 sk-title">
+        장비 그룹 배치도
+        <SkInfoTip
+          label="장비 그룹 배치도"
+          :text="howToRead"
+        />
+      </h2>
       <slot />
-    </div>
-    <select
-      class="sr-only focus:not-sr-only"
-      aria-label="배치도에서 튜닝할 장비 선택"
-      :value="pickedTool ?? ''"
-      @change="emit('update:pickedTool', ($event.target as HTMLSelectElement).value || null)"
-    >
-      <option value="">
-        선택 해제
-      </option>
-      <option
-        v-for="point in map.points"
-        :key="point.eqp_id"
-        :value="point.eqp_id"
-      >
-        {{ labelFor(point.eqp_id) }}
-      </option>
-    </select>
+    </header>
 
     <!-- Square by construction. Both axes share one domain (see `domain`), so
          the box has to be square too — on a wide box the same nm would be
@@ -64,82 +18,60 @@
     <div
       v-if="map.points.length"
       ref="el"
-      class="mt-2 mx-auto aspect-square w-full max-w-md"
+      class="mx-auto aspect-square min-h-0 max-w-full flex-1"
     />
     <p
       v-else
-      class="mt-3 sk-body text-(--sk-ink-muted)"
+      class="flex-1 px-4 py-3 sk-body"
     >
-      배치할 수 있는 장비가 2대 미만이라 지도를 그리지 않습니다.
+      배치할 수 있는 장비가 2대 미만이라 배치도를 그리지 않습니다.
     </p>
 
-    <!-- Legend, ALWAYS visible — not folded into 자세히.
-         This card carries two different verdicts at once: the FILL is a
-         pairwise tolerance reading, the OUTLINE is group membership. Nothing
-         about a blue dot says "in the group", and a reader who assumes it does
-         gets the recommendation backwards. That inference was available for as
-         long as the colours went unexplained above the fold, so the swatches
-         sit here rather than one click away.
-         The swatch colours are bound to the SAME values the series use, so the
-         legend cannot drift from what the canvas actually paints. -->
-    <div
+    <!-- Always visible, and bound to the SAME values the series use. -->
+    <footer
       v-if="map.points.length"
-      class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-(--sk-ink-muted)"
+      class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 pt-1 sk-meta"
     >
-      <span class="inline-flex items-center gap-1">
+      <span
+        v-if="groupTools?.length"
+        class="inline-flex items-center gap-1.5"
+      >
         <span
-          class="h-3 w-3 shrink-0 rounded-full"
+          class="size-3 rounded-full"
           :style="{ backgroundColor: sk.series }"
-        />
-        허용 오차 안에 맞는 장비 있음
+        />추천 그룹
       </span>
-      <span class="inline-flex items-center gap-1">
+      <span class="inline-flex items-center gap-1.5">
         <span
-          class="h-3 w-3 shrink-0 rounded-full"
-          :style="{ backgroundColor: SK_STATE.bad }"
-        />
-        허용 오차 안에 맞는 장비 없음
+          class="size-3 rounded-full border-2"
+          :style="{ borderColor: outColor }"
+        />{{ groupTools?.length ? '그룹에서 빠짐' : '비교 장비' }}
       </span>
       <span
         v-if="groupCentroid"
-        class="inline-flex items-center gap-1"
+        class="inline-flex items-center gap-1.5"
       >
-        <span
-          class="h-3 w-3 shrink-0 rounded-full border-2 bg-transparent"
-          :style="{ borderColor: SK_STATE.ok }"
-        />
-        1차 N배화 그룹 소속
+        <UIcon
+          name="i-lucide-plus"
+          class="size-4 text-(--sk-ink)"
+        />그룹 중심
       </span>
-      <span class="text-(--sk-ink-subtle)">초록 테두리는 그룹 소속, 진한 테두리는 선택한 장비입니다.</span>
-    </div>
-
-    <div
-      v-if="map.detached.length"
-      class="mt-3 flex flex-wrap items-center gap-2"
-    >
-      <span class="sk-field-label">지도에서 제외:</span>
+      <!-- PCA: how much of the spread the two drawn axes carry — the honesty
+           figure for a projection, the way stress is for MDS. -->
       <span
-        v-for="eqp in map.detached"
-        :key="eqp"
-        class="sk-badge bg-(--sk-chip-bg) text-(--sk-chip-text)"
-      >{{ labelFor(eqp) }}</span>
-      <span class="sk-field-label">
-        <template v-if="pca">선택한 측정 항목이 누락되어 배치할 수 없습니다.</template>
-        <template v-else>공통 측정이 없어 거리를 계산할 수 없습니다.</template>
+        v-if="pca"
+        :style="{ color: explainedTone.color }"
+      >PCA · PC1 {{ pct(pca.explained[0]) }} · PC2 {{ pct(pca.explained[1]) }}{{ explainedTone.text }}</span>
+      <span
+        v-else
+        :style="{ color: stress.color }"
+      >stress {{ map.stress.toFixed(3) }} · {{ stress.text }}</span>
+      <span v-if="map.detached.length">
+        <b class="font-mono font-medium text-(--sk-ink)">{{ map.detached.map(labelFor).join(' · ') }}</b>
+        {{ pca ? '측정하지 않은 파라미터가 있어 배치하지 않았습니다.' : '공통 측정이 없어 배치하지 않았습니다.' }}
       </span>
-    </div>
-
-    <p class="mt-1.5 sk-field-label leading-relaxed">
-      <template v-if="pca">
-        선택한 측정 항목의 잔차로 배치하며, 초록 십자가 N배화 그룹의 중심입니다.
-      </template>
-      <template v-else>
-        장비별 마지막 측정의 쌍별 거리로 배치하며, 측정 항목이 없어 튜닝 목표는 계산하지 않습니다.
-      </template>
-      점을 누르면 튜닝 목표가 표시되며, 다시 누르거나 빈 곳을 누르면 선택이 해제됩니다.
-      휠로 확대하고 끌어서 이동합니다.
-    </p>
-  </div>
+    </footer>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -153,6 +85,7 @@ import { CHART_AXIS_LABEL } from '~/utils/chartType'
 import type { PairReading } from '~/utils/tttmCells'
 import { toolLabels } from '~/utils/toolLabels'
 import { effectiveToleranceNm, resolveNominalCd } from '~/utils/tttmLimits'
+import { placeLabel, type Rect } from '~/utils/labelPlacement'
 import type { FleetToday, ToolRef } from '~/composables/useTttmApi'
 
 const props = defineProps<{
@@ -161,19 +94,15 @@ const props = defineProps<{
   /** CD-relative; converted against THIS matrix's own CD below, not against nm. */
   toleranceIndex: number
   /**
-   * The 1차 추천 group's members, outlined green on the scatter.
+   * The recommended group's members: a filled point, where every other tool is
+   * a hollow one.
    *
-   * The card is titled 장비 그룹 배치도 and for a while drew no readable 그룹 —
-   * first only coloured points, then an enclosing circle that also swallowed
-   * non-members — so the reader had to hold the recommendation card in their
-   * head and match ids by eye.
-   *
-   * Note this deliberately mixes two computations, exactly as the design does:
-   * the POSITIONS come from `fleet_today.matrix` (one matrix) while MEMBERSHIP
-   * comes from the AND-fold across every occupied cell. They can disagree, and
-   * a member can sit visually apart from its group. Marking it PER POINT is
-   * what keeps that disagreement legible: an outline states a fact about one
-   * tool, where a region silently states one about whatever falls inside it.
+   * This mixes two computations: the POSITIONS come from the parameter profile
+   * (or one matrix) while MEMBERSHIP comes from the AND-fold across every
+   * occupied cell. They can disagree, and a member can sit apart from its
+   * group. Marking it PER POINT is what keeps that legible: a point states a
+   * fact about one tool, where a region silently states one about whatever
+   * falls inside it.
    */
   groupTools?: string[]
   /**
@@ -186,25 +115,17 @@ const props = defineProps<{
    */
   blockedPair?: PairReading | null
   /**
-   * The tool selected by a map click. Drawn as an ink ring around its point plus a bold
-   * label, never a recolor: red already means "no partner inside tolerance",
-   * and overloading it would make the pick look like a finding.
+   * The tool selected on the map or in the group card. Drawn as an ink ring
+   * plus a bold label, never a recolor: the color says in or out of the group.
    */
   pickedTool?: string | null
   /**
    * PCA placement over the picked parameters (utils/parameterPca). When
-   * given, positions, `score` and `nearest` are in CD-relative index units
-   * and the red rule compares `nearest` to `toleranceIndex` directly; when
-   * null the map falls back to classical MDS over `fleet.matrix` in nm.
+   * given, positions, `score` and `nearest` are in CD-relative index units;
+   * when null the map falls back to classical MDS over `fleet.matrix` in nm.
    */
   pca?: PcaResult | null
 }>()
-
-// fleet_today carries its own CD, so the map's red rule scales the same way the
-// cells do. Using the raw nm knob here would judge the fleet matrix at the
-// monitor wafer's standard no matter what was actually measured.
-const cd = computed(() => resolveNominalCd(props.fleet.median_cd_nm))
-const thresholdNm = computed(() => effectiveToleranceNm(props.toleranceIndex, cd.value.nm))
 
 const emit = defineEmits<{ 'update:pickedTool': [value: string | null] }>()
 
@@ -221,8 +142,18 @@ const map = computed(() =>
     ? { points: props.pca.points, detached: props.pca.detached, stress: 0 }
     : fleetMap(props.fleet.matrix)
 )
-const threshold = computed(() => (props.pca ? props.toleranceIndex : thresholdNm.value))
 const unit = (v: number) => (props.pca ? `CD 대비 ${v.toFixed(2)}×` : `${v.toFixed(3)} nm`)
+
+const allowed = computed(() => (props.pca
+  ? props.toleranceIndex
+  : effectiveToleranceNm(props.toleranceIndex, resolveNominalCd(props.fleet.median_cd_nm).nm)))
+// Out of the group, or no group to be out of: only the first is a finding.
+const outColor = computed(() => (groupSet.value.size ? SK_STATE.bad : sk.value.muted))
+
+const howToRead = computed(() => (props.pca
+  ? '파라미터별 잔차가 비슷한 장비일수록 가까이 놓입니다. 그룹 소속은 거리가 아니라 모든 비교 셀의 장비쌍으로 정하므로, 가까워도 빠질 수 있습니다.'
+  : '장비별 마지막 측정의 장비쌍 거리로 배치합니다. 파라미터 데이터가 없어 튜닝 목표는 계산하지 않습니다.')
++ ' 점을 누르면 튜닝 목표가 나오고, 휠로 확대하고 끌어서 옮깁니다.')
 
 const pct = (fraction: number) => `${(fraction * 100).toFixed(0)}%`
 // Two components carrying under half the spread is a picture to read with the
@@ -231,7 +162,7 @@ const explainedTone = computed(() => {
   const carried = (props.pca?.explained[0] ?? 0) + (props.pca?.explained[1] ?? 0)
   if (carried >= 0.8) return { text: '', color: 'var(--sk-ink-subtle)' }
   if (carried >= 0.5) return { text: ' · 위치는 참고만', color: 'var(--sk-ink-muted)' }
-  return { text: ' · 2축으로 부족 — 셀 행렬을 보십시오', color: 'var(--sk-bad-ink)' }
+  return { text: ' · 2축으로 부족 — 장비쌍 행렬을 보세요', color: 'var(--sk-bad-ink)' }
 })
 const labels = computed(() => toolLabels(props.tools))
 const labelFor = (eqp: string) => labels.value.labelFor(eqp)
@@ -245,7 +176,7 @@ const stress = computed(() => {
   if (s < 0.05) return { text: '거리 재현 우수', color: 'var(--sk-ink-subtle)' }
   if (s < 0.10) return { text: '양호', color: 'var(--sk-ink-subtle)' }
   if (s < 0.20) return { text: '보통 — 위치는 참고만', color: 'var(--sk-ink-muted)' }
-  return { text: '나쁨 — 아래 쌍별 행렬을 보십시오', color: 'var(--sk-bad-ink)' }
+  return { text: '나쁨 — 장비쌍 행렬을 보세요', color: 'var(--sk-bad-ink)' }
 })
 
 // One square domain shared by both axes. MDS distances are only readable if the
@@ -259,7 +190,7 @@ const domain = computed(() => {
   const lo = Math.min(...all)
   const hi = Math.max(...all)
   const centre = (lo + hi) / 2
-  const pad = ((hi - lo) / 2 || 0.1) * 1.35
+  const pad = ((hi - lo) / 2 || 0.1) * 1.2
   return { min: centre - pad, max: centre + pad }
 })
 
@@ -270,7 +201,7 @@ interface FleetDatum { name: string, value: FleetValue }
 
 const pointAt = computed(() => new Map(map.value.points.map(p => [p.eqp_id, p])))
 
-/** Fast membership lookup for the per-point outline below. */
+/** Fast membership lookup for the per-point mark below. */
 const groupSet = computed(() => new Set(props.groupTools ?? []))
 
 /**
@@ -289,7 +220,7 @@ const groupSet = computed(() => new Set(props.groupTools ?? []))
  * AND-fold across every occupied cell — the two are allowed to disagree (the
  * caption says so), so membership is not a region in this space and no shape
  * drawn from the geometry can state it. It is a per-tool fact, so it is now
- * drawn per tool: the green outline in `chartOption`.
+ * drawn per tool: filled or hollow, in `chartOption`.
  *
  * Members the map dropped (`map.detached` — a tool sharing no measurement with
  * anyone has no defined distance, so MDS cannot place it) do not move the
@@ -306,16 +237,8 @@ const groupCentroid = computed(() => {
     .filter(p => p !== undefined)
   if (members.length === 0) return null
 
-  return {
-    cx: mean(members.map(p => p.x)),
-    cy: mean(members.map(p => p.y)),
-    n: members.length
-  }
+  return { cx: mean(members.map(p => p.x)), cy: mean(members.map(p => p.y)) }
 })
-
-const groupCaption = computed(() =>
-  groupCentroid.value ? `N배화 그룹 · ${groupCentroid.value.n}대` : null
-)
 
 /** The blocked pair as map coordinates, when both ends were placed. */
 const blockedLink = computed(() => {
@@ -336,8 +259,7 @@ const blockedLink = computed(() => {
  * origin.
  *
  * There is deliberately NO enclosing shape for the group; see `groupCentroid`
- * for why one cannot be honest here. Membership is the green outline on each
- * point in `chartOption`.
+ * for why one cannot be honest here.
  */
 const backdrop = computed<SeriesOption[]>(() => {
   const out: SeriesOption[] = []
@@ -351,7 +273,7 @@ const backdrop = computed<SeriesOption[]>(() => {
   // table that says "move to the group centre" is only readable if the reader
   // can see where that is. A crosshair rather than a filled symbol so it is
   // never mistaken for a tool, and each stroke is laid twice — once wide in
-  // the card's own background colour, once narrow in the group green — so it
+  // the card's own background colour, once narrow in ink — so it
   // stays legible over a symbol as well as over empty canvas.
   if (centroid) {
     out.push({
@@ -372,12 +294,12 @@ const backdrop = computed<SeriesOption[]>(() => {
           {
             type: 'line' as const,
             shape: { x1: cx - arm, y1: cy, x2: cx + arm, y2: cy },
-            style: { stroke: wide ? surface.value.surface : SK_STATE.ok, lineWidth: wide ? 4 : 1.75 }
+            style: { stroke: wide ? surface.value.surface : sk.value.ink, lineWidth: wide ? 4 : 1.75 }
           },
           {
             type: 'line' as const,
             shape: { x1: cx, y1: cy - arm, x2: cx, y2: cy + arm },
-            style: { stroke: wide ? surface.value.surface : SK_STATE.ok, lineWidth: wide ? 4 : 1.75 }
+            style: { stroke: wide ? surface.value.surface : sk.value.ink, lineWidth: wide ? 4 : 1.75 }
           }
         ]
         // No caption on the marker. It carried one, and a group tight enough
@@ -415,7 +337,7 @@ const backdrop = computed<SeriesOption[]>(() => {
 
 const chartOption = computed<EChartsOption>(() => {
   const points = map.value.points
-  const maxScore = Math.max(...points.map(p => p.score), 1e-9)
+  const taken: Rect[] = []
   // A factory, not one shared object: both axes must stay identical for the
   // square domain to mean anything, but handing ECharts the same reference
   // twice is asking for trouble in its option merge.
@@ -424,10 +346,15 @@ const chartOption = computed<EChartsOption>(() => {
     min: domain.value.min,
     max: domain.value.max,
     axisLabel: { show: false },
+    axisLine: { show: false },
+    axisTick: { show: false },
     splitLine: { lineStyle: { color: sk.value.muted, opacity: 0.25, type: 'solid' as const } }
   })
 
   return {
+    // Every pick and every step of the tolerance rebuilds the option, and the
+    // points would fly in again each time.
+    animation: false,
     // Equal insets on all four sides, so the square box yields a square plot
     // area and the shared axis domain really is drawn at one scale.
     grid: { top: 20, right: 20, bottom: 20, left: 20 },
@@ -453,8 +380,8 @@ const chartOption = computed<EChartsOption>(() => {
       trigger: 'item',
       formatter: (p: unknown) => {
         const { name, value } = (p as { data: FleetDatum }).data
-        return `${labelFor(name)}<br/>최근접 ${unit(value[3])}`
-          + `<br/>Score(평균) ${unit(value[2])}`
+        return `${labelFor(name)}<br/>가장 가까운 장비 ${unit(value[3])} (허용 ${unit(allowed.value)})`
+          + `<br/>평균 거리 ${unit(value[2])}`
       }
     },
     xAxis: axis(),
@@ -464,44 +391,25 @@ const chartOption = computed<EChartsOption>(() => {
       data: points.map(p => ({
         name: p.eqp_id,
         value: [p.x, p.y, p.score, p.nearest],
-        // Red = no partner inside the tolerance IN THIS MATRIX. Compared
-        // against `nearest`, not `score`, because the tolerance is a pairwise
-        // spec — see FleetPoint.nearest.
-        //
-        // Deliberately NOT the same statement as "belongs to no N배화 group":
-        // that comes from tttmGrouping's AND-fold across every occupied cell,
-        // while fleet_today.matrix is one matrix. They coincide in the mock
-        // only because it reuses cell bc1-X-25-50-e7's values, and the office
-        // adapter owes us no such thing. The caption says which one this is.
+        // One fact per mark: filled = in the recommended group, hollow = out.
+        // It used to be two (fill = has SOME partner inside the tolerance,
+        // outline = membership), and a blue point outside the group read as in.
         itemStyle: {
-          color: p.nearest > threshold.value ? SK_STATE.bad : sk.value.series,
-          // Membership, as a green OUTLINE on the point itself — the only
-          // honest place for it, because the fold that decides it does not run
-          // in this space (see `groupCentroid`). Blue is not membership: it
-          // says only that SOME partner is inside the tolerance, so a tool can
-          // be blue, sit near the centroid, and still be outside the group.
-          // That is the case the old enclosing circle silently mis-stated.
           ...(groupSet.value.has(p.eqp_id)
-            ? { borderColor: SK_STATE.ok, borderWidth: 2 }
-            : {}),
-          // Selection uses an ink outline; group membership is also named in Targets.
+            ? { color: sk.value.series, borderColor: surface.value.surface, borderWidth: 1 }
+            : { color: surface.value.surface, borderColor: outColor.value, borderWidth: 2.5 }),
           ...(p.eqp_id === props.pickedTool
-            ? { borderColor: sk.value.ink, borderWidth: 2 }
+            ? { borderColor: sk.value.ink, borderWidth: 3 }
             : {})
         },
         ...(p.eqp_id === props.pickedTool
-          ? { label: { fontWeight: 700 as const } }
+          ? { symbolSize: 20, label: { fontWeight: 700 as const } }
           : {})
       })),
-      // Area, not radius, tracks the score — a radius-encoded circle overstates
-      // a large value by its square.
-      symbolSize: (v: unknown) => {
-        const score = (v as FleetValue)[2]
-        return 12 + Math.sqrt(score / maxScore) * 22
-      },
+      symbolSize: 15,
       label: {
         show: true,
-        position: 'bottom',
+        position: 'right',
         distance: 6,
         formatter: (p: unknown) => labelFor((p as { data: FleetDatum }).data.name),
         color: sk.value.ink,
@@ -512,19 +420,14 @@ const chartOption = computed<EChartsOption>(() => {
         // eqp_ids — data values — and were sitting at 11px, under the floor.
         ...CHART_AXIS_LABEL
       },
-      // A tightly-matched group is a tight CLUSTER by construction, so its
-      // labels collide exactly where the map is most worth reading. Shift them
-      // apart first, and drop whatever still will not fit.
-      //
-      // `shiftY` alone was the previous rule, on the argument that a dropped
-      // label reads as a tool that is not in the fleet. That holds at five
-      // tools. At the seventeen R3 actually has, shifting cannot find the room
-      // and the cluster renders as a stack of overlapping ids — which does not
-      // name a single tool either, and additionally makes the chart look
-      // broken. Hiding is the better failure: the ring already says how many
-      // tools are in the group, the red points and the connector carry the
-      // finding, and hovering any point names it.
-      labelLayout: { moveOverlap: 'shiftY', hideOverlap: true }
+      // A tightly-matched group is a tight cluster by construction, so its
+      // labels collide exactly where the map is most worth reading. Each takes
+      // the nearest free spot, with a line back to its point.
+      labelLayout: (p) => {
+        if (p.dataIndex === 0) taken.length = 0
+        return placeLabel(p.rect, p.labelRect, taken)
+      },
+      labelLine: { show: true, length2: 4, lineStyle: { color: sk.value.muted } }
     }]
   }
 })

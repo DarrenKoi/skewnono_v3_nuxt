@@ -1,7 +1,7 @@
 // Pure-logic tests — run with: npm test  (node --test, Node 24+ strips types)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analysisLock, offeredParameters, pickStillStands, standingPicks } from './tttmRecipeScope.ts'
+import { offeredParameters, pickStillStands, standingPicks } from './tttmRecipeScope.ts'
 
 const MEASURED = ['CD_MONITOR/CD_MONITORING_HR_800V_X_FULL', 'CD_MONITOR/OTHER']
 
@@ -106,48 +106,4 @@ test('pickStillStands: a parameter the recipe did not measure is dropped', () =>
   assert.equal(pickStillStands('CD_X', ['CD_X', 'CD_Y']), true)
   assert.equal(pickStillStands('Para_13', null), true)
   assert.equal(pickStillStands(null, []), true)
-})
-
-// ── the lock on the 분석 조건 bar ─────────────────────────────────────────
-
-test('analysisLock: no recipe is the first step missing, whatever else is true', () => {
-  assert.equal(analysisLock(null, true, null), 'no-recipe')
-})
-
-test('analysisLock: an unavailable answer locks for a reason, not for a moment', () => {
-  // offeredParameters reads an unavailable payload as "no answer", and with
-  // nothing in flight that is the recipe's verdict.
-  assert.equal(analysisLock('R', false, offeredParameters(answered('R', [], false), 'R')), 'no-data')
-})
-
-test('analysisLock: a failed request is no-data, not a live picker over nothing', () => {
-  // payload null, nothing pending: the picker must not enable over an empty
-  // list and claim the recipe measured no named parameter.
-  assert.equal(analysisLock('R', false, null), 'no-data')
-})
-
-test('analysisLock: no answer yet while the request is in flight is loading', () => {
-  assert.equal(analysisLock('R', true, null), 'loading')
-  // A payload still answering the PREVIOUS recipe — available or not — reads
-  // the same way; its verdict is not this recipe's.
-  assert.equal(analysisLock('R', true, offeredParameters(answered('OTHER', [], false), 'R')), 'loading')
-})
-
-test('analysisLock: an answer for the picked recipe is live, even mid-refetch', () => {
-  // The parameter filter re-requests the payload; the stale-but-available
-  // list keeps the controls usable while that is in flight.
-  assert.equal(analysisLock('R', true, ['CD_X']), null)
-  assert.equal(analysisLock('R', false, []), null)
-})
-
-test('analysisLock: a scope nobody has requested yet is no-request, not no-data', () => {
-  // The on-demand page: no payload (or one for another scope), nothing in
-  // flight — the remedy is the 데이터 요청 button, not "check the recipe".
-  assert.equal(analysisLock('R', false, null, false), 'no-request')
-  // In flight still wins: the request IS the remedy being applied.
-  assert.equal(analysisLock('R', true, null, false), 'loading')
-  // An answer for this scope is live regardless.
-  assert.equal(analysisLock('R', false, ['P1'], false), null)
-  // No recipe is still the first step missing.
-  assert.equal(analysisLock(null, false, null, false), 'no-recipe')
 })

@@ -1,4 +1,4 @@
-import { analysisLock, offeredParameters, pickStillStands, standingPicks } from '~/utils/tttmRecipeScope'
+import { offeredParameters, pickStillStands, standingPicks } from '~/utils/tttmRecipeScope'
 import { checkIsStale, rosterFromSemList } from '~/utils/tttmRequest'
 import { resolveSelection } from '~/utils/tttmFleetSubset'
 import type { WindowWeeks } from '~/utils/analysisWindow'
@@ -125,7 +125,7 @@ export const useTttmScope = (
   // this payload, so gating the FETCH would leave the user nothing to pick
   // from. Only the results are gated; the views own that empty state.
   // Manual mode: nothing fires until `requestCheck`.
-  const { data: payload, pending, execute } = useTttmCheck(
+  const { data: payload, pending, error, execute } = useTttmCheck(
     toolType,
     fabName,
     () => recipeId.value,
@@ -149,17 +149,27 @@ export const useTttmScope = (
 
   // The picker's catalogue as the payload states it — the three-state reading
   // (no answer / answering another recipe / answer), computed once for the
-  // list, the lock and the reconciliation below.
+  // list and the reconciliation below.
   const offered = computed(() => offeredParameters(payload.value, recipeId.value))
 
   // The one scope axis that refetches on its own in manual mode (user
-  // decision 2026-08-28): a parameter can only be picked once the payload
-  // answers this recipe, so the request is already narrowed to the picked
-  // tools and the refetch costs what the button would — while a parameter
-  // pick that sat stale until a second click read as a picker that did not
-  // work. `offered` non-null is exactly "the payload answers this recipe".
+  // decision 2026-08-28): a parameter pick that sat stale until a second click
+  // read as a picker that did not work.
+  //
+  // Only while the answer still matches every OTHER condition. This watcher
+  // also runs when a landing answer drops a parameter it no longer offers, and
+  // by then the tools may have been cleared: an empty list asks the server for
+  // the whole fab.
   watch(parameters, () => {
-    if (manual && offered.value !== null) execute()
+    const answer = payload.value
+    if (!manual || offered.value === null || !answer) return
+    if (checkIsStale(answer, {
+      recipeId: recipeId.value,
+      parameters: answer.selected_parameters,
+      windowWeeks: windowWeeks.value,
+      tools: pickedTools.value
+    })) return
+    execute()
   })
 
   // Content-stable: the same array identity is kept while the names are the
@@ -171,15 +181,10 @@ export const useTttmScope = (
     return prev && sameNames(prev, next) ? prev : next
   })
 
-  // In manual mode a scope nobody has requested is `no-request`, not
-  // `no-data` — the remedy is the button, and the caption has to say so.
-  const lock = computed(() =>
-    analysisLock(recipeId.value, pending.value, offered.value, !stale.value)
-  )
   // The results gate: the recipe alone. The server does answer without one
   // (it folds every measured recipe together), but that answer is a fleet-wide
   // average nobody asked for and renders identically to a scoped one.
-  const scopeReady = computed(() => lock.value !== 'no-recipe')
+  const scopeReady = computed(() => recipeId.value !== null)
 
   // The PARAMETERS go stale the same way the recipe does: a recipe can
   // survive an .idp revision that renames or drops one of its features, and
@@ -221,10 +226,10 @@ export const useTttmScope = (
     pickedTools,
     payload,
     pending,
+    error,
     stale,
     requestCheck,
     parameterNames,
-    lock,
     scopeReady,
     onSelectedTools,
     onRecipe,

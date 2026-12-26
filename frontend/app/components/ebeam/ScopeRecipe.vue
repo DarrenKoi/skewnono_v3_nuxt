@@ -1,9 +1,7 @@
 <template>
-  <!-- The recipe half of 비교 대상; the parameter lives in EbeamAnalysisBar
-       below, where its list can exist. -->
   <div class="min-w-0">
-    <p class="mb-1.5 sk-label">
-      RECIPE
+    <p class="mb-1.5 flex h-6 items-center sk-label">
+      Recipe
     </p>
     <!-- Searchable, not a plain <select>: even the measured-only list runs to
          hundreds of names, and search is how a known one is reached. The list
@@ -22,7 +20,7 @@
       :ui="scopeMenuUi"
       @update:model-value="onRecipe($event === ALL_RECIPES ? '' : String($event))"
     >
-      <!-- The trigger is one cell of the scope bar, so the name is clipped
+      <!-- The trigger is one cell of the condition card, so the name is clipped
            here and carried in full by the title and by the caption below. -->
       <template #default>
         <span
