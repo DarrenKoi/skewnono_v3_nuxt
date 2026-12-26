@@ -68,6 +68,7 @@
               name="admin-visitors-daily"
               :table="() => visitorsTable(windowDays)"
               :image="() => trendChart?.downloadImage()"
+              :image-disabled="!windowDays.some(day => day.mau > 0)"
             />
           </div>
         </div>

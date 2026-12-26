@@ -5,7 +5,7 @@
       color="neutral"
       variant="outline"
       icon="i-lucide-download"
-      label="Excel"
+      label="Excel 다운로드"
       :aria-label="`${title} Excel 다운로드`"
       :disabled="disabled"
       @click="downloadExcel"
@@ -18,7 +18,7 @@
       icon="i-lucide-image-down"
       label="그림 저장"
       :aria-label="`${title} 그림 저장`"
-      :disabled="disabled"
+      :disabled="disabled || imageDisabled"
       @click="image()"
     />
   </div>
@@ -37,7 +37,10 @@ const props = defineProps<{
   table: () => ExportTable
   /** Saves the card's chart as PNG. Left out for a card without a canvas. */
   image?: () => void
+  /** There are no rows, or not the current ones. */
   disabled?: boolean
+  /** There are rows but no chart: a window of zeros draws a message instead. */
+  imageDisabled?: boolean
 }>()
 
 const download = useTableDownload()

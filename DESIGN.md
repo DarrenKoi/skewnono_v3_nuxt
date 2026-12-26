@@ -496,11 +496,11 @@ When a control has a selected state it is one of these three, not a `UButton`.
 | The one action a panel exists for (데이터 요청, submit) | `UButton color="primary"` |
 | Plain action (reset, export, close) | `UButton color="neutral"`, `outline` or `subtle` |
 | Incidental action (info, settings) | `UButton color="neutral" variant="ghost"` |
-| Destructive (revoke, delete) | `UButton color="error"` in `ghost` or `soft`, behind an explicit confirm |
+| Destructive (revoke, delete) | `UButton color="error"` in `ghost` or `soft`, behind an explicit confirm (`AdminConfirmButton` on admin pages) |
 
 **Table downloads are `.xlsx`, always** — through `utils/xlsx.ts` (`downloadTable`, `downloadWorkbook`), with `Excel` in the label. Do not add a CSV button: CSV needs a BOM for Korean headers and turns `0012` into `12`. The clipboard copy stays TSV (`copyTableToClipboard`) and goes through `guardFormulaCell`.
 
-**A trend on an admin page downloads both ways.** Its card header carries `ActivityExportButtons`: `Excel` for the days behind the chart and `그림 저장` for the PNG, always visible, with the chart's hover button off (`disableDownload`). A ranking card has `Excel` only, and its sheet holds every row, not the ten drawn.
+**A trend on an admin page downloads both ways.** Its card header carries `ActivityExportButtons`: `Excel 다운로드` for the days behind the chart and `그림 저장` for the PNG, always visible, with the chart's hover button off (`disableDownload`). A ranking card has the first only, and its sheet holds every row, not the ten drawn.
 
 ### Cards & Containers
 
@@ -598,4 +598,4 @@ Code that does not follow this document yet. Do not copy it.
 - **No `aria-sort` on the 디바이스 통계 table**, which sorts outside UTable.
 - **Toolbar buttons are 28–32px tall**, under the 40px target.
 - **English copy** on several pages: placeholders, chart titles, table headers, stat captions.
-- **Destructive actions without a shared confirm.** API 토큰 revoke uses the browser's `confirm()`, and the FTP grant 회수 button (`admin/ToolFilesGrants.vue`) revokes on the first click.
+- **A browser `confirm()`.** API 토큰 revoke (`settings/ApiTokens.vue`) asks through the browser instead of a dialog of ours.

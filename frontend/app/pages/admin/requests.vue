@@ -62,7 +62,7 @@
               name="admin-requests-daily"
               :table="() => requestsTable(windowDays)"
               :image="() => trendChart?.downloadImage()"
-              :disabled="!windowDays.some(day => day.requests > 0)"
+              :image-disabled="!windowDays.some(day => day.requests > 0)"
             />
           </div>
         </div>
@@ -84,7 +84,7 @@
               <UIcon name="i-lucide-list-ordered" />
               기능별 요청 Top 10
               <!-- Not 사용 통계's 인기 기능: that one ranks page opens. -->
-              <span class="sk-meta font-normal">· 페이지 열람 수가 아닌 요청 건수</span>
+              <span class="sk-meta font-normal">· 열람 수가 아닌 요청 건수</span>
             </span>
             <div class="flex items-center gap-2">
               <UTabs

@@ -342,8 +342,10 @@
       </div>
 
       <div class="flex items-center justify-between border-t border-(--sk-border) px-3 py-2 sk-meta">
+        <!-- Blank until this page's answer is here: the numbers of the last
+             one, or of none, would contradict the rows above. -->
         <span class="tabular-nums">
-          {{ rangeLabel }}
+          {{ answered ? rangeLabel : '' }}
         </span>
         <div class="flex items-center gap-2">
           <USelect
@@ -364,7 +366,7 @@
             :disabled="currentPage <= 1 || pending"
             @click="currentPage -= 1"
           />
-          <span class="tabular-nums">페이지 {{ currentPage }}/{{ pageCount }}</span>
+          <span class="tabular-nums">페이지 {{ currentPage }}{{ answered ? `/${pageCount}` : '' }}</span>
           <UButton
             size="xs"
             color="neutral"
@@ -497,6 +499,8 @@ watch(() => route.query.identity_source, (source) => {
   const value = identitySourceOptions.some(option => option.value === source)
     ? source as string
     : ALL_SENTINEL
+  // Our own syncIdentityQuery, not a navigation: nothing left to apply.
+  if (value === applied.value.identity_source) return
   draft.identity_source = value
   applied.value = { ...applied.value, identity_source: value }
   currentPage.value = 1
@@ -548,6 +552,9 @@ const {
 const reload = () => {
   if (applied.value.to) return refresh()
   asOf.value = new Date().toISOString()
+  // The newer rows are on the first page, and they push the rest down.
+  currentPage.value = 1
+  expandedId.value = null
 }
 
 const rows = computed<AdminLogItem[]>(() => logs.value?.items ?? [])
@@ -561,6 +568,8 @@ const loadError = computed(() => {
     '로그를 불러오지 못했습니다.'
   )
 })
+
+const answered = computed(() => logs.value != null && !pending.value && !error.value)
 
 const rangeLabel = computed(() => {
   const total = logs.value?.total ?? 0
@@ -611,20 +620,28 @@ const applyStatusPreset = (value: string) => {
   applyFilters()
 }
 
+// Keeps the address in step with what is applied, so a reload or a copied link
+// does not bring back a Token filter that was since changed.
+const syncIdentityQuery = () => {
+  const value = fromAll(applied.value.identity_source) || undefined
+  if (value === route.query.identity_source) return
+  void router.replace({ query: { ...route.query, identity_source: value } })
+}
+
 const applyFilters = () => {
   asOf.value = new Date().toISOString()
   currentPage.value = 1
   expandedId.value = null
   applied.value = { ...draft }
+  syncIdentityQuery()
 }
 
 const resetFilters = () => {
-  // Otherwise a reload or a copied link brings the card's preset back.
-  if (route.query.identity_source) void router.replace({ query: {} })
   asOf.value = new Date().toISOString()
   const defaults = makeDefaultFilters()
   Object.assign(draft, defaults)
   applied.value = { ...defaults }
+  syncIdentityQuery()
   currentPage.value = 1
   expandedId.value = null
 }

@@ -72,7 +72,7 @@
                 :name="`admin-api-calls-daily-by-${trendAxis === 'users' ? 'user' : 'endpoint'}`"
                 :table="() => endpointsTable(windowDays, trendAxis, stats?.names ?? {})"
                 :image="() => trendChart?.downloadImage()"
-                :disabled="!windowDays.some(day => day.requests > 0)"
+                :image-disabled="!windowDays.some(day => day.requests > 0)"
               />
             </div>
           </div>
@@ -164,7 +164,8 @@
                 :name="`admin-api-calls-callers-${slugifyChartName(selectedEndpoint ?? '')}`"
                 :table="() => endpointsTable(callerDays, 'users', callers?.names ?? {})"
                 :image="() => callersChart?.downloadImage()"
-                :disabled="!!callersError || !callerDays.some(day => day.requests > 0)"
+                :disabled="callersLoading || !!callersError || !callerDays.length"
+                :image-disabled="!callerDays.some(day => day.requests > 0)"
               />
             </div>
           </div>
@@ -229,14 +230,13 @@ const days = computed(() => stats.value?.days ?? [])
 
 const loadError = computed(() => {
   const error = query.error.value
-  return error ? operationalDataErrorMessage(error, '호출 데이터를 불러오지 못했습니다.') : null
+  return error ? operationalDataErrorMessage(error, '잠시 후 다시 시도해 주세요.') : null
 })
 
 const refreshAll = async () => {
   resetActivityCache()
   await Promise.all([query.refresh(), loadCallers()])
 }
-const refreshing = computed(() => query.status.value === 'pending')
 
 const kpiCards = computed(() => endpointKpis(days.value))
 
@@ -260,6 +260,8 @@ watch(endpointOptions, (options) => {
 const callers = ref<EndpointCallersResponse | null>(null)
 const callersLoading = ref(false)
 const callersError = ref<string | null>(null)
+// Both halves: the callers card is part of what 새로고침 reloads.
+const refreshing = computed(() => query.status.value === 'pending' || callersLoading.value)
 let callersTicket = 0
 
 const loadCallers = async () => {
@@ -273,7 +275,7 @@ const loadCallers = async () => {
     const result = await fetchEndpointCallers(endpoint)
     if (ticket === callersTicket) callers.value = result
   } catch (error) {
-    if (ticket === callersTicket) callersError.value = operationalDataErrorMessage(error, '호출자 데이터를 불러오지 못했습니다.')
+    if (ticket === callersTicket) callersError.value = operationalDataErrorMessage(error, '잠시 후 다시 시도해 주세요.')
   } finally {
     if (ticket === callersTicket) callersLoading.value = false
   }

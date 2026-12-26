@@ -31,10 +31,18 @@
     <div class="space-y-2">
       <h3 class="sk-label">
         대기 신청
-        <span class="ml-1 sk-meta tabular-nums">{{ pending.length }}</span>
+        <span
+          v-if="overview"
+          class="ml-1 sk-meta tabular-nums"
+        >{{ pending.length }}</span>
       </h3>
+      <AppLoadingState
+        v-if="!overview && !overviewError"
+        variant="inline"
+        title="신청 목록을 불러오는 중입니다."
+      />
       <p
-        v-if="!pending.length && !overviewError"
+        v-else-if="!pending.length && !overviewError"
         class="sk-meta"
       >
         대기 중인 신청이 없습니다.
@@ -88,7 +96,10 @@
     <div class="space-y-2">
       <h3 class="sk-label">
         승인된 사번
-        <span class="ml-1 sk-meta tabular-nums">{{ grants.length }}</span>
+        <span
+          v-if="overview"
+          class="ml-1 sk-meta tabular-nums"
+        >{{ grants.length }}</span>
       </h3>
       <form
         class="flex gap-2"
@@ -131,16 +142,13 @@
             >{{ row.dept_nm }}</span>
             <span class="sk-meta">{{ formatKoreanDateTime(row.granted_at) }} · {{ row.granted_by }}</span>
           </div>
-          <UButton
-            class="shrink-0"
-            size="xs"
-            color="error"
-            variant="soft"
+          <AdminConfirmButton
+            label="회수"
+            :title="`${row.emp_nm ?? row.empno} 승인을 회수할까요?`"
+            :description="`사번 ${row.empno}의 FTP 접속 개인 승인이 사라집니다.`"
             :loading="mutating"
-            @click="run(() => api.revoke(row.empno))"
-          >
-            회수
-          </UButton>
+            @confirm="run(() => api.revoke(row.empno))"
+          />
         </li>
       </ul>
     </div>

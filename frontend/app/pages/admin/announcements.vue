@@ -98,7 +98,10 @@
     <section class="dashboard-surface rounded-(--sk-r-card) p-4">
       <h2 class="sk-title">
         등록된 공지
-        <span class="ml-1 sk-meta tabular-nums">
+        <span
+          v-if="data"
+          class="ml-1 sk-meta tabular-nums"
+        >
           {{ rows.length }}
         </span>
       </h2>
@@ -108,6 +111,11 @@
       >
         공지 목록을 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.
       </p>
+      <AppLoadingState
+        v-else-if="!data"
+        variant="inline"
+        title="공지 목록을 불러오는 중입니다."
+      />
       <p
         v-else-if="!rows.length"
         class="mt-2 sk-body"
@@ -144,16 +152,14 @@
               {{ windowText(row) }} · {{ row.dismissible ? '닫기 가능' : '닫기 불가' }}
             </p>
           </div>
-          <UButton
-            size="xs"
-            color="error"
-            variant="soft"
+          <AdminConfirmButton
+            label="삭제"
             icon="i-lucide-trash-2"
+            :title="`'${row.title}' 공지를 삭제할까요?`"
+            description="삭제한 공지는 되돌릴 수 없습니다."
             :loading="mutating"
-            @click="onRemove(row.id)"
-          >
-            삭제
-          </UButton>
+            @confirm="onRemove(row.id)"
+          />
         </li>
       </ul>
     </section>
