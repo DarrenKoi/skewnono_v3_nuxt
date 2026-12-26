@@ -35,7 +35,7 @@
     <template v-else>
       <div class="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <!-- Each count applies the other filters, so it is what a click shows. -->
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        <div class="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-1.5">
           <SkChip
             label="전체"
             :count="modelCount('all')"
@@ -63,7 +63,11 @@
           </UTooltip>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            v-if="filteredRows.length !== rows.length"
+            class="mr-1 sk-meta"
+          >{{ rows.length }}대 중 <b class="font-mono font-semibold text-(--sk-ink)">{{ filteredRows.length }}</b>대</span>
           <UInput
             v-model="globalFilter"
             class="w-64"
@@ -110,7 +114,7 @@
           class="flex-1 min-h-0"
           :columns="columns"
           :data="filteredRows"
-          :empty="rows.length ? '검색·필터 조건에 맞는 장비가 없습니다.' : '이 fab 에 등록된 장비가 없습니다.'"
+          :empty="rows.length ? '검색·필터 조건에 맞는 장비가 없습니다.' : '선택한 fab 의 장비 리스트에 표시할 장비가 없습니다.'"
           :meta="tableMeta"
           :ui="toolTableUi"
           :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
@@ -386,7 +390,7 @@ const columnConfigs: ColumnConfig[] = [
 
 const columns: TableColumn<SemListRow>[] = [
   { id: 'row_no', header: '#', size: 48 },
-  ...columnConfigs.map(({ id, ...column }) => ({ accessorKey: id, ...column })),
+  ...columnConfigs.map(({ id, ...column }) => ({ accessorKey: id, enableSorting: true, ...column })),
   { id: 'links', header: '', size: 200 }
 ]
 

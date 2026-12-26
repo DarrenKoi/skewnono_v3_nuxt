@@ -21,7 +21,7 @@
             <dt class="sk-meta">
               {{ fact.label }}
             </dt>
-            <dd class="sk-value-num">
+            <dd class="min-w-0 sk-value-num [overflow-wrap:anywhere]">
               {{ fact.value }}
             </dd>
           </div>

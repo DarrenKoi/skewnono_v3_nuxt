@@ -603,7 +603,7 @@ const storageColumnConfigs: StorageColumnConfig[] = [
 
 const columns: TableColumn<StorageRow>[] = [
   { id: 'row_no', header: '#', size: 48 },
-  ...storageColumnConfigs.map(({ id, ...column }) => ({ accessorKey: id, ...column }))
+  ...storageColumnConfigs.map(({ id, ...column }) => ({ accessorKey: id, enableSorting: true, ...column }))
 ]
 
 const storageSortableHeaders = storageColumnConfigs.map(column => ({

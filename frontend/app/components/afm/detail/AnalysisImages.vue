@@ -515,7 +515,8 @@ const switchType = async (type: AfmImageType) => {
 }
 
 // While the popup is open: ← → step through the images, 1–4 pick the type in
-// tab order. Not while typing in the search box, where both are text input.
+// tab order. Not while typing in the search box, where both are text input. A
+// focused tab group keeps its own ← →.
 const onPopupKey = (event: KeyboardEvent) => {
   if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return
   const type = TYPES[Number(event.key) - 1]
@@ -523,6 +524,7 @@ const onPopupKey = (event: KeyboardEvent) => {
     event.preventDefault()
     switchType(type.value)
   } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if ((event.target as Element).closest?.('[role=tablist]')) return
     event.preventDefault()
     stepPicked(event.key === 'ArrowLeft' ? -1 : 1)
   }

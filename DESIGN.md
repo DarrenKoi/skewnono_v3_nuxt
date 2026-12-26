@@ -503,7 +503,7 @@ When a control has a selected state it is one of these three, not a `UButton`.
 
 **`dashboard-surface`** — the card for tables, stats and panels. **`card`** — a plain `UCard` for ordinary groups; header is `flex items-center justify-between gap-3` with the title and a count badge.
 
-**`meta-bar`** (`EbeamMetaBar`) — the one-line header that opens an e-beam or AFM page (스큐보아 search opens with its search card instead): mono eyebrow (`CD-SEM · R3`) over a Korean `<h1>` (20px · 700), a `#toggle` slot, then stats, data freshness and `#actions` on the right.
+**`meta-bar`** (`EbeamMetaBar`) — the one-line header that opens an e-beam or AFM page (스큐보아 search opens with its search card instead): mono eyebrow (`CD-SEM · R3`) over a Korean `<h1>` (20px · 700 when `flat`, 18px · 800 on the card), a `#toggle` slot, then stats, data freshness and `#actions` on the right.
 
 - **Use `flat`.** No card: a 1px line under the title, the `.sk-tab` underline sitting on that line, stats as `label value`. No subtitle — a sentence that explains the page belongs in 소개. Pages without `flat` still show the older card with large stats and move over one at a time.
 
@@ -528,7 +528,7 @@ Two pill groups that answer different questions never share a line without a sep
 
 ### Tables
 
-**`data-table`** (`UTable`, cell classes from `utils/tableUi.ts` through `:ui` — `:meta` carries only `tr`) — sticky header on `--sk-surface`; sort icons with `aria-sort`; numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. In a status column the normal state stays quiet (a dot and its word); only a problem gets a badge, a `--sk-bad-tint` row and the first place in the default order. The empty state is a message in the `:empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
+**`data-table`** (`UTable`, cell classes from `utils/tableUi.ts` through `:ui` — `:meta` carries only `tr`) — sticky header on `--sk-surface`; sort icons with `aria-sort` (UTable adds it only to columns with `enableSorting: true`); numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. In a status column the normal state stays quiet (a dot and its word); only a problem gets a badge, a `--sk-bad-tint` row and the first place in the default order. A sort the user picks wins over that order. The empty state is a message in the `empty` prop or `#empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
 
 ### Inputs & Forms
 
@@ -592,6 +592,7 @@ Code that does not follow this document yet. Do not copy it.
 - **White / zinc segmented controls.** The tabs on Recipe 현황 and 라이브 알람 and the service row on H/W 관리 still carry their own skin and should wear `.sk-tab`.
 - **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
+- **No `aria-sort` on the 디바이스 통계 table**, which sorts outside UTable.
 - **Toolbar buttons are 28–32px tall**, under the 40px target.
 - **English copy** on several pages: placeholders, chart titles, table headers, stat captions.
 - **Destructive actions without a shared confirm.** API 토큰 revoke uses the browser's `confirm()`, and the FTP grant 회수 button (`admin/ToolFilesGrants.vue`) revokes on the first click.

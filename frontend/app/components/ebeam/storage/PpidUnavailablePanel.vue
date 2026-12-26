@@ -242,6 +242,7 @@ const columnConfigs: Array<{ id: keyof PpidUnavailableRow, header: string, size:
 ]
 const columns: TableColumn<PpidUnavailableRow>[] = columnConfigs.map(({ id, ...column }) => ({
   accessorKey: id,
+  enableSorting: true,
   ...column
 }))
 const sortableHeaders = columnConfigs.map(column => ({ id: column.id, label: column.header }))
