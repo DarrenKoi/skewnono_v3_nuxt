@@ -99,7 +99,7 @@
             class="cursor-pointer border-t border-(--sk-border-soft) hover:bg-(--sk-muted-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--sk-ink)"
             :class="{ warn: 'bg-(--sk-warn-soft)/40', bad: 'bg-(--sk-bad-tint)' }[row.state as string]"
             tabindex="0"
-            :aria-label="`${row.ts} ${row.channel} ${row.judgment} — 이 시점 측정 recipe 보기`"
+            :aria-label="`${row.ts} ${row.channel} ${row.judgment} — 앞뒤 30분 측정 recipe 보기`"
             @click="emit('inspect-time', row.ts)"
             @keydown.enter="emit('inspect-time', row.ts)"
           >
@@ -135,7 +135,6 @@
               {{ formatFixed(row.rate, 1, '-') }}
             </td>
             <td
-              aria-hidden="true"
               class="whitespace-nowrap px-3 py-2 text-right sk-meta"
             >
               앞뒤 30분 recipe ›

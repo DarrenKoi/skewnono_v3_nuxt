@@ -283,13 +283,15 @@ const answered = computed(() => {
 // Not where the screen is drawn from more than that one answer: MDC / SCE drop
 // their picked siblings with the chip, and Fab 전체 is a request of its own.
 const holdsLastTool = computed(() => activeService.value !== 'mdc' && activeService.value !== 'sce'
-  && !(activeService.value === 'fdc' && fdcView.value === 'fleet'))
-const refreshingInPlace = computed(() => servicePending.value && answered.value !== null
-  && (holdsLastTool.value || answered.value.eqp_id === selectedTool.value?.eqp_id))
+  && !(activeService.value === 'fdc' && props.toolType === 'cd-sem' && fdcView.value === 'fleet'))
+// Its row can leave the roster while its answer is still here (a fab change):
+// with no row there is no name to show the values under, so the spinner.
+const answeredTool = computed(() => rows.value.find(row => row.eqp_id === answered.value?.eqp_id))
+const refreshingInPlace = computed(() => servicePending.value && !!answeredTool.value
+  && (holdsLastTool.value || answeredTool.value.eqp_id === selectedTool.value?.eqp_id))
 // The tool the values on screen belong to: every name beside a value reads this,
 // never the chip, so an old value cannot appear under a new name.
-const shownTool = computed(() => (refreshingInPlace.value
-  && rows.value.find(row => row.eqp_id === answered.value?.eqp_id)) || selectedTool.value)
+const shownTool = computed(() => (refreshingInPlace.value ? answeredTool.value : selectedTool.value) ?? null)
 const switchingTool = computed(() =>
   refreshingInPlace.value && shownTool.value?.eqp_id !== selectedTool.value?.eqp_id)
 
