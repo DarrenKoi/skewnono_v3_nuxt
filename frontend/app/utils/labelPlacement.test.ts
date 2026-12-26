@@ -19,3 +19,7 @@ test('labels of a tight cluster never cover each other', () => {
     }
   }
 })
+
+test('a label stays inside the canvas', () => {
+  assert.deepEqual(placeLabel(point(185, 100), label, [], 200), { x: 119, y: 98 })
+})

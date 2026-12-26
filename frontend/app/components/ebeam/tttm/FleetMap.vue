@@ -338,6 +338,11 @@ const backdrop = computed<SeriesOption[]>(() => {
 const chartOption = computed<EChartsOption>(() => {
   const points = map.value.points
   const taken: Rect[] = []
+  const seen = new Set<number>()
+  const startOver = () => {
+    taken.length = 0
+    seen.clear()
+  }
   // A factory, not one shared object: both axes must stay identical for the
   // square domain to mean anything, but handing ECharts the same reference
   // twice is asking for trouble in its option merge.
@@ -424,8 +429,13 @@ const chartOption = computed<EChartsOption>(() => {
       // labels collide exactly where the map is most worth reading. Each takes
       // the nearest free spot, with a line back to its point.
       labelLayout: (p) => {
-        if (p.dataIndex === 0) taken.length = 0
-        return placeLabel(p.rect, p.labelRect, taken)
+        // ECharts asks once per visible point, all in one go, and does not say
+        // when a new round starts. A zoomed-out point is not asked about, so no
+        // particular index marks it: a repeat does, or the next task.
+        if (seen.has(p.dataIndex!)) startOver()
+        if (!seen.size) queueMicrotask(startOver)
+        seen.add(p.dataIndex!)
+        return placeLabel(p.rect, p.labelRect, taken, el.value?.clientWidth)
       },
       labelLine: { show: true, length2: 4, lineStyle: { color: sk.value.muted } }
     }]

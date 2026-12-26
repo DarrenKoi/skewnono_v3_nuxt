@@ -8,8 +8,17 @@ export interface Rect { x: number, y: number, width: number, height: number }
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
-/** Pushes what it places onto `taken`; clear it before the first point. */
-export const placeLabel = (point: Rect, label: Rect, taken: Rect[]): { x: number, y: number } => {
+/**
+ * Pushes what it places onto `taken`; clear it before the first point.
+ *
+ * @param size  side of the square canvas a label must stay inside.
+ */
+export const placeLabel = (
+  point: Rect,
+  label: Rect,
+  taken: Rect[],
+  size = Infinity
+): { x: number, y: number } => {
   const { width, height } = label
   const cx = point.x + point.width / 2
   const cy = point.y + point.height / 2
@@ -25,7 +34,9 @@ export const placeLabel = (point: Rect, label: Rect, taken: Rect[]): { x: number
     ].map(([x, y]) => ({ x: x!, y: y!, width, height }))
   })
   // Everything taken: the plain spot, overlapping, rather than no name at all.
-  const spot = spots.find(s => !taken.some(t => overlaps(s, t))) ?? spots[0]!
+  const spot = spots.find(s =>
+    s.x >= 0 && s.y >= 0 && s.x + width <= size && s.y + height <= size
+    && !taken.some(t => overlaps(s, t))) ?? spots[0]!
   taken.push(point, spot)
   return { x: spot.x, y: spot.y }
 }

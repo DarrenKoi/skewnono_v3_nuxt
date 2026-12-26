@@ -1,7 +1,7 @@
 # 5단계(장비간 스큐) 코드 리뷰
 
 추적 파일은 수정하지 마세요. 쓰는 파일은 `.scratch/ui-refresh-impl-261226/codex-5-review.md` 하나입니다. 서버와 브라우저는 띄우지 마세요.
-대상: 커밋 `feat(tttm): …` 하나 (`git log --oneline -3`, 작업 트리 `/Users/daeyoung/Codes/skewnono-ui-refresh`).
+대상: 커밋 `feat(tttm): …` 와 뒤이은 `fix(tttm): …` 둘 (`git log --oneline -4`, 작업 트리 `/Users/daeyoung/Codes/skewnono-ui-refresh`).
 스크린샷: `/private/tmp/claude-501/s/829404991989/scratchpad/a5/` 의 `t1-after`(첫 탭), `sheet`(고른 장비 · 좁은 허용 오차 · 행렬 · 추세 · 다크 · 요청 전), `t8-after`(그룹 없음).
 
 ## 의견을 이렇게 반영했습니다
@@ -16,4 +16,4 @@
 
 받아들이지 않은 것: 제외 설명에서 셀로 바로 이동(요청에 없는 기능), 탭 이동 후 배치도 확대와 추세 범례 유지, 레시피 목록·장비 목록 요청 실패의 별도 문구(전부터 없었습니다).
 
-볼 것: 접기·요청·초점의 로직 오류, 답과 조건이 아직 섞이는 곳, 사라진 정보, 접근성, 이름표 배치(`dataIndex === 0` 에서 비우는 방식이 확대·재배치 때도 맞는지). blocker / should / nit, file:line, 실패하는 입력을 적어 주세요. 문제가 없으면 없다고 적어 주세요.
+볼 것: 접기·요청·초점의 로직 오류, 답과 조건이 아직 섞이는 곳, 사라진 정보, 접근성, 이름표 배치(`FleetMap.vue` 의 `labelLayout` 이 새 배치 차례를 알아내는 방식). blocker / should / nit, file:line, 실패하는 입력을 적어 주세요. 문제가 없으면 없다고 적어 주세요.
