@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// One-line "meta bar" header for the 장비 상태 page (design option E).
-// Collapses title + 장비 리스트/스토리지 toggle + summary stats + data freshness
-// onto a single bar; the subtitle sits inline in the bar's dead space between the
-// toggle and the stats (hidden on narrow viewports), no longer a line beneath.
-// The title is intentionally stable ("장비 상태") so it no longer renames itself
-// per sub-tab or duplicates the toggle label — the toggle owns that distinction.
+// The one-line header that opens a page: eyebrow + title, a toggle, stats and
+// data freshness. The title is intentionally stable ("장비 상태"): it does not
+// rename itself per sub-tab, the toggle owns that distinction.
+//
+// `flat` is the current shape (no card, the tabs' underline sits on the title
+// line, stats read as `label value`). Pages move to it one at a time; the card
+// shape goes away with the last of them.
 
 export type MetaBarStatTone = 'ok' | 'bad' | 'warn' | 'accent' | 'neutral'
 
@@ -13,8 +14,6 @@ export type MetaBarStat = {
   value: string | number
   label: string
   tone?: MetaBarStatTone
-  // When interactive, reflects whether this stat's filter is currently engaged.
-  active?: boolean
 }
 
 withDefaults(defineProps<{
@@ -24,20 +23,15 @@ withDefaults(defineProps<{
   cadence?: string
   asOf?: string
   stats?: MetaBarStat[]
-  // List view turns stats into a click-to-filter radiogroup; storage keeps them read-only.
-  interactiveStats?: boolean
-  statsLabel?: string
+  flat?: boolean
 }>(), {
   eyebrow: '',
   subtitle: '',
   cadence: '',
   asOf: '',
   stats: () => [],
-  interactiveStats: false,
-  statsLabel: '요약 통계'
+  flat: false
 })
-
-const emit = defineEmits<{ (e: 'select-stat', key: string): void }>()
 
 const toneTextClass = (tone: MetaBarStatTone = 'neutral') => ({
   ok: 'text-(--sk-ok-ink)',
@@ -46,19 +40,58 @@ const toneTextClass = (tone: MetaBarStatTone = 'neutral') => ({
   accent: 'text-(--sk-brand-ink)',
   neutral: 'text-(--sk-ink)'
 }[tone])
-
-// Soft background tint for the engaged filter segment (interactive stats only).
-const toneActiveBg = (tone: MetaBarStatTone = 'neutral') => ({
-  ok: 'var(--sk-ok-soft)',
-  bad: 'var(--sk-bad-soft)',
-  warn: 'var(--sk-warn-soft)',
-  accent: 'var(--sk-accent-tint)',
-  neutral: 'var(--sk-muted-surface)'
-}[tone])
 </script>
 
 <template>
-  <div class="dashboard-surface flex flex-wrap items-stretch gap-y-1.5 rounded-[var(--sk-r-card)] p-1.5">
+  <header
+    v-if="flat"
+    class="flex min-h-[52px] shrink-0 flex-wrap items-end gap-x-7 border-b border-(--sk-border) lg:-mt-4"
+  >
+    <!-- lg:-mt-4 above halves the layout's 32px top padding for pages on this shape. -->
+    <div class="flex items-center gap-3 pb-2">
+      <slot name="leading" />
+      <div>
+        <p
+          v-if="eyebrow"
+          class="sk-eyebrow"
+        >
+          {{ eyebrow }}
+        </p>
+        <h1 class="text-xl font-bold leading-tight tracking-tight text-(--sk-ink)">
+          {{ title }}
+        </h1>
+      </div>
+    </div>
+
+    <!-- -mb-px puts the active tab's underline on the title line itself. -->
+    <div
+      v-if="$slots.toggle"
+      class="-mb-px"
+    >
+      <slot name="toggle" />
+    </div>
+
+    <div class="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pb-2">
+      <span
+        v-for="stat in stats"
+        :key="stat.key"
+        class="whitespace-nowrap sk-meta"
+      >{{ stat.label }} <b
+        class="font-mono text-[13px] font-semibold tabular-nums"
+        :class="toneTextClass(stat.tone)"
+      >{{ stat.value }}</b></span>
+      <span
+        v-if="asOf || cadence"
+        class="whitespace-nowrap sk-meta"
+      ><template v-if="asOf">데이터 기준 <b class="font-mono font-medium tabular-nums text-(--sk-ink)">{{ asOf }}</b></template>{{ asOf && cadence ? ' · ' : '' }}{{ cadence }}</span>
+      <slot name="actions" />
+    </div>
+  </header>
+
+  <div
+    v-else
+    class="dashboard-surface flex flex-wrap items-stretch gap-y-1.5 rounded-[var(--sk-r-card)] p-1.5"
+  >
     <!-- LEFT cluster — leading action + title pod + toggle, locked together -->
     <div class="flex shrink-0 items-stretch">
       <!-- Leading is opt-in: sub-pages entered from a parent page put their
@@ -116,23 +149,12 @@ const toneActiveBg = (tone: MetaBarStatTone = 'neutral') => ({
       <div
         v-if="stats.length"
         class="inline-flex items-stretch"
-        :role="interactiveStats ? 'radiogroup' : undefined"
-        :aria-label="interactiveStats ? statsLabel : undefined"
       >
-        <component
-          :is="interactiveStats ? 'button' : 'div'"
+        <div
           v-for="(stat, index) in stats"
           :key="stat.key"
-          :type="interactiveStats ? 'button' : undefined"
-          :role="interactiveStats ? 'radio' : undefined"
-          :aria-checked="interactiveStats ? stat.active : undefined"
-          class="flex flex-col justify-center border-r border-(--sk-border-soft) px-4 py-0.5 text-left transition-colors duration-200"
-          :class="[
-            index === 0 ? 'border-l' : '',
-            interactiveStats ? 'cursor-pointer hover:bg-(--sk-accent-soft)' : ''
-          ]"
-          :style="interactiveStats && stat.active ? { background: toneActiveBg(stat.tone) } : undefined"
-          @click="interactiveStats ? emit('select-stat', stat.key) : undefined"
+          class="flex flex-col justify-center border-r border-(--sk-border-soft) px-4 py-0.5"
+          :class="{ 'border-l': index === 0 }"
         >
           <span
             class="text-2xl font-bold leading-[1.05] tracking-[-0.02em] tabular-nums"
@@ -142,7 +164,7 @@ const toneActiveBg = (tone: MetaBarStatTone = 'neutral') => ({
           <span class="mt-0.5 sk-meta font-semibold">
             {{ stat.label }}
           </span>
-        </component>
+        </div>
       </div>
 
       <EbeamDataFreshness

@@ -10,7 +10,6 @@ const { fabs } = useFabRoute('provision')
         :fabs="fabs"
         :eyebrow="`Provision · ${fabs.join(' + ')}`"
         title="장비 상태"
-        subtitle="스큐노노가 현재 접근 가능한 장비 리스트입니다."
       />
     </AppAsyncBoundary>
   </div>

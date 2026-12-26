@@ -100,6 +100,7 @@
       :columns="columns"
       :data="filteredRows"
       :meta="tableMeta"
+      :ui="toolTableUi"
       :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
       sticky="header"
     >
@@ -163,6 +164,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { SortingState } from '@tanstack/vue-table'
 import type { PpidUnavailableRow } from '~/composables/useStorageApi'
 import { copyTextToClipboard } from '~/utils/tableExport'
+import { toolTableUi } from '~/utils/tableUi'
 
 const props = defineProps<{
   rows: readonly PpidUnavailableRow[]
@@ -227,9 +229,7 @@ const copyIp = async (ip: string) => {
 
 const tableMeta = {
   class: {
-    tr: 'transition-colors hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40',
-    td: 'py-1.5 px-3 whitespace-nowrap overflow-hidden text-ellipsis sk-value',
-    th: 'py-2 px-3 sk-label'
+    tr: 'transition-colors hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40'
   }
 }
 

@@ -1,6 +1,7 @@
 <template>
   <div class="space-y-3">
     <EbeamMetaBar
+      flat
       :eyebrow="eyebrow"
       title="장비 상태"
     >
@@ -10,13 +11,14 @@
       <template #actions>
         <dl
           v-if="target"
-          class="flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-1"
+          class="flex flex-wrap items-center gap-x-4 gap-y-1"
         >
           <div
             v-for="fact in toolFacts"
             :key="fact.label"
+            class="flex items-baseline gap-1.5"
           >
-            <dt class="sk-label">
+            <dt class="sk-meta">
               {{ fact.label }}
             </dt>
             <dd class="sk-value-num">

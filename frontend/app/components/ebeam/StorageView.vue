@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-3">
     <EbeamMetaBar
+      flat
       :eyebrow="eyebrow"
       title="장비 상태"
-      :subtitle="subtitle"
       cadence="매일 04:30"
       :stats="metaStats"
     >
@@ -91,6 +91,7 @@
         :data="filteredRows"
         empty="검색 조건에 맞는 스토리지 정보가 없습니다."
         :meta="tableMeta"
+        :ui="toolTableUi"
         :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
         sticky="header"
       >
@@ -231,6 +232,7 @@ import { storageUsageTier } from '~/utils/storageUsage'
 import { normalizeFab } from '~/utils/fab'
 import type { MetaBarStat } from './MetaBar.vue'
 import { formatDateTimeLocal } from '~/utils/dateTime'
+import { toolTableUi } from '~/utils/tableUi'
 
 const props = defineProps<{
   fabs: string[]
@@ -243,9 +245,6 @@ const props = defineProps<{
 const storageTool: StorageTool = props.toolType === 'hv-sem' ? 'hv-sem' : 'cd-sem'
 const { fetchStorageRows, fetchPpidUnavailableRows } = useStorageApi(storageTool)
 
-// Meta bar (design option E): stable "장비 상태" title, fab as eyebrow, freshness
-// cadence carries the daily update timing the old subtitle used to spell out.
-const subtitle = '스큐노노가 획득한 장비 용량 정보입니다.'
 const eyebrow = computed(() => `${props.toolLabel} · ${props.fabs.join(' + ')}`)
 
 // Abort in-flight fetches on unmount so a fast tab-toggle doesn't leave zombie
@@ -579,9 +578,7 @@ const copyIp = async (ip: string) => {
 
 const tableMeta = {
   class: {
-    tr: 'transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
-    td: 'py-1.5 px-3 whitespace-nowrap overflow-hidden text-ellipsis sk-value',
-    th: 'py-2 px-3 sk-label'
+    tr: 'transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
   }
 }
 

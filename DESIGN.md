@@ -47,10 +47,6 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-ink-subtle: oklch(0.54 0.012 70);
   --sk-chip-bg: oklch(0.95 0.014 80);
   --sk-chip-text: oklch(0.45 0.014 60);
-  --sk-on-bg: #d9f5e8;
-  --sk-on-fg: #0f5132;
-  --sk-off-bg: oklch(0.95 0.014 80);
-  --sk-off-fg: oklch(0.45 0.014 60);
   --sk-field: oklch(0.21 0.008 70);
   --sk-field-ink: oklch(0.94 0.008 80);
   --sk-field-core: oklch(0.40 0.014 60);
@@ -99,10 +95,6 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-ink-subtle: oklch(0.66 0.008 70);
   --sk-chip-bg: oklch(0.285 0.008 70);
   --sk-chip-text: oklch(0.74 0.008 70);
-  --sk-on-bg: #052e16;
-  --sk-on-fg: #bbf7d0;
-  --sk-off-bg: oklch(0.285 0.008 70);
-  --sk-off-fg: oklch(0.74 0.008 70);
   --sk-accent: oklch(0.74 0.14 38);
   --sk-accent-soft: oklch(0.34 0.05 38);
   --sk-accent-border: oklch(0.74 0.14 38 / 0.32);
@@ -305,7 +297,7 @@ Exact light and dark values are in the [token block](#1-tokens--copy-this-block-
 | `--sk-brand-ink` | Terracotta as **text**, on a card or on `--sk-brand-soft`. `--sk-brand` is a fill, border or mark, never text |
 | `--sk-accent` | Crimson **trim only**: the 2px underline of `.sk-nav-accent`, the 2px left edge of `.sk-fab-active` and the active menu row, and the `.dashboard-bg-layer` page wash. Never a fill, never text (that is `--sk-brand-ink`) |
 | `--sk-accent-tint` / `--sk-accent-border` | Wash plus border on one emphasised *data* cell (`rules/CapCell.vue`); wash alone on a newly arrived row (live alarm). The value inside stays `--sk-ink` |
-| `--sk-accent-soft` | Hover tint on interactive stat cells |
+| `--sk-accent-soft` | Tint of the picked row in 스큐보아's rail and selection list |
 
 ### Corporate
 
@@ -341,7 +333,6 @@ The published lockup, and what the landing renders from it (light / dark):
 - **`--sk-ok-ink` / `--sk-warn-ink` / `--sk-bad-ink`** — the same three as **text**, at least 4.5:1 on a card and on the `-soft` fill. NuxtUI's `success` / `warning` / `error` point here. Where one element draws both a dot and a label, each takes its own token.
 - **`--sk-bad-tint`** — washes a whole row or card because something in it is bad, under the `-soft` badge that names it.
 - **`--sk-bad-soft-hover`** — the `-soft` fill when a bad-state element is clickable (the outlier badge in `LotTable.vue`). Only `bad` has a hover value; add one for `ok` or `warn` when a clickable member exists, not before.
-- **`--sk-on-*` / `--sk-off-*`** — equipment running / idle, through `.sk-pill-on` / `.sk-pill-off`.
 - **Error message lines** — `text-rose-600 dark:text-rose-400`, and only there.
 - **`--sk-focus-ring`** — `outline: 2px solid; outline-offset: 2px` on `:focus-visible`, one ring for both selection families.
 
@@ -477,7 +468,7 @@ NuxtUI's dialog and dropdown shadows stay on its defaults. The sticky header has
 | `--sk-r-nav` | 10px | Nav pills, buttons, inputs |
 | `--sk-r-card` | 14px | Cards, panels |
 
-Nothing else, and no `rounded-full` — the `.sk-pill-on` / `.sk-pill-off` status pills are the one exception.
+Nothing else, and no `rounded-full` — a status dot is the one exception.
 
 NuxtUI derives every `rounded-*` utility from one base by fixed multipliers, so no base value can produce 6 / 8 / 10 / 14. `app.config.ts` therefore pins the scale per component, and hand-written markup uses the variables (`rounded-(--sk-r-card)`), never `rounded-lg` or `rounded-2xl`. **`.dashboard-surface` carries no radius**: a `<UCard>` gets 14px from the theme, a plain `<div>` must state `rounded-(--sk-r-card)` itself.
 
@@ -512,11 +503,13 @@ When a control has a selected state it is one of these three, not a `UButton`.
 
 **`dashboard-surface`** — the card for tables, stats and panels. **`card`** — a plain `UCard` for ordinary groups; header is `flex items-center justify-between gap-3` with the title and a count badge.
 
-**`meta-bar`** (`EbeamMetaBar`) — the one-line header that opens an e-beam or AFM page (스큐보아 search opens with its search card instead): mono eyebrow (`CD-SEM · R3`) over a Korean `<h1>` (18px · 800), a `#toggle` slot, then inline stats, `EbeamDataFreshness` and `#actions` on the right.
+**`meta-bar`** (`EbeamMetaBar`) — the one-line header that opens an e-beam or AFM page (스큐보아 search opens with its search card instead): mono eyebrow (`CD-SEM · R3`) over a Korean `<h1>` (20px · 700), a `#toggle` slot, then stats, data freshness and `#actions` on the right.
+
+- **Use `flat`.** No card: a 1px line under the title, the `.sk-tab` underline sitting on that line, stats as `label value`. No subtitle — a sentence that explains the page belongs in 소개. Pages without `flat` still show the older card with large stats and move over one at a time.
 
 - **The title never changes when a tab does**; scope belongs in the eyebrow.
 - The toggle slot holds NAVIGATE controls only.
-- Stats that depend on a period or device stay in cards below, never flattened into the bar. `interactiveStats` turns the cells into a `radiogroup` filter.
+- Stats that depend on a period or device stay in cards below, never flattened into the bar. The bar never filters: a count that narrows the list is a `<SkChip>` above the table.
 - 디바이스 통계 puts its 장비 모델 row (`devstat/ToolFamilyNav.vue`) above the bar, the one exception to "first on the page": the model decides which screen this is.
 
 **`filter-bar` / `stat-bar`** — a `dashboard-surface` with `flex flex-wrap gap-3`; cells separate with `divide-x`, not borders, to avoid doubled edges.
@@ -535,7 +528,7 @@ Two pill groups that answer different questions never share a line without a sep
 
 ### Tables
 
-**`data-table`** (`UTable`, classes from `utils/tableUi.ts`) — sticky header on `--sk-surface`; sort icons with `aria-sort`; numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. The empty state is a message in the `:empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
+**`data-table`** (`UTable`, cell classes from `utils/tableUi.ts` through `:ui` — `:meta` carries only `tr`) — sticky header on `--sk-surface`; sort icons with `aria-sort`; numbers `font-mono tabular-nums text-right`, IDs `font-mono`, every value in ink. 1px borders and a row hover, nothing else. In a status column the normal state stays quiet (a dot and its word); only a problem gets a badge, a `--sk-bad-tint` row and the first place in the default order. The empty state is a message in the `:empty` slot; pagination sits in the card footer (`이전 / 페이지 N/M / 다음`). Where a detail view exists, the whole row is clickable. A table read row by row rather than scanned may run one step up, 14px cells under 12px headers (AFM 측정 포인트 표).
 
 ### Inputs & Forms
 
@@ -600,6 +593,5 @@ Code that does not follow this document yet. Do not copy it.
 - **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
 - **Toolbar buttons are 28–32px tall**, under the 40px target.
-- **Dead cell classes on five tables.** `UTable` reads only `tr` from its table-level `:meta`, so the `td` / `th` classes passed there by `ToolInventoryView.vue`, `StorageView.vue`, `storage/PpidUnavailablePanel.vue`, `device-statistics/index.vue` and `tool-roster.vue` do nothing. 장비 리스트 and 스토리지 render at the default 16px padding (57px rows) instead of the declared `py-1.5`. The classes belong in `:ui`.
 - **English copy** on several pages: placeholders, chart titles, table headers, stat captions.
 - **Destructive actions without a shared confirm.** API 토큰 revoke uses the browser's `confirm()`, and the FTP grant 회수 button (`admin/ToolFilesGrants.vue`) revokes on the first click.

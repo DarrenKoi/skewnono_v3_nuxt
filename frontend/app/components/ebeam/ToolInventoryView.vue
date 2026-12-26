@@ -1,14 +1,10 @@
 <template>
   <div class="flex flex-col gap-3 h-full min-h-0">
     <EbeamMetaBar
+      flat
       :eyebrow="eyebrow"
       :title="title"
-      :subtitle="subtitle"
       :cadence="cadence"
-      :stats="metaStats"
-      interactive-stats
-      stats-label="가용성으로 필터"
-      @select-stat="onSelectStat"
     >
       <!-- 갈 곳이 하나뿐이면 토글이 아닙니다. 하위 탭이 없는 계열에서는 슬롯을
            아예 넘기지 않습니다 — 내용만 비우면 MetaBar 의 $slots.toggle 은
@@ -19,210 +15,226 @@
       >
         <EbeamEquipmentStatusSubTabs :tool-type="toolType" />
       </template>
+      <!-- One stamp for the whole host-key run of this family. -->
+      <template
+        v-if="dataCheckedAt"
+        #actions
+      >
+        <span class="whitespace-nowrap sk-meta">Data 점검 {{ formatKstDateTime(dataCheckedAt) }} KST</span>
+      </template>
     </EbeamMetaBar>
 
-    <UCard
-      class="dashboard-surface flex flex-col flex-1 min-h-0"
-      :ui="{ body: 'p-0 sm:p-0 flex flex-1 flex-col min-h-0', header: 'px-4 py-3 sm:px-4' }"
-    >
-      <template #header>
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="sk-heading">
-            장비 리스트
-          </h2>
-          <div class="flex items-center gap-2">
-            <!-- One stamp for the whole host-key run of this family. -->
-            <span
-              v-if="dataCheckedAt"
-              class="sk-label"
-            >
-              Data 점검 {{ formatKstDateTime(dataCheckedAt) }} KST
-            </span>
-            <UBadge
-              color="neutral"
-              variant="subtle"
-            >
-              {{ filteredRows.length }} / {{ rows.length }}
-            </UBadge>
-          </div>
+    <AppStatusMessage
+      v-if="error"
+      icon="i-lucide-triangle-alert"
+      icon-class="text-(--sk-bad-ink)"
+      title="장비 리스트를 불러오지 못했습니다."
+      description="잠시 뒤 페이지를 새로 고쳐 주세요."
+    />
+
+    <template v-else>
+      <div class="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <!-- Each count applies the other filters, so it is what a click shows. -->
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <SkChip
+            label="전체"
+            :count="modelCount('all')"
+            :active="modelFilter === 'all'"
+            @click="modelFilter = 'all'"
+          />
+          <SkChip
+            v-for="model in models"
+            :key="model"
+            :label="model"
+            :count="modelCount(model)"
+            :active="modelFilter === model"
+            @click="modelFilter = modelFilter === model ? 'all' : model"
+          />
+          <UTooltip
+            :text="hasHostProbes ? 'Data 와 Tool 가운데 하나라도 Offline 인 장비' : '접속되지 않는 장비'"
+          >
+            <SkChip
+              class="ml-3"
+              :label="hasHostProbes ? '점검 실패만' : 'Offline 만'"
+              :count="downCount"
+              :active="downOnly"
+              @click="downOnly = !downOnly"
+            />
+          </UTooltip>
         </div>
-      </template>
 
-      <!-- Toolbar -->
-      <div class="px-4 py-2.5 flex flex-wrap items-center gap-2 border-b border-(--sk-border)">
-        <UInput
-          v-model="globalFilter"
-          class="flex-1 min-w-56"
-          size="sm"
-          icon="i-lucide-search"
-          color="neutral"
-          variant="subtle"
-          placeholder="장비 ID, Model, IP 검색"
-        />
-
-        <USelect
-          v-model="modelFilter"
-          class="w-44"
-          size="sm"
-          color="neutral"
-          variant="subtle"
-          :items="modelFilterOptions"
-        />
-
-        <UTooltip text="클립보드 복사">
+        <div class="flex items-center gap-2">
+          <UInput
+            v-model="globalFilter"
+            class="w-64"
+            icon="i-lucide-search"
+            color="neutral"
+            placeholder="장비 ID, 모델, IP 검색"
+            aria-label="장비 검색"
+          />
+          <UTooltip text="클립보드 복사">
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-clipboard"
+              aria-label="표를 클립보드에 복사"
+              :disabled="filteredRows.length === 0"
+              @click="copyTable"
+            />
+          </UTooltip>
           <UButton
-            size="sm"
             color="neutral"
             variant="outline"
-            icon="i-lucide-clipboard"
-            aria-label="표를 클립보드에 복사"
+            icon="i-lucide-download"
+            label="Excel 다운로드"
             :disabled="filteredRows.length === 0"
-            @click="copyTable"
+            @click="downloadTableExcel"
           />
-        </UTooltip>
-
-        <UButton
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-download"
-          label="Excel 다운로드"
-          :disabled="filteredRows.length === 0"
-          @click="downloadTableExcel"
-        />
-
-        <UButton
-          size="sm"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-rotate-ccw"
-          label="초기화"
-          :disabled="!hasActiveTableControls"
-          @click="resetTableControls"
-        />
-      </div>
-
-      <UTable
-        v-model:sorting="sorting"
-        class="flex-1 min-h-0"
-        :columns="columns"
-        :data="filteredRows"
-        empty="검색·필터 조건에 맞는 장비가 없습니다."
-        :meta="tableMeta"
-        :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
-        sticky="header"
-      >
-        <template
-          v-for="head in sortableHeaders"
-          :key="head.id"
-          #[`${head.id}-header`]="{ column }"
-        >
           <UButton
-            size="xs"
             color="neutral"
             variant="ghost"
-            class="-mx-2 -my-1 h-6 px-2 text-[11px] font-medium text-(--sk-ink-muted) hover:text-(--sk-ink)"
-            :trailing-icon="getSortIcon(column.getIsSorted())"
-            @click="column.toggleSorting(column.getIsSorted() === 'asc')"
-          >
-            {{ head.label }}
-          </UButton>
-        </template>
+            icon="i-lucide-rotate-ccw"
+            label="초기화"
+            :disabled="!hasActiveTableControls"
+            @click="resetTableControls"
+          />
+        </div>
+      </div>
 
-        <!-- 행 번호는 데이터가 아니라 "지금 몇 번째 줄인가" 입니다 — 정렬이나
-             필터가 바뀌면 화면 순서를 따라 1 부터 다시 매겨집니다. -->
-        <template #row_no-cell="{ row }">
-          <span class="sk-value-num text-(--sk-ink-muted)">{{ row.index + 1 }}</span>
-        </template>
-
-        <!-- Running state renders as a status pill with a text label, never
-             color alone. Beyond `available`, Provision / VeritySEM add the
-             tool-side version-ini probe; '' means the tool is not in that
-             key — no pill. -->
-        <template
-          v-for="probe in PROBE_CELLS"
-          :key="probe"
-          #[`${probe}-cell`]="{ row }"
+      <UCard
+        class="dashboard-surface flex min-h-0 flex-1 flex-col"
+        :ui="{ body: 'p-0 sm:p-0 flex flex-1 flex-col min-h-0' }"
+      >
+        <UTable
+          v-model:sorting="sorting"
+          class="flex-1 min-h-0"
+          :columns="columns"
+          :data="filteredRows"
+          :empty="rows.length ? '검색·필터 조건에 맞는 장비가 없습니다.' : '이 fab 에 등록된 장비가 없습니다.'"
+          :meta="tableMeta"
+          :ui="toolTableUi"
+          :sorting-options="{ enableMultiSort: false, enableSortingRemoval: false, manualSorting: true }"
+          sticky="header"
         >
-          <span
-            v-if="row.original[probe]"
-            :class="row.original[probe] === 'Off' ? 'sk-pill-off' : 'sk-pill-on'"
+          <template
+            v-for="head in sortableHeaders"
+            :key="head.id"
+            #[`${head.id}-header`]="{ column }"
           >
-            {{ row.original[probe] === 'Off' ? 'Offline' : 'Available' }}
-          </span>
-          <span
-            v-else
-            class="text-(--sk-ink-subtle)"
-          >—</span>
-        </template>
-
-        <template #eqp_id-cell="{ row }">
-          <div class="flex items-center gap-3">
-            <span class="sk-value-num">
-              {{ row.original.eqp_id }}
-            </span>
             <UButton
-              v-if="featureSupportsToolType('hardware', props.toolType)"
               size="xs"
               color="neutral"
-              variant="subtle"
-              trailing-icon="i-lucide-arrow-right"
-              label="H/W 상태"
-              :aria-label="`${row.original.eqp_id} H/W 상태 열기`"
-              @click="goToHardware(row.original.eqp_id)"
-            />
-            <UButton
-              v-if="hasSkewvoir(props.toolType)"
-              size="xs"
-              color="neutral"
-              variant="subtle"
-              trailing-icon="i-lucide-arrow-right"
-              label="스큐보아"
-              :aria-label="`${row.original.eqp_id} 스큐보아 검색 열기`"
-              :to="skewvoirSearchRoute(props.toolType, { eq: row.original.eqp_id, fab: row.original.fab_name })"
-            />
-          </div>
-        </template>
+              variant="ghost"
+              class="-mx-2 -my-1 h-6 px-2 text-[11px] font-medium text-(--sk-ink-muted) hover:text-(--sk-ink)"
+              :trailing-icon="getSortIcon(column.getIsSorted())"
+              @click="column.toggleSorting(column.getIsSorted() === 'asc')"
+            >
+              {{ head.label }}
+            </UButton>
+          </template>
 
-        <!-- Every cell below is a data value, so all of them take full ink and
-             the td's text size — no muted ink, no per-cell sizes. -->
-        <template #fab_name-cell="{ row }">
-          <span class="sk-value">{{ row.original.fab_name }}</span>
-        </template>
-        <template #eqp_model_cd-cell="{ row }">
-          <span class="sk-value">{{ row.original.eqp_model_cd }}</span>
-        </template>
-        <template #vendor_nm-cell="{ row }">
-          <span class="sk-value capitalize">{{ row.original.vendor_nm.toLowerCase() }}</span>
-        </template>
-        <!-- data_ip is Provision-only: its data host is a separate IP. -->
-        <template
-          v-for="ipField in IP_CELLS"
-          :key="ipField"
-          #[`${ipField}-cell`]="{ row }"
-        >
-          <div
-            v-if="row.original[ipField]"
-            class="flex items-center gap-1"
+          <!-- 행 번호는 데이터가 아니라 "지금 몇 번째 줄인가" 입니다 — 정렬이나
+               필터가 바뀌면 화면 순서를 따라 1 부터 다시 매겨집니다. -->
+          <template #row_no-cell="{ row }">
+            <span class="sk-value-num text-(--sk-ink-muted)">{{ row.index + 1 }}</span>
+          </template>
+
+          <!-- A tool that is up stays quiet; only a failed check gets a badge.
+               Provision / VeritySEM show both probes as stored, and '' means the
+               tool was not checked: neither state. -->
+          <template
+            v-for="probe in PROBE_CELLS"
+            :key="probe"
+            #[`${probe}-cell`]="{ row }"
           >
-            <span class="sk-value-num">{{ row.original[ipField] }}</span>
-            <UTooltip text="IP 복사">
+            <UBadge
+              v-if="row.original[probe] === 'Off'"
+              color="error"
+              variant="subtle"
+              label="Offline"
+            />
+            <span
+              v-else-if="row.original[probe] === 'On'"
+              class="inline-flex items-center gap-2 sk-value"
+            ><span class="size-2 rounded-full bg-(--sk-ok)" />Available</span>
+            <span
+              v-else
+              class="text-(--sk-ink-subtle)"
+            >—</span>
+          </template>
+
+          <template #eqp_id-cell="{ row }">
+            <span class="sk-value-num text-sm font-semibold">{{ row.original.eqp_id }}</span>
+          </template>
+
+          <template #links-header>
+            <span class="sr-only">바로가기</span>
+          </template>
+          <template #links-cell="{ row }">
+            <div class="flex justify-end gap-1">
               <UButton
+                v-if="featureSupportsToolType('hardware', props.toolType)"
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                icon="i-lucide-copy"
-                :aria-label="`${row.original[ipField]} 복사`"
-                @click="copyIp(row.original[ipField] ?? '')"
+                trailing-icon="i-lucide-chevron-right"
+                label="H/W 상태"
+                :aria-label="`${row.original.eqp_id} H/W 상태 열기`"
+                @click="goToHardware(row.original.eqp_id)"
               />
-            </UTooltip>
-          </div>
-        </template>
-        <template #version-cell="{ row }">
-          <span class="sk-value-num">{{ row.original.version }}</span>
-        </template>
-      </UTable>
-    </UCard>
+              <UButton
+                v-if="hasSkewvoir(props.toolType)"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                trailing-icon="i-lucide-chevron-right"
+                label="스큐보아"
+                :aria-label="`${row.original.eqp_id} 스큐보아 검색 열기`"
+                :to="skewvoirSearchRoute(props.toolType, { eq: row.original.eqp_id, fab: row.original.fab_name })"
+              />
+            </div>
+          </template>
+
+          <!-- Every cell below is a data value, so all of them take full ink and
+               the td's text size — no muted ink, no per-cell sizes. -->
+          <template #fab_name-cell="{ row }">
+            <span class="sk-value">{{ row.original.fab_name }}</span>
+          </template>
+          <template #eqp_model_cd-cell="{ row }">
+            <span class="sk-value">{{ row.original.eqp_model_cd }}</span>
+          </template>
+          <template #vendor_nm-cell="{ row }">
+            <span class="sk-value capitalize">{{ row.original.vendor_nm.toLowerCase() }}</span>
+          </template>
+          <!-- data_ip is Provision-only: its data host is a separate IP. -->
+          <template
+            v-for="ipField in IP_CELLS"
+            :key="ipField"
+            #[`${ipField}-cell`]="{ row }"
+          >
+            <div
+              v-if="row.original[ipField]"
+              class="flex items-center gap-1"
+            >
+              <span class="sk-value-num">{{ row.original[ipField] }}</span>
+              <UTooltip text="IP 복사">
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-copy"
+                  :aria-label="`${row.original[ipField]} 복사`"
+                  @click="copyIp(row.original[ipField] ?? '')"
+                />
+              </UTooltip>
+            </div>
+          </template>
+          <template #version-cell="{ row }">
+            <span class="sk-value-num">{{ row.original.version }}</span>
+          </template>
+        </UTable>
+      </UCard>
+    </template>
   </div>
 </template>
 
@@ -231,12 +243,13 @@ import type { TableColumn } from '@nuxt/ui'
 import type { SortingState } from '@tanstack/vue-table'
 import type { ToolType } from '~/stores/navigation'
 import type { SemListRow } from '~/composables/useSemListApi'
-import type { MetaBarStat } from './MetaBar.vue'
 import { copyTableToClipboard, copyTextToClipboard } from '~/utils/tableExport'
 import { EQUIPMENT_STATUS_SUBTABS, featureSupportsToolType } from '~/utils/features'
 import { hasSkewvoir, skewvoirSearchRoute } from '~/utils/skewvoirLinks'
 import { buildFabSegment } from '~/utils/fab'
 import { formatKstDateTime, todayStamp } from '~/utils/dateTime'
+import { toolTableUi } from '~/utils/tableUi'
+import { isToolDown, toolProbes, toolStatusRank } from '~/utils/toolStatus'
 
 const downloadTable = useTableDownload()
 
@@ -244,7 +257,6 @@ const props = defineProps<{
   fabs: string[]
   eyebrow?: string
   cadence?: string
-  subtitle: string
   title: string
   toolType: ToolType
 }>()
@@ -252,57 +264,48 @@ const props = defineProps<{
 const { filterRows } = useSemListApi()
 const { setSelectedTool } = useNavigation()
 
-const { data: allRows } = await useSemList()
+const { data: allRows, error } = await useSemList()
 const rows = computed<SemListRow[]>(() => filterRows(allRows.value ?? [], props.toolType, props.fabs))
 
 // Provision and VeritySEM are judged by their own host keys, so their rows
-// carry a tool probe and a data probe; `available` on them is the data one.
+// carry a tool probe and a data probe, both read as stored (utils/toolStatus).
 // Only a Provision has a separate data host (data_ip). VeritySEM's Veridity
 // probe is not shown or exported (not useful to users).
 const isProvision = props.toolType === 'provision'
 const isVeritySem = props.toolType === 'veritysem'
 const hasHostProbes = isProvision || isVeritySem
-const PROBE_CELLS = ['available', 'tool_available'] as const
+const PROBE_CELLS = ['available', 'data_available', 'tool_available'] as const
 const IP_CELLS = ['eqp_ip', 'data_ip'] as const
 const dataCheckedAt = computed(() => rows.value.find(row => row.checked_at)?.checked_at)
 
 const globalFilter = ref('')
-const availabilityFilter = ref<'all' | 'On' | 'Off'>('all')
+const downOnly = ref(false)
 const modelFilter = ref<string>('all')
 
-// Available-first by default ('On' sorts above 'Off'), but every column header
-// is click-sortable so engineers can re-order however they like.
-const defaultSort = { id: 'available', desc: true }
-// Seed (and reset) with a fresh copy so the baseline object can never be
-// mutated in place by the table's sorting state.
-const sorting = ref<SortingState>([{ ...defaultSort }])
-
-const toggleAvailabilityFilter = (target: 'On' | 'Off') => {
-  availabilityFilter.value = availabilityFilter.value === target ? 'all' : target
-}
+// Empty = the default order: failed checks first (utils/toolStatus). Clicking a
+// header sorts by that column alone; 초기화 brings the default back.
+const sorting = ref<SortingState>([])
 
 const goToHardware = (eqpId: string) => {
   setSelectedTool(eqpId)
   return navigateTo(`/ebeam/${props.toolType}/${buildFabSegment(props.fabs)}/hardware`)
 }
 
-const modelFilterOptions = computed(() => [
-  { label: '전체 Model', value: 'all' },
-  ...Array.from(new Set(rows.value.map(row => row.eqp_model_cd)))
-    .sort((left, right) => left.localeCompare(right))
-    .map(model => ({
-      label: model,
-      value: model
-    }))
-])
+const models = computed(() =>
+  Array.from(new Set(rows.value.map(row => row.eqp_model_cd))).sort((left, right) => left.localeCompare(right))
+)
+// A fab change can drop the picked model, and its chip with it.
+watch(models, (list) => {
+  if (modelFilter.value !== 'all' && !list.includes(modelFilter.value)) modelFilter.value = 'all'
+})
 
 const sortCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-// One source of truth per filter rule, reused by both the table and the
-// meta-bar segment counts so the two can never drift apart.
+// One source of truth per filter rule, reused by the table and the chip counts
+// so the two can never drift apart.
 const searchableFields = (row: SemListRow) => [
   row.fac_id, row.fab_name, row.eqp_id, row.eqp_model_cd,
-  row.vendor_nm, row.eqp_ip, String(row.version), row.available, row.data_ip ?? ''
+  row.vendor_nm, row.eqp_ip, String(row.version), ...toolProbes(row), row.data_ip ?? ''
 ]
 
 const matchesSearch = (row: SemListRow) => {
@@ -310,15 +313,20 @@ const matchesSearch = (row: SemListRow) => {
   return term.length === 0 || searchableFields(row).some(value => value.toLowerCase().includes(term))
 }
 
-const matchesModel = (row: SemListRow) =>
-  modelFilter.value === 'all' || row.eqp_model_cd === modelFilter.value
+const matchesModel = (row: SemListRow, model: string) => model === 'all' || row.eqp_model_cd === model
 
-const matchesAvailability = (row: SemListRow) =>
-  availabilityFilter.value === 'all' || row.available === availabilityFilter.value
+const matchesDown = (row: SemListRow) => !downOnly.value || isToolDown(row)
+
+const modelCount = (model: string) =>
+  rows.value.filter(row => matchesSearch(row) && matchesModel(row, model) && matchesDown(row)).length
+
+const downCount = computed(() =>
+  rows.value.filter(row => matchesSearch(row) && matchesModel(row, modelFilter.value) && isToolDown(row)).length
+)
 
 const compareRows = (left: SemListRow, right: SemListRow, key: keyof SemListRow) => {
-  const leftValue = left[key]
-  const rightValue = right[key]
+  const leftValue = left[key] ?? ''
+  const rightValue = right[key] ?? ''
 
   if (typeof leftValue === 'number' && typeof rightValue === 'number') {
     return leftValue - rightValue
@@ -328,87 +336,49 @@ const compareRows = (left: SemListRow, right: SemListRow, key: keyof SemListRow)
 }
 
 const filteredRows = computed(() => {
-  const matched = rows.value.filter(row => matchesSearch(row) && matchesModel(row) && matchesAvailability(row))
-
+  const matched = rows.value.filter(row => matchesSearch(row) && matchesModel(row, modelFilter.value) && matchesDown(row))
   const currentSort = sorting.value[0]
-  if (!currentSort) return matched
+  const direction = currentSort?.desc ? -1 : 1
 
-  const key = currentSort.id as keyof SemListRow
-  const direction = currentSort.desc ? -1 : 1
-
-  return [...matched].sort((a, b) => {
-    const result = compareRows(a, b, key)
-    if (result !== 0) return result * direction
+  return matched.sort((a, b) => {
+    const result = currentSort
+      ? compareRows(a, b, currentSort.id as keyof SemListRow) * direction
+      : toolStatusRank(a) - toolStatusRank(b)
     // Stable secondary order so rows within a status (or model) stay readable.
-    return sortCollator.compare(a.eqp_id, b.eqp_id)
+    return result || sortCollator.compare(a.eqp_id, b.eqp_id) || sortCollator.compare(a.fab_name, b.fab_name)
   })
 })
-
-const segmentCounts = computed(() => {
-  // Counts respect search + model filter, so the segmented control reflects what
-  // the user would see if they clicked through. Status itself isn't applied here.
-  let on = 0
-  let off = 0
-
-  for (const row of rows.value) {
-    if (!matchesSearch(row) || !matchesModel(row)) continue
-    if (row.available === 'On') on++
-    else if (row.available === 'Off') off++
-  }
-
-  return { On: on, Off: off }
-})
-
-// Summary stats for the meta bar — these double as the availability filter
-// (click a segment to toggle the table filter, like the old overview cards did).
-const statLabelPrefix = hasHostProbes ? 'Data ' : ''
-const metaStats = computed<MetaBarStat[]>(() => [
-  { key: 'On', value: segmentCounts.value.On, label: `${statLabelPrefix}Available`, tone: 'ok', active: availabilityFilter.value === 'On' },
-  { key: 'Off', value: segmentCounts.value.Off, label: `${statLabelPrefix}Offline`, tone: 'bad', active: availabilityFilter.value === 'Off' }
-])
-
-const onSelectStat = (key: string) => {
-  if (key === 'On' || key === 'Off') toggleAvailabilityFilter(key)
-}
 
 const exportFileName = computed(() => {
   const today = todayStamp()
   return `${props.toolType}-${props.fabs.join('+').toLowerCase()}-tool-inventory-${today}.xlsx`
 })
 
-const hasActiveTableControls = computed(() => {
-  const currentSort = sorting.value[0]
-  return globalFilter.value.length > 0
-    || availabilityFilter.value !== 'all'
-    || modelFilter.value !== 'all'
-    || currentSort?.id !== defaultSort.id
-    || currentSort?.desc !== defaultSort.desc
-})
+const hasActiveTableControls = computed(() =>
+  globalFilter.value.length > 0 || downOnly.value || modelFilter.value !== 'all' || sorting.value.length > 0
+)
 
-// Table hover is one of the two sanctioned direct uses of the zinc scale.
-// The header needs no background: the sticky header already sits on the themed
-// surface, so a tint here would just be a second, colder card.
+// Table hover is one of the two sanctioned direct uses of the zinc scale. A row
+// with a failed check keeps its red wash on hover, one step stronger.
 const tableMeta = {
   class: {
-    tr: 'transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
-    td: 'py-1.5 px-3 whitespace-nowrap overflow-hidden text-ellipsis sk-value',
-    th: 'py-2 px-3 sk-label'
+    tr: (row: { original: SemListRow }) => isToolDown(row.original)
+      ? 'transition-colors bg-(--sk-bad-tint) hover:bg-(--sk-bad-soft)'
+      : 'transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
   }
 }
 
 type ColumnConfig = { id: keyof SemListRow, header: string, size: number }
 
-const identityColumns: ColumnConfig[] = [
-  { id: 'eqp_id', header: 'Equipment ID', size: 220 },
-  { id: 'fab_name', header: 'Fab', size: 64 },
-  { id: 'eqp_model_cd', header: 'Model', size: 140 },
-  { id: 'vendor_nm', header: 'Vendor', size: 110 }
-]
 const columnConfigs: ColumnConfig[] = [
-  { id: 'available', header: hasHostProbes ? 'Data' : 'Status', size: 120 },
-  ...(hasHostProbes ? [{ id: 'tool_available', header: 'Tool', size: 120 }] satisfies ColumnConfig[] : []),
-  ...identityColumns,
-  { id: 'eqp_ip', header: isProvision ? 'Tool IP' : 'IP Address', size: 176 },
+  { id: 'eqp_id', header: '장비 ID', size: 120 },
+  ...(hasHostProbes
+    ? [{ id: 'data_available', header: 'Data', size: 110 }, { id: 'tool_available', header: 'Tool', size: 110 }] satisfies ColumnConfig[]
+    : [{ id: 'available', header: '상태', size: 110 }] satisfies ColumnConfig[]),
+  { id: 'fab_name', header: 'Fab', size: 64 },
+  { id: 'eqp_model_cd', header: '모델', size: 140 },
+  { id: 'vendor_nm', header: 'Vendor', size: 110 },
+  { id: 'eqp_ip', header: isProvision ? 'Tool IP' : 'IP', size: 176 },
   ...(isProvision ? [{ id: 'data_ip', header: 'Data IP', size: 176 }] satisfies ColumnConfig[] : []),
   // Ver_<maj>_<min>_<pat>_<build>_Win7 is longer than a Hitachi "1A".
   { id: 'version', header: 'Version', size: isVeritySem ? 200 : 90 }
@@ -416,7 +386,8 @@ const columnConfigs: ColumnConfig[] = [
 
 const columns: TableColumn<SemListRow>[] = [
   { id: 'row_no', header: '#', size: 48 },
-  ...columnConfigs.map(({ id, ...column }) => ({ accessorKey: id, ...column }))
+  ...columnConfigs.map(({ id, ...column }) => ({ accessorKey: id, ...column })),
+  { id: 'links', header: '', size: 200 }
 ]
 
 const sortableHeaders = columnConfigs.map(column => ({
@@ -426,9 +397,9 @@ const sortableHeaders = columnConfigs.map(column => ({
 
 const resetTableControls = () => {
   globalFilter.value = ''
-  availabilityFilter.value = 'all'
+  downOnly.value = false
   modelFilter.value = 'all'
-  sorting.value = [{ ...defaultSort }]
+  sorting.value = []
 }
 
 // Export columns — keep all 8 fields even though several have been dropped from the UI.

@@ -28,3 +28,14 @@ export const analyticsTableUi = {
   td: 'py-1.5 px-3 text-[12px] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums text-(--sk-ink)',
   th: 'py-2 px-3 sk-label'
 } as const
+
+/**
+ * Cells of the tool tables (장비 리스트, 스토리지, PPID 미접속), passed as `:ui`.
+ * UTable reads only `tr` from its table-level `:meta`, so `td` / `th` classes put
+ * there do nothing. Sizes and colors are utilities, not `.sk-value` / `.sk-label`:
+ * the theme's own `text-sm text-muted` would win over a role class.
+ */
+export const toolTableUi = {
+  td: 'py-1.5 px-3 text-xs text-(--sk-ink)',
+  th: 'py-2 px-3 text-[11px] text-(--sk-ink-muted)'
+} as const

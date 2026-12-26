@@ -143,10 +143,6 @@
   --sk-ink-subtle: oklch(0.54 0.012 70);
   --sk-chip-bg: oklch(0.95 0.014 80);
   --sk-chip-text: oklch(0.45 0.014 60);
-  --sk-on-bg: #d9f5e8;
-  --sk-on-fg: #0f5132;
-  --sk-off-bg: oklch(0.95 0.014 80);
-  --sk-off-fg: oklch(0.45 0.014 60);
   /* Dark field — SEM imagery only. Real CD-SEM images are dark-field, so these
      three do NOT invert with the theme: they describe a photograph, not chrome.
      Declared in :root and deliberately absent from .dark for that reason.
@@ -230,10 +226,6 @@
   --sk-ink-subtle: oklch(0.66 0.008 70);
   --sk-chip-bg: oklch(0.285 0.008 70);
   --sk-chip-text: oklch(0.74 0.008 70);
-  --sk-on-bg: #052e16;
-  --sk-on-fg: #bbf7d0;
-  --sk-off-bg: oklch(0.285 0.008 70);
-  --sk-off-fg: oklch(0.74 0.008 70);
   --sk-accent: oklch(0.74 0.14 38);
   --sk-accent-soft: oklch(0.34 0.05 38);
   --sk-accent-border: oklch(0.74 0.14 38 / 0.32);
@@ -397,27 +389,6 @@ body {
   box-shadow:
     inset 2px 0 0 0 var(--sk-accent),
     0 1px 2px 0 rgba(0, 0, 0, 0.05);
-}
-
-.sk-pill-on,
-.sk-pill-off {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 9999px;
-  padding: 0.2rem 0.65rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.sk-pill-on {
-  background: var(--sk-on-bg);
-  color: var(--sk-on-fg);
-}
-
-.sk-pill-off {
-  background: var(--sk-off-bg);
-  color: var(--sk-off-fg);
 }
 
 /* `type="search"` makes WebKit draw its own ✕ (::-webkit-search-cancel-button)

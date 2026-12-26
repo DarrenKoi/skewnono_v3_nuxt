@@ -277,6 +277,7 @@
             :data="pagedRows"
             :empty="text.emptyRows"
             :meta="tableMeta"
+            :ui="tableUi"
             sticky="header"
             @select="(_, row) => toggleDeviceSelect(row.original.lot_cd)"
           >
@@ -823,10 +824,13 @@ const columns = computed<TableColumn<DeviceRow>[]>(() => {
 
 const tableMeta = {
   class: {
-    tr: 'cursor-pointer select-none transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
-    td: 'py-2 px-3 text-sm whitespace-nowrap overflow-hidden text-ellipsis text-(--sk-ink)',
-    th: 'py-2 px-3 text-[13px] font-medium text-(--sk-ink-muted) bg-zinc-50/60 dark:bg-zinc-900/40'
+    tr: 'cursor-pointer select-none transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
   }
+}
+// Cells go through `:ui`; UTable reads only `tr` from `:meta`.
+const tableUi = {
+  td: 'py-2 px-3 text-(--sk-ink)',
+  th: 'py-2 px-3 text-[13px] font-medium text-(--sk-ink-muted)'
 }
 
 const toggleValue = (values: string[], value: string) => {
