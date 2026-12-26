@@ -11,7 +11,7 @@
         비교 셀 <b class="sk-value-num">{{ cells.length }}</b>개 ·
         허용 오차를 넘는 장비쌍 <b class="sk-value-num">{{ failingPairs }}</b>쌍 (셀 합계)
         <template v-if="cells[0]?.worstPair">
-          · 최대 <b class="sk-value-num">{{ cells[0].worstPair.skewNm.toFixed(3) }} nm</b> ({{ cellLabel(cells[0].cell) }})
+          · CD 대비 최대 <b class="sk-value-num">{{ cells[0].worstPair.index.toFixed(2) }}× · {{ cells[0].worstPair.skewNm.toFixed(3) }} nm</b> ({{ cellLabel(cells[0].cell) }})
         </template>
       </span>
       <div class="ml-auto">

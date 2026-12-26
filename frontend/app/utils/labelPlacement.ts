@@ -33,10 +33,10 @@ export const placeLabel = (
       [right, below], [right, above], [left, below], [left, above]
     ].map(([x, y]) => ({ x: x!, y: y!, width, height }))
   })
-  // Everything taken: the plain spot, overlapping, rather than no name at all.
-  const spot = spots.find(s =>
-    s.x >= 0 && s.y >= 0 && s.x + width <= size && s.y + height <= size
-    && !taken.some(t => overlaps(s, t))) ?? spots[0]!
+  const inside = spots.filter(s =>
+    s.x >= 0 && s.y >= 0 && s.x + width <= size && s.y + height <= size)
+  // Everything taken: an overlapping name rather than a cut or missing one.
+  const spot = inside.find(s => !taken.some(t => overlaps(s, t))) ?? inside[0] ?? spots[0]!
   taken.push(point, spot)
   return { x: spot.x, y: spot.y }
 }

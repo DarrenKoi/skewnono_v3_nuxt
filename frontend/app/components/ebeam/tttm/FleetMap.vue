@@ -29,46 +29,56 @@
 
     <!-- Always visible, and bound to the SAME values the series use. -->
     <footer
-      v-if="map.points.length"
-      class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-3 pt-1 sk-meta"
+      v-if="map.points.length || map.detached.length"
+      class="flex min-h-[60px] flex-wrap content-start items-center gap-x-4 gap-y-1 px-4 pb-3 pt-1 sk-meta"
     >
-      <span
-        v-if="groupTools?.length"
-        class="inline-flex items-center gap-1.5"
-      >
+      <template v-if="map.points.length">
         <span
-          class="size-3 rounded-full"
-          :style="{ backgroundColor: sk.series }"
-        />추천 그룹
-      </span>
-      <span class="inline-flex items-center gap-1.5">
+          v-if="groupTools?.length"
+          class="inline-flex items-center gap-1.5"
+        >
+          <span
+            class="size-3 rounded-full"
+            :style="{ backgroundColor: sk.series }"
+          />추천 그룹
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span
+            class="size-3 rounded-full border-2"
+            :style="{ borderColor: outColor }"
+          />{{ groupTools?.length ? '그룹에서 빠짐' : '비교 장비' }}
+        </span>
         <span
-          class="size-3 rounded-full border-2"
-          :style="{ borderColor: outColor }"
-        />{{ groupTools?.length ? '그룹에서 빠짐' : '비교 장비' }}
-      </span>
-      <span
-        v-if="groupCentroid"
-        class="inline-flex items-center gap-1.5"
-      >
-        <UIcon
-          name="i-lucide-plus"
-          class="size-4 text-(--sk-ink)"
-        />그룹 중심
-      </span>
-      <!-- PCA: how much of the spread the two drawn axes carry — the honesty
+          v-if="groupCentroid"
+          class="inline-flex items-center gap-1.5"
+        >
+          <UIcon
+            name="i-lucide-plus"
+            class="size-4 text-(--sk-ink)"
+          />그룹 중심
+        </span>
+        <!-- PCA: how much of the spread the two drawn axes carry — the honesty
            figure for a projection, the way stress is for MDS. -->
-      <span
-        v-if="pca"
-        :style="{ color: explainedTone.color }"
-      >PCA · PC1 {{ pct(pca.explained[0]) }} · PC2 {{ pct(pca.explained[1]) }}{{ explainedTone.text }}</span>
-      <span
-        v-else
-        :style="{ color: stress.color }"
-      >stress {{ map.stress.toFixed(3) }} · {{ stress.text }}</span>
+        <span
+          v-if="pca"
+          :style="{ color: explainedTone.color }"
+        >PCA · PC1 {{ pct(pca.explained[0]) }} · PC2 {{ pct(pca.explained[1]) }}{{ explainedTone.text }}</span>
+        <span
+          v-else
+          :style="{ color: stress.color }"
+        >stress {{ map.stress.toFixed(3) }} · {{ stress.text }}</span>
+      </template>
       <span v-if="map.detached.length">
         <b class="font-mono font-medium text-(--sk-ink)">{{ map.detached.map(labelFor).join(' · ') }}</b>
         {{ pca ? '측정하지 않은 파라미터가 있어 배치하지 않았습니다.' : '공통 측정이 없어 배치하지 않았습니다.' }}
+      </span>
+      <!-- The tooltip's reading, for a tool picked with the keyboard. -->
+      <span
+        v-if="pickedPoint"
+        aria-live="polite"
+      >
+        <b class="font-mono font-medium text-(--sk-ink)">{{ labelFor(pickedPoint.eqp_id) }}</b>
+        가장 가까운 장비 {{ unit(pickedPoint.nearest) }} · 평균 {{ unit(pickedPoint.score) }} (허용 {{ unit(allowed) }})
       </span>
     </footer>
   </section>
@@ -200,6 +210,8 @@ type FleetValue = [x: number, y: number, score: number, nearest: number]
 interface FleetDatum { name: string, value: FleetValue }
 
 const pointAt = computed(() => new Map(map.value.points.map(p => [p.eqp_id, p])))
+
+const pickedPoint = computed(() => pointAt.value.get(props.pickedTool ?? ''))
 
 /** Fast membership lookup for the per-point mark below. */
 const groupSet = computed(() => new Set(props.groupTools ?? []))

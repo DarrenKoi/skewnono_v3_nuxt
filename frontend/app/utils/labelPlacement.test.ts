@@ -23,3 +23,12 @@ test('labels of a tight cluster never cover each other', () => {
 test('a label stays inside the canvas', () => {
   assert.deepEqual(placeLabel(point(185, 100), label, [], 200), { x: 119, y: 98 })
 })
+
+test('a crowd at the edge overlaps before it leaves the canvas', () => {
+  const taken: Rect[] = []
+  for (let i = 0; i < 18; i++) {
+    const mark = { x: 460 + (i % 4) * 6, y: 220 + Math.floor(i / 4) * 6, width: 15, height: 15 }
+    const spot = placeLabel(mark, label, taken, 500)
+    assert.ok(spot.x >= 0 && spot.x + label.width <= 500)
+  }
+})

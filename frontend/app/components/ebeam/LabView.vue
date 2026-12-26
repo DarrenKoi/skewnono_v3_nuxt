@@ -63,12 +63,12 @@
             class="sk-body"
           >
             <template v-if="tttmPending">
-              장비 {{ pickedTools.length }}대 · 최근 {{ windowWeeks }}주의 측정 데이터를 모으는 중입니다.
+              측정 데이터를 모으는 중입니다. 지금 바꾸는 조건은 다음 요청부터 반영됩니다.
             </template>
             <template v-else>
               <template v-if="answered && stale">
                 <b class="text-(--sk-ink)">조건이 바뀌었습니다.</b>
-                아래는 <span class="font-mono">{{ payload?.recipe_id }}</span> · 최근 {{ payload?.window_weeks }}주 조건의 이전 결과이며, 데이터 요청을 누르면 새로 계산합니다.
+                아래는 <span class="font-mono">{{ payload?.recipe_id }}</span> · 장비 {{ basis.length }}대 · 최근 {{ payload?.window_weeks }}주 · 파라미터 {{ answeredParameters.join(', ') || '전체' }} 조건의 이전 결과이며, 데이터 요청을 누르면 새로 계산합니다.
               </template>
               <b
                 v-if="missing.length"
@@ -340,7 +340,7 @@ watch(editing, async () => {
   const active = document.activeElement
   if (active !== document.body && !scopeEl.value?.contains(active)) return
   await nextTick()
-  scopeEl.value?.querySelector('button')?.focus()
+  scopeEl.value?.querySelector('button')?.focus({ preventScroll: true })
 })
 
 const picked = ref<string | null>(null)

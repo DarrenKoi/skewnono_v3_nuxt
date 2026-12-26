@@ -152,24 +152,25 @@ export const useTttmScope = (
   // list and the reconciliation below.
   const offered = computed(() => offeredParameters(payload.value, recipeId.value))
 
-  // The one scope axis that refetches on its own in manual mode (user
-  // decision 2026-08-28): a parameter pick that sat stale until a second click
-  // read as a picker that did not work.
-  //
-  // Only while the answer still matches every OTHER condition. This watcher
-  // also runs when a landing answer drops a parameter it no longer offers, and
-  // by then the tools may have been cleared: an empty list asks the server for
-  // the whole fab.
-  watch(parameters, () => {
+  // Whether the answer matches every condition but the parameters. Only such an
+  // answer may refetch on a parameter pick, or drop a stored parameter it does
+  // not offer: one to an older question landing late may do neither.
+  const answersScope = computed(() => {
     const answer = payload.value
-    if (!manual || offered.value === null || !answer) return
-    if (checkIsStale(answer, {
+    return !!answer && !checkIsStale(answer, {
       recipeId: recipeId.value,
       parameters: answer.selected_parameters,
       windowWeeks: windowWeeks.value,
-      tools: pickedTools.value
-    })) return
-    execute()
+      tools: manual ? pickedTools.value : answer.tools.map(t => t.eqp_id)
+    })
+  })
+
+  // The one scope axis that refetches on its own in manual mode (user
+  // decision 2026-08-28): a parameter pick that sat stale until a second click
+  // read as a picker that did not work. Never with the tools cleared: an empty
+  // list asks the server for the whole fab.
+  watch(parameters, () => {
+    if (manual && offered.value !== null && answersScope.value) execute()
   })
 
   // Content-stable: the same array identity is kept while the names are the
@@ -196,9 +197,9 @@ export const useTttmScope = (
   // Same three-state rule as the recipe: a payload that is not an answer to
   // THIS recipe (`offered` null) must not erase a working pick.
   watch(
-    [offered, parameters],
+    [offered, parameters, answersScope],
     () => {
-      const standing = standingPicks(parameters.value, offered.value)
+      const standing = standingPicks(parameters.value, answersScope.value ? offered.value : null)
       if (standing !== parameters.value) {
         settings.setParameters(toolType, fabName, [...standing])
       }
