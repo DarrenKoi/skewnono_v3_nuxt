@@ -500,6 +500,8 @@ When a control has a selected state it is one of these three, not a `UButton`.
 
 **Table downloads are `.xlsx`, always** — through `utils/xlsx.ts` (`downloadTable`, `downloadWorkbook`), with `Excel` in the label. Do not add a CSV button: CSV needs a BOM for Korean headers and turns `0012` into `12`. The clipboard copy stays TSV (`copyTableToClipboard`) and goes through `guardFormulaCell`.
 
+**A trend on an admin page downloads both ways.** Its card header carries `ActivityExportButtons`: `Excel` for the days behind the chart and `그림 저장` for the PNG, always visible, with the chart's hover button off (`disableDownload`). A ranking card has `Excel` only, and its sheet holds every row, not the ten drawn.
+
 ### Cards & Containers
 
 **`dashboard-surface`** — the card for tables, stats and panels. **`card`** — a plain `UCard` for ordinary groups; header is `flex items-center justify-between gap-3` with the title and a count badge.

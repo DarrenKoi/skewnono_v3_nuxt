@@ -15,6 +15,10 @@ test('slugifyChartName collapses runs and trims edges', () => {
   assert.equal(slugifyChartName('  Daily / TAT  Trend!! '), 'daily-tat-trend')
 })
 
+test('slugifyChartName keeps Korean names, so two charts do not both save as chart.png', () => {
+  assert.equal(slugifyChartName('방문자 추이 (DAU)'), '방문자-추이-dau')
+})
+
 test('slugifyChartName falls back to "chart" when empty after cleaning', () => {
   assert.equal(slugifyChartName('!!!'), 'chart')
 })

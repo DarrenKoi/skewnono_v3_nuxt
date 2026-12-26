@@ -357,7 +357,7 @@ useHead({
   title: '소개 | SKEWNONO'
 })
 
-type GuideSection = 'common' | 'ebeam' | 'lab' | 'afm' | 'admin'
+type GuideSection = 'common' | 'ebeam' | 'lab' | 'afm'
 
 type PageGuide = {
   id: string
@@ -453,13 +453,10 @@ const sectionMeta: { key: GuideSection, label: string, icon: string }[] = [
   { key: 'common', label: '공통', icon: 'i-lucide-layout-grid' },
   { key: 'ebeam', label: 'E-Beam Metrology', icon: 'i-lucide-microscope' },
   { key: 'lab', label: '실험실', icon: 'i-lucide-flask-conical' },
-  { key: 'afm', label: 'AFM Metrology', icon: 'i-lucide-ruler' },
-  { key: 'admin', label: '관리자', icon: 'i-lucide-shield-check' }
+  { key: 'afm', label: 'AFM Metrology', icon: 'i-lucide-ruler' }
 ]
 
-// 안내에 싣는 section. 관리자 전용 화면은 일반 사용자에게 노출하지 않습니다.
-const visibleSections: GuideSection[] = ['common', 'ebeam', 'lab', 'afm']
-
+// 관리자 전용 화면은 여기 싣지 않습니다 — 이 안내는 모든 사용자가 봅니다.
 const pageGuides: PageGuide[] = [
   {
     id: 'home',
@@ -493,72 +490,6 @@ const pageGuides: PageGuide[] = [
     description: '맨 위는 내 사용 패턴입니다. 이번 달 요청 수와 활동일, 최근 쓴 기능 5개, 30일 스파크라인이 놓입니다. 스파크라인의 막대를 누르면 그날 호출한 기능이 펼쳐집니다. 그 아래로 DAU·WAU·MAU 같은 전체 지표와 인기 기능 Top 10, 장비군별(CD-SEM·HV-SEM·VeritySEM·Provision·AFM) 페이지 사용량, FAB별 페이지 사용량이 7일·30일 기준으로 이어집니다.',
     users: '전체 사용자',
     notes: ['개인 활동과 전체 집계를 나란히 두어 내 사용 패턴을 전체 흐름과 비교할 수 있습니다.']
-  },
-  {
-    id: 'admin-visitors',
-    title: '방문자 분석',
-    path: '/admin/visitors',
-    icon: 'i-lucide-user-round-search',
-    section: 'admin',
-    purpose: '누가 얼마나 자주 방문하는지 관리자가 확인하는 관리자 전용 화면입니다.',
-    description: 'DAU 막대와 WAU·MAU 선을 2주·1개월·2개월·3개월 범위로 겹쳐 보여주고, 최근 30일 기준으로 자주 방문하는 사용자 Top 10, 방문 빈도 분포, 팀별 방문자 수를 나란히 둡니다. 그 아래 사용자별 사용 현황 표는 검색·정렬하고 Excel로 내려받을 수 있으며, 행을 누르면 그 사용자의 30일 활동이 펼쳐집니다.',
-    users: '관리자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
-  },
-  {
-    id: 'admin-requests',
-    title: '요청 분석',
-    path: '/admin/requests',
-    icon: 'i-lucide-activity',
-    section: 'admin',
-    purpose: '사용자 요청이 얼마나, 어디로 들어오는지 관리자가 확인하는 관리자 전용 화면입니다.',
-    description: '오늘·7일·30일 요청 수와 활동 사용자 1인·1일당 요청 수를 KPI로 두고, 일별 요청 막대를 2주·1개월·2개월·3개월 범위로 보여줍니다. 그 아래 기능별 요청 Top 10(7일·30일)과 요청이 많은 사용자 Top 10(30일)을 나란히 둡니다. 요청은 사용자가 화면에서 보낸 API 호출만 세며 페이지 열람·실패·API Token·백그라운드·익명 요청은 제외합니다.',
-    users: '관리자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
-  },
-  {
-    id: 'admin-endpoints',
-    title: '엔드포인트 분석',
-    path: '/admin/endpoints',
-    icon: 'i-lucide-route',
-    section: 'admin',
-    purpose: 'API Token으로 들어오는 호출이 얼마나, 어느 엔드포인트로, 누구에게서 들어오는지 관리자가 확인하는 관리자 전용 화면입니다.',
-    description: '오늘·7일·30일 호출 수와 30일 일평균을 KPI로 두고, 일별 호출을 상위 5개 엔드포인트와 기타로 쌓은 막대로 2주·1개월·2개월·3개월 범위에서 보여줍니다. 그 아래 같은 기간의 엔드포인트별·사용자별 호출 Top 10을 나란히 둡니다. API Token 호출만 세므로 화면에서 보낸 요청은 요청 분석에서 보며, 경로의 id 부분은 하나의 엔드포인트로 묶습니다.',
-    users: '관리자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
-  },
-  {
-    id: 'admin-logs',
-    title: '운영 로그',
-    path: '/admin/logs',
-    icon: 'i-lucide-file-search',
-    section: 'admin',
-    purpose: '운영자가 요청 로그와 오류를 추적하는 관리자 전용 화면입니다.',
-    description: 'OpenSearch 기반 로그를 level, path, user_id 등으로 필터링해 장애나 사용자 요청 흐름을 확인합니다.',
-    users: '관리자, 운영 담당자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
-  },
-  {
-    id: 'admin-access',
-    title: '접근 권한 관리',
-    path: '/admin/access',
-    icon: 'i-lucide-shield-check',
-    section: 'admin',
-    purpose: 'X-사번 차단 규칙의 예외 허용 목록을 관리하는 관리자 전용 화면입니다.',
-    description: 'X로 시작하는 사번은 기본 차단되며, 이 화면에서 예외로 허용하거나 최근 차단 시도를 확인해 원클릭으로 허용합니다.',
-    users: '관리자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
-  },
-  {
-    id: 'admin-announcements',
-    title: '배너 공지',
-    path: '/admin/announcements',
-    icon: 'i-lucide-megaphone',
-    section: 'admin',
-    purpose: '화면 상단에 뜨는 배너 공지를 관리자가 올리고 내리는 화면입니다.',
-    description: '등급(안내·주의·긴급), 제목, 내용, 게시 기간, 닫기 허용 여부를 입력해 올리면 다음 화면 로드부터 모든 사용자에게 보입니다. 긴급은 모든 화면에, 안내와 주의는 랜딩 페이지에만 뜹니다. 사용자가 닫은 배너는 그 브라우저에서 다시 뜨지 않으며, 수정은 삭제 후 다시 올리는 방식이라 닫았던 사용자에게도 다시 보입니다.',
-    users: '관리자',
-    notes: ['App 정보 메뉴의 관리자 도구(관리자에게만 보임)에서 들어갑니다.']
   },
   {
     id: 'ebeam-entry',
@@ -829,24 +760,15 @@ const pageGuides: PageGuide[] = [
 
 // 배포본마다 다른 목록이 아닙니다 — 2026-08-19~09-01 사이에는 TTTM 이 클라우드에서
 // 빠졌지만, 그 화면이 서비스로 올라가면서 hiddenOnCloud 규칙 자체를 걷어냈습니다.
-const visiblePageGuides = computed(() =>
-  pageGuides.filter(page => visibleSections.includes(page.section))
-)
-
 const activePageId = ref('overview')
 const selectedPageGuide = computed<PageGuide>(() =>
-  visiblePageGuides.value.find(page => page.id === activePageId.value) ?? visiblePageGuides.value[0]!
+  pageGuides.find(page => page.id === activePageId.value) ?? pageGuides[0]!
 )
 
-const guideSections = computed(() =>
-  sectionMeta
-    .filter(section => visibleSections.includes(section.key))
-    .map(section => ({
-      ...section,
-      pages: visiblePageGuides.value.filter(page => page.section === section.key)
-    }))
-    .filter(section => section.pages.length > 0)
-)
+const guideSections = sectionMeta.map(section => ({
+  ...section,
+  pages: pageGuides.filter(page => page.section === section.key)
+}))
 
 const canOpenPage = (path: string) => !path.includes(',') && !path.includes('{')
 </script>

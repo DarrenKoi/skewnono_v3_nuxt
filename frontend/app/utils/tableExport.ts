@@ -168,6 +168,12 @@ export const safeFileNamePart = (value: string): string =>
 export const safeSheetName = (name: string): string =>
   (name.replace(/[[\]:*?/\\]+/g, '_').trim() || 'Sheet').slice(0, 31)
 
+/** 시트 한 장이 될 표. 빌더가 만들고 `downloadTable` 이 받습니다. */
+export interface ExportTable {
+  headers: string[]
+  rows: unknown[][]
+}
+
 /**
  * 표 하나를 시트 행 배열(헤더 한 줄 + 본문)로 눕힙니다.
  *

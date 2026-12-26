@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { EndpointDay } from '~/composables/useActivityApi'
-import { endpointChoices, OTHER_CALLERS, OTHER_ENDPOINTS, UNATTRIBUTED, buildEndpointsOption, endpointKpis, topCallers, topEndpoints } from './activityEndpoints.ts'
+import { endpointChoices, OTHER_CALLERS, OTHER_ENDPOINTS, UNATTRIBUTED, buildEndpointsOption, endpointKpis, endpointsTable, topCallers, topEndpoints } from './activityEndpoints.ts'
 
 const DAYS: EndpointDay[] = [
   { date: '2026-11-01', requests: 10, endpoints: { 'GET /api/a': 6, 'POST /api/b': 4 }, users: { u1: 7 } },
@@ -59,4 +59,17 @@ test('the caller menu lists rules busiest first and never the unmatched bucket',
 test('the unmatched bucket is a plain label, not split into a method', () => {
   const days: EndpointDay[] = [{ date: '2026-11-02', requests: 5, endpoints: { '(미등록 경로)': 5 }, users: {} }]
   assert.deepEqual(topEndpoints(days), [{ label: '(미등록 경로)', count: 5 }])
+})
+
+test('the trend sheet has every endpoint, and each row adds up to its day', () => {
+  const byEndpoint = endpointsTable(DAYS)
+  assert.deepEqual(byEndpoint.headers, ['날짜', '요일', '전체', 'GET /api/a', 'GET /api/c', 'POST /api/b'])
+  assert.deepEqual(byEndpoint.rows[0], ['2026-11-01', '일', 10, 6, 0, 4])
+
+  // Callers: the calls with no user get a column instead of going missing.
+  const byUser = endpointsTable(DAYS, 'users', { u1: { emp_nm: '홍길동', dept_nm: null } })
+  assert.deepEqual(byUser.headers, ['날짜', '요일', '전체', '홍길동 · u1', 'u2', UNATTRIBUTED])
+  for (const row of byUser.rows) {
+    assert.equal(row.slice(3).reduce<number>((total, cell) => total + Number(cell), 0), row[2])
+  }
 })

@@ -1,7 +1,7 @@
 // Pure table builders for the AFM measurement-detail export menu. No DOM/Nuxt
 // runtime imports so they run under `node --test`; the page wires these into
 // downloadTable / downloadWorkbook from utils/xlsx.
-import { toSheetRows } from './tableExport.ts'
+import { toSheetRows, type ExportTable } from './tableExport.ts'
 import type { WorkbookSheet } from './xlsx.ts'
 import type {
   AfmInformation,
@@ -28,11 +28,6 @@ export const imageExtension = (mime: string): string =>
 
 // One sheet holds 1,048,576 rows, the first of them the header.
 export const EXCEL_MAX_DATA_ROWS = 1_048_575
-
-export interface ExportTable {
-  headers: string[]
-  rows: unknown[][]
-}
 
 // Measurement columns are named by the recipe (`Pad_1_H (nm)`, `1_Minimum (nm)`, …),
 // so they are recognised by their unit, never by name.

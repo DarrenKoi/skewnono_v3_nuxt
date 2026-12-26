@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   buildVisitorsOption,
-  frequentVisitors,
+  countTable,
   stickinessPercent,
   visitFrequencyBuckets,
   visitorAxisLabel,
   visitorTooltip,
   visitorWindow,
   visitorsByTeam,
+  visitorsTable,
   withoutTeams
 } from './activityVisitors.ts'
 
@@ -77,22 +78,26 @@ test('stickiness is DAU over MAU, and absent when nobody came all month', () => 
   assert.equal(stickinessPercent(undefined), null)
 })
 
-test('ranks people by active days, requests then employee number breaking ties', () => {
-  const rows = frequentVisitors([
-    user('100', 3, 'A팀', '김하나'),
-    user('200', 20, 'B팀', null),
-    user('300', 20, null, '이두리', 99),
-    user('400', 1)
-  ])
+test('the trend sheet carries all three metrics as numbers, one row per day', () => {
+  assert.deepEqual(visitorsTable([{ date: '2026-10-02', visitors: 12, wau: 30, mau: 1080 }]), {
+    headers: ['날짜', '요일', 'DAU', 'WAU', 'MAU'],
+    rows: [['2026-10-02', '금', 12, 30, 1080]]
+  })
+})
 
-  // Every person, ranked — the list component is what shows the first ten.
-  assert.deepEqual(rows, [
-    { label: '이두리', hint: '—', count: 20 },
-    // No directory name: the employee number stands in, as in the table.
-    { label: '200', hint: 'B팀', count: 20 },
-    { label: '김하나', hint: 'A팀', count: 3 },
-    { label: '400', hint: '—', count: 1 }
-  ])
+test('a ranking sheet keeps every row, and adds 사번 only when the rows are people', () => {
+  const teams = Array.from({ length: 12 }, (_, index) => ({ label: `T${index}`, count: index }))
+  const sheet = countTable(teams, { label: '팀', count: '사용자' })
+  assert.deepEqual(sheet.headers, ['팀', '사용자'])
+  assert.equal(sheet.rows.length, 12)
+
+  assert.deepEqual(
+    countTable(
+      [{ label: '김하나', hint: 'A팀', userId: '100', count: 3 }, { label: '미식별', count: 1 }],
+      { label: '이름', hint: '팀', count: '호출' }
+    ),
+    { headers: ['이름', '사번', '팀', '호출'], rows: [['김하나', '100', 'A팀', 3], ['미식별', '', '', 1]] }
+  )
 })
 
 test('buckets people by how many of the last 30 days they came', () => {

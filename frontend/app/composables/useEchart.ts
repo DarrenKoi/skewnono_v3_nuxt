@@ -67,7 +67,8 @@ interface UseEchartOptions {
   // back to the chart's title text, then 'chart'.
   exportName?: string
   // Opt out of the hover download button — for charts whose own corner controls
-  // would collide with the overlay (e.g. skewvoir/WaferMap.vue).
+  // would collide with the overlay (e.g. skewvoir/WaferMap.vue), or whose card
+  // header already has a 그림 저장 button wired to the returned `downloadImage`.
   disableDownload?: boolean
 }
 
@@ -292,8 +293,8 @@ export const useEchart = (
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'sk-chart-dl-btn'
-    button.title = 'Download chart image'
-    button.setAttribute('aria-label', 'Download chart image')
+    button.title = '그림(PNG) 저장'
+    button.setAttribute('aria-label', '그림(PNG) 저장')
     button.innerHTML = DOWNLOAD_ICON_SVG
     button.addEventListener('click', downloadChartImage)
     elRef.value.appendChild(button)
@@ -385,4 +386,7 @@ export const useEchart = (
     chart?.dispose()
     chart = null
   })
+
+  // A no-op while no chart is mounted.
+  return { downloadImage: downloadChartImage }
 }

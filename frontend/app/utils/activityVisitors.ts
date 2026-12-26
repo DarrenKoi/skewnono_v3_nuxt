@@ -1,7 +1,7 @@
 import type { EChartsOption } from 'echarts'
-import { byActiveDays, userDisplayName, userTeamLabel } from './activity.ts'
 import { DAY_NAMES } from './activityCalendar.ts'
 import { CHART_AXIS_LABEL } from './chartType.ts'
+import type { ExportTable } from './tableExport.ts'
 import type { DailyVisitors, UserListRow } from '~/composables/useActivityApi'
 
 /**
@@ -37,8 +37,11 @@ const people = (count: number): string => `${count.toLocaleString()}명`
 
 // The weekday is named because it is the first thing the shape raises: a dip
 // every seven bars is a weekend, not a problem.
+export const weekdayOf = (date: string): string =>
+  DAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? ''
+
 export const dayHeading = (date: string): string => {
-  const weekday = DAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()]
+  const weekday = weekdayOf(date)
   return `${date}${weekday ? ` (${weekday})` : ''}`
 }
 
@@ -131,19 +134,36 @@ export interface CountRow {
   hint?: string
   /** Hover text, for a label that abbreviates something (a feature slug). */
   title?: string
+  /** Employee number, when the row is a person. Not drawn — the Excel sheet
+   *  needs it, because two people can share the name in `label`. */
+  userId?: string
   count: number
 }
 
-type Visitor = Pick<UserListRow, 'user_id' | 'emp_nm' | 'dept_nm' | 'days_active_30d' | 'requests_30d'>
+/** The trend chart's days as a sheet: all three metrics, whichever is drawn. */
+export const visitorsTable = (days: readonly DailyVisitors[]): ExportTable => ({
+  headers: ['날짜', '요일', 'DAU', 'WAU', 'MAU'],
+  rows: days.map(day => [day.date, weekdayOf(day.date), day.visitors, day.wau, day.mau])
+})
 
-/** Everyone, most frequent visitor first (see `byActiveDays`). The list that
- *  shows it decides how many rows to draw. */
-export const frequentVisitors = (users: readonly Visitor[]): CountRow[] =>
-  [...users].sort(byActiveDays).map(row => ({
-    label: userDisplayName(row),
-    hint: userTeamLabel(row),
-    count: row.days_active_30d
-  }))
+/** A CountBarList as a sheet — every row, not only the ten the card draws. */
+export const countTable = (
+  items: readonly CountRow[],
+  head: { label: string, hint?: string, count: string }
+): ExportTable => {
+  const people = items.some(row => row.userId)
+  return {
+    headers: [head.label, ...(people ? ['사번'] : []), ...(head.hint ? [head.hint] : []), head.count],
+    rows: items.map(row => [
+      row.label,
+      ...(people ? [row.userId ?? ''] : []),
+      ...(head.hint ? [row.hint ?? ''] : []),
+      row.count
+    ])
+  }
+}
+
+type Visitor = Pick<UserListRow, 'user_id' | 'emp_nm' | 'dept_nm' | 'days_active_30d' | 'requests_30d'>
 
 // [upper bound in active days, label, what that habit looks like]
 const FREQUENCY_BANDS: [number, string, string][] = [

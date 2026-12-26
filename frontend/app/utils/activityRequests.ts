@@ -1,7 +1,8 @@
 import type { EChartsOption } from 'echarts'
-import { userDisplayName, userTeamLabel } from './activity.ts'
-import { dayHeading, visitorAxisLabel, type CountRow } from './activityVisitors.ts'
+import { activityFeatureLabel, userDisplayName, userTeamLabel } from './activity.ts'
+import { dayHeading, visitorAxisLabel, weekdayOf, type CountRow } from './activityVisitors.ts'
 import { CHART_AXIS_LABEL } from './chartType.ts'
+import type { ExportTable } from './tableExport.ts'
 import type { DailyRequests, RequestWindow, UserListRow } from '~/composables/useActivityApi'
 
 /**
@@ -104,6 +105,25 @@ export const requestRemainderNote = (window: RequestWindow | undefined): string 
   return parts.length ? `목록 외: ${parts.join(' · ')}` : null
 }
 
+/** The trend chart's days as a sheet. */
+export const requestsTable = (days: readonly DailyRequests[]): ExportTable => ({
+  headers: ['날짜', '요일', '요청', '요청자'],
+  rows: days.map(day => [day.date, weekdayOf(day.date), day.requests, day.users])
+})
+
+/** The feature ranking as a sheet. What the card says in its footnote becomes
+ *  two rows, so the column adds up to the window's requests. */
+export const featureTable = (window: RequestWindow | undefined): ExportTable => ({
+  headers: ['기능', '기능 키', '요청'],
+  rows: window
+    ? [
+        ...window.features.map(row => [activityFeatureLabel(row.feature), row.feature, row.count]),
+        ['장비 목록 진입', '', window.entry],
+        ['Top 10 밖 기능', '', window.other_count]
+      ]
+    : []
+})
+
 type Requester = Pick<UserListRow, 'user_id' | 'emp_nm' | 'dept_nm' | 'requests_30d'>
 
 /** Everyone, most requests first; ties by employee number so the order is
@@ -111,4 +131,4 @@ type Requester = Pick<UserListRow, 'user_id' | 'emp_nm' | 'dept_nm' | 'requests_
 export const topRequesters = (users: readonly Requester[]): CountRow[] =>
   [...users]
     .sort((left, right) => right.requests_30d - left.requests_30d || left.user_id.localeCompare(right.user_id))
-    .map(row => ({ label: userDisplayName(row), hint: userTeamLabel(row), count: row.requests_30d }))
+    .map(row => ({ label: userDisplayName(row), hint: userTeamLabel(row), userId: row.user_id, count: row.requests_30d }))

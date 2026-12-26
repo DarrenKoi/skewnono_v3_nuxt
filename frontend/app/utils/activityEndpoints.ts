@@ -1,8 +1,9 @@
 import type { EChartsOption } from 'echarts'
 import { userDisplayName, userTeamLabel } from './activity.ts'
-import { dayHeading, visitorAxisLabel, type CountRow } from './activityVisitors.ts'
+import { dayHeading, visitorAxisLabel, weekdayOf, type CountRow } from './activityVisitors.ts'
 import { CHART_AXIS_LABEL } from './chartType.ts'
 import { escapeHtml } from './html.ts'
+import type { ExportTable } from './tableExport.ts'
 import type { EndpointDay, EndpointsResponse } from '~/composables/useActivityApi'
 
 /**
@@ -60,7 +61,7 @@ export const topCallers = (
 ): CountRow[] => {
   const rows: CountRow[] = sumBy(days, day => day.users).map(([userId, count]) => {
     const member = memberOf(userId, names)
-    return { label: userDisplayName(member), hint: userTeamLabel(member), count }
+    return { label: userDisplayName(member), hint: userTeamLabel(member), userId, count }
   })
   const attributed = rows.reduce((total, row) => total + row.count, 0)
   const unattributed = sumRequests(days) - attributed
@@ -102,6 +103,44 @@ export const TREND_AXIS_TABS: { label: string, value: TrendAxis }[] = [
   { label: '사용자별', value: 'users' }
 ]
 
+const pickBy = (axis: TrendAxis) => (day: EndpointDay): Record<string, number> =>
+  axis === 'endpoints' ? day.endpoints : day.users
+
+/** A series name is ECharts' identity (colour, legend toggle) and a sheet's
+ *  column header: two people sharing a name must not merge, so the employee
+ *  number always rides along. */
+const seriesLabel = (key: string, axis: TrendAxis, names: EndpointsResponse['names']): string => {
+  if (axis === 'endpoints') return key
+  const name = userDisplayName(memberOf(key, names))
+  return name === key ? key : `${name} · ${key}`
+}
+
+/** The trend as a sheet: a row per day and a column per endpoint (or caller),
+ *  busiest first — all of them, not the chart's top five. Calls that belong to
+ *  no column get one of their own, so every row adds up to 전체. */
+export const endpointsTable = (
+  series: readonly EndpointDay[],
+  axis: TrendAxis = 'endpoints',
+  names: EndpointsResponse['names'] = {}
+): ExportTable => {
+  const pick = pickBy(axis)
+  const keys = sumBy(series, pick).map(([key]) => key)
+  const rest = series.map(day => day.requests - keys.reduce((total, key) => total + (pick(day)[key] ?? 0), 0))
+  const hasRest = rest.some(count => count > 0)
+  return {
+    headers: [
+      '날짜', '요일', '전체',
+      ...keys.map(key => seriesLabel(key, axis, names)),
+      ...(hasRest ? [axis === 'endpoints' ? OTHER_ENDPOINTS : UNATTRIBUTED] : [])
+    ],
+    rows: series.map((day, index) => [
+      day.date, weekdayOf(day.date), day.requests,
+      ...keys.map(key => pick(day)[key] ?? 0),
+      ...(hasRest ? [rest[index]!] : [])
+    ])
+  }
+}
+
 /** The window's top five endpoints (or callers) as stacked bars, the rest as
  *  one band, so each bar's height is still that day's whole call count. For
  *  callers the rest includes calls with no user, which no top band can hold. */
@@ -110,25 +149,20 @@ export const buildEndpointsOption = (
   axis: TrendAxis = 'endpoints',
   names: EndpointsResponse['names'] = {}
 ): EChartsOption => {
-  const pick = (day: EndpointDay) => (axis === 'endpoints' ? day.endpoints : day.users)
+  const pick = pickBy(axis)
   const top = sumBy(series, pick).slice(0, CHART_SERIES).map(([key]) => key)
-  // A series name is ECharts' identity (colour, legend toggle): two people
-  // sharing a name must not merge, so the employee number always rides along.
-  const label = (key: string) => {
-    if (axis === 'endpoints') return key
-    const name = userDisplayName(memberOf(key, names))
-    return name === key ? key : `${name} · ${key}`
-  }
   const bands = [
-    ...top.map(key => ({ name: label(key), data: series.map(day => pick(day)[key] ?? 0) })),
+    ...top.map(key => ({ name: seriesLabel(key, axis, names), data: series.map(day => pick(day)[key] ?? 0) })),
     {
       name: axis === 'endpoints' ? OTHER_ENDPOINTS : OTHER_CALLERS,
       data: series.map(day => day.requests - top.reduce((total, key) => total + (pick(day)[key] ?? 0), 0))
     }
   ]
   return {
-    grid: { left: 56, right: 12, top: 40, bottom: 28 },
-    legend: { top: 0, type: 'scroll', textStyle: { fontSize: 11 } },
+    // Wrapped over two lines, not paged: a paged legend is cut off in the saved
+    // PNG, where nobody can turn the page.
+    grid: { left: 56, right: 12, top: 60, bottom: 28 },
+    legend: { top: 0, textStyle: { fontSize: 11 } },
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },

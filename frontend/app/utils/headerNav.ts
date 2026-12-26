@@ -77,7 +77,7 @@ export const HEADER_LINKS: HeaderLink[] = [
   // 같은 아이콘이 헤더 안에서 두 곳을 가리키면 아이콘이 식별자 역할을 못 합니다.
   { to: '/activity', icon: 'i-lucide-activity', label: '사용 통계', group: 'account' },
   { to: '/settings', icon: 'i-lucide-settings', label: '세팅', group: 'account' },
-  // The hub for every /admin/* page. Being a header path is also what gives those pages
+  // The shell of every /admin/* page (pages/admin.vue). Being a header path is also what gives those pages
   // the feature tabs (prefix match), so an admin is never stranded inside one.
   { to: '/admin', icon: 'i-lucide-shield-check', label: '관리자 도구', group: 'account', adminOnly: true, separated: true }
 ]

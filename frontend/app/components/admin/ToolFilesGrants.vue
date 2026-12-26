@@ -1,5 +1,5 @@
 <template>
-  <section class="dashboard-surface space-y-4 rounded-lg border border-(--sk-border) p-4">
+  <section class="dashboard-surface space-y-4 rounded-(--sk-r-card) p-4">
     <div>
       <h2 class="flex items-center gap-2 sk-title">
         <UIcon

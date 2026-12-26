@@ -138,7 +138,7 @@
 <script setup lang="ts">
 import type { AfmProfileMeta, AfmProfilePoint } from '~/composables/useAfmDetailApi'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { ExportTable } from '~/utils/afmExport'
+import type { ExportTable } from '~/utils/tableExport'
 
 // `key` remounts the page per measurement, so the route params are read once.
 definePageMeta({

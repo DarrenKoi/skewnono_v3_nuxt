@@ -31,5 +31,7 @@ const hasData = computed(() => props.series.some(day => day.mau > 0))
 // No color set: the active ECharts theme supplies it.
 const option = computed(() => buildVisitorsOption(props.series, props.metric))
 
-useEchart(chartEl, option, { exportName: '방문자 추이' })
+// The card header owns the save button, so the hover one is off.
+const { downloadImage } = useEchart(chartEl, option, { exportName: '방문자 추이', disableDownload: true })
+defineExpose({ downloadImage })
 </script>

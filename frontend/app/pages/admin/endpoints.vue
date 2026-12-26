@@ -1,70 +1,37 @@
 <template>
-  <div class="max-w-7xl mx-auto px-4 py-8 space-y-6">
-    <header class="flex items-end justify-between flex-wrap gap-4">
-      <div>
-        <h1 class="sk-page-title flex items-center gap-2">
-          <UIcon
-            name="i-lucide-route"
-            class="text-(--sk-ink-muted)"
-          />
-          엔드포인트 분석
-          <UBadge
-            color="warning"
-            variant="subtle"
-            size="sm"
-          >
-            관리자 전용
-          </UBadge>
-        </h1>
-        <!-- Token calls only: 요청 분석 counts the browser, this page the scripts. -->
-        <p class="sk-meta mt-1">
-          API Token으로 들어온 /api 호출만 셉니다. 화면에서 보낸 요청은 요청 분석에서 봅니다. 경로의 id 부분은 하나의 엔드포인트로 묶습니다.
-        </p>
-      </div>
-      <div class="flex items-center gap-1">
-        <UButton
-          to="/admin"
-          icon="i-lucide-arrow-left"
-          color="neutral"
-          variant="ghost"
-        >
-          관리자 도구
-        </UButton>
-        <UButton
-          v-if="!blocked"
-          :loading="query?.status.value === 'pending'"
-          icon="i-lucide-refresh-cw"
-          color="neutral"
-          variant="ghost"
-          @click="refreshAll"
-        >
-          새로고침
-        </UButton>
-      </div>
-    </header>
-
-    <section
-      v-if="blocked"
-      class="dashboard-surface rounded-lg border border-(--sk-border) p-6 text-center sk-body"
+  <div class="space-y-6">
+    <!-- Token calls only: 화면 요청 counts the browser, this page the scripts. -->
+    <AdminPageBar
+      :loading="refreshing"
+      @refresh="refreshAll"
     >
-      관리자만 접근할 수 있는 페이지입니다.
-    </section>
+      API Token으로 들어온 /api 호출만 셉니다. 화면에서 보낸 요청은 화면 요청 탭에서 봅니다. 경로의 id 부분은 하나의 엔드포인트로 묶습니다.
+      <template #actions>
+        <UButton
+          to="/admin/logs?identity_source=token"
+          icon="i-lucide-file-search"
+          color="neutral"
+          variant="ghost"
+        >
+          호출 로그 보기
+        </UButton>
+      </template>
+    </AdminPageBar>
 
-    <template v-else>
-      <UAlert
-        v-if="loadError"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        title="호출 데이터를 불러오지 못했습니다."
-        :description="loadError"
-        :actions="[{ label: '다시 시도', onClick: refreshAll }]"
-      />
+    <UAlert
+      v-if="loadError"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-circle-alert"
+      title="호출 데이터를 불러오지 못했습니다."
+      :description="loadError"
+      :actions="[{ label: '다시 시도', onClick: refreshAll }]"
+    />
 
-      <section
-        v-if="days.length"
-        class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-      >
+    <!-- Not drawn before the data arrives: an empty series here would claim
+         "호출 기록이 없습니다" about a request that failed. -->
+    <template v-if="days.length">
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <ActivityKpiCard
           v-for="kpi in kpiCards"
           :key="kpi.label"
@@ -87,20 +54,32 @@
             <div class="flex items-center gap-2">
               <UTabs
                 v-model="trendAxis"
+                :content="false"
                 :items="TREND_AXIS_TABS"
                 variant="pill"
                 size="xs"
               />
               <UTabs
                 v-model="windowKey"
+                :content="false"
                 :items="VISITOR_WINDOW_TABS"
                 variant="pill"
                 size="xs"
+              />
+              <!-- The sheet has a column for every endpoint, not the top five. -->
+              <ActivityExportButtons
+                title="일별 호출 추이"
+                :name="`admin-api-calls-daily-by-${trendAxis === 'users' ? 'user' : 'endpoint'}`"
+                :table="() => endpointsTable(windowDays, trendAxis, stats?.names ?? {})"
+                :image="() => trendChart?.downloadImage()"
+                :disabled="!windowDays.some(day => day.requests > 0)"
               />
             </div>
           </div>
         </template>
         <ActivityEndpointsChart
+          ref="trendChart"
+          export-name="API Token 호출 추이"
           :series="windowDays"
           :axis="trendAxis"
           :names="stats?.names ?? {}"
@@ -112,11 +91,19 @@
       <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <UCard class="dashboard-surface">
           <template #header>
-            <span class="text-sm font-medium text-(--sk-ink-muted) flex items-center gap-1.5">
-              <UIcon name="i-lucide-list-ordered" />
-              호출이 많은 엔드포인트 Top 10
-              <span class="sk-meta font-normal">· {{ windowLabel }}</span>
-            </span>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-sm font-medium text-(--sk-ink-muted) flex items-center gap-1.5">
+                <UIcon name="i-lucide-list-ordered" />
+                호출이 많은 엔드포인트 Top 10
+                <span class="sk-meta font-normal">· {{ windowLabel }}</span>
+              </span>
+              <ActivityExportButtons
+                title="호출이 많은 엔드포인트"
+                :name="`admin-api-calls-endpoints-${windowKey}`"
+                :table="() => countTable(endpointRows, { label: '엔드포인트', hint: 'Method', count: '호출' })"
+                :disabled="!endpointRows.length"
+              />
+            </div>
           </template>
           <ActivityCountBarList
             :items="endpointRows"
@@ -127,11 +114,19 @@
 
         <UCard class="dashboard-surface">
           <template #header>
-            <span class="text-sm font-medium text-(--sk-ink-muted) flex items-center gap-1.5">
-              <UIcon name="i-lucide-trophy" />
-              호출이 많은 사용자 Top 10
-              <span class="sk-meta font-normal">· {{ windowLabel }}</span>
-            </span>
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-sm font-medium text-(--sk-ink-muted) flex items-center gap-1.5">
+                <UIcon name="i-lucide-trophy" />
+                호출이 많은 사용자 Top 10
+                <span class="sk-meta font-normal">· {{ windowLabel }}</span>
+              </span>
+              <ActivityExportButtons
+                title="호출이 많은 사용자"
+                :name="`admin-api-calls-users-${windowKey}`"
+                :table="() => countTable(callerRows, { label: '이름', hint: '팀', count: '호출' })"
+                :disabled="!callerRows.length"
+              />
+            </div>
           </template>
           <ActivityCountBarList
             :items="callerRows"
@@ -151,17 +146,27 @@
               엔드포인트별 호출자
               <span class="sk-meta font-normal">· {{ windowLabel }}</span>
             </span>
-            <USelectMenu
-              v-model="selectedEndpoint"
-              :items="endpointOptions"
-              class="w-[32rem]"
-              :ui="{ content: 'min-w-[32rem]' }"
-              size="sm"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-route"
-              placeholder="엔드포인트 선택"
-            />
+            <div class="flex items-center gap-2">
+              <USelectMenu
+                v-model="selectedEndpoint"
+                :items="endpointOptions"
+                class="w-[32rem]"
+                :ui="{ content: 'min-w-[32rem]' }"
+                size="sm"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-route"
+                aria-label="엔드포인트"
+                placeholder="엔드포인트 선택"
+              />
+              <ActivityExportButtons
+                title="엔드포인트별 호출자"
+                :name="`admin-api-calls-callers-${slugifyChartName(selectedEndpoint ?? '')}`"
+                :table="() => endpointsTable(callerDays, 'users', callers?.names ?? {})"
+                :image="() => callersChart?.downloadImage()"
+                :disabled="!!callersError || !callerDays.some(day => day.requests > 0)"
+              />
+            </div>
           </div>
         </template>
         <UAlert
@@ -185,6 +190,8 @@
           :class="{ 'opacity-60': callersLoading }"
         >
           <ActivityEndpointsChart
+            ref="callersChart"
+            :export-name="`호출자 추이 ${selectedEndpoint}`"
             :series="callerDays"
             axis="users"
             :names="callers?.names ?? {}"
@@ -197,42 +204,47 @@
         </div>
       </UCard>
     </template>
+
+    <AppLoadingState
+      v-else-if="refreshing"
+      title="호출 데이터를 불러오는 중입니다."
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { fetchEndpointCallers, resetActivityCache, useActivityEndpoints, type EndpointCallersResponse } from '~/composables/useActivityApi'
-import { TREND_AXIS_TABS, endpointChoices, endpointKpis, topCallers, topEndpoints, type TrendAxis } from '~/utils/activityEndpoints'
-import { VISITOR_WINDOW_TABS, visitorWindow, type VisitorWindowKey } from '~/utils/activityVisitors'
+import { TREND_AXIS_TABS, endpointChoices, endpointKpis, endpointsTable, topCallers, topEndpoints, type TrendAxis } from '~/utils/activityEndpoints'
+import { slugifyChartName } from '~/utils/chartExport'
+import { VISITOR_WINDOW_TABS, countTable, visitorWindow, type VisitorWindowKey } from '~/utils/activityVisitors'
 import { operationalDataErrorMessage } from '~/utils/operationalDataError'
 
-useHead({ title: '엔드포인트 분석 | SKEWNONO' })
+useHead({ title: 'API Token 호출 분석 | SKEWNONO' })
 
-// Same gate as 요청 분석: only a caller KNOWN not to be an admin is turned
-// away here; otherwise the backend's own 403 or outage shows in the alert.
-const { identity } = useIdentity()
-const blocked = computed(() => identity.value !== null && !identity.value.is_admin)
+// Not awaited, for the same reason as 방문자: the tab is already this page's.
+const query = useActivityEndpoints()
 
-const query = blocked.value ? null : await useActivityEndpoints()
-
-const stats = computed(() => query?.data.value ?? null)
+const stats = computed(() => query.data.value ?? null)
 const days = computed(() => stats.value?.days ?? [])
 
 const loadError = computed(() => {
-  const error = query?.error.value
+  const error = query.error.value
   return error ? operationalDataErrorMessage(error, '호출 데이터를 불러오지 못했습니다.') : null
 })
 
 const refreshAll = async () => {
   resetActivityCache()
-  await Promise.all([query?.refresh(), loadCallers()])
+  await Promise.all([query.refresh(), loadCallers()])
 }
+const refreshing = computed(() => query.status.value === 'pending')
 
 const kpiCards = computed(() => endpointKpis(days.value))
 
 const windowKey = ref<VisitorWindowKey>('1m')
 const trendAxis = ref<TrendAxis>('endpoints')
 const windowDays = computed(() => visitorWindow(days.value, windowKey.value))
+const trendChart = ref<{ downloadImage: () => void } | null>(null)
+const callersChart = ref<{ downloadImage: () => void } | null>(null)
 const windowLabel = computed(() => VISITOR_WINDOW_TABS.find(tab => tab.value === windowKey.value)?.label ?? '')
 
 const endpointRows = computed(() => topEndpoints(windowDays.value))
@@ -252,7 +264,7 @@ let callersTicket = 0
 
 const loadCallers = async () => {
   const endpoint = selectedEndpoint.value
-  if (!endpoint || blocked.value) return
+  if (!endpoint) return
   // A slower answer for an endpoint picked earlier must not overwrite this one.
   const ticket = ++callersTicket
   callersLoading.value = true

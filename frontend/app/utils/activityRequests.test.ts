@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   buildRequestsOption,
+  featureTable,
   requestKpis,
   requestRemainderNote,
   requestTooltip,
   requestsPerPersonDay,
+  requestsTable,
   topRequesters
 } from './activityRequests.ts'
 
@@ -73,8 +75,21 @@ test('requesters rank by 30-day requests, ties by employee number', () => {
   ])
 
   assert.deepEqual(rows, [
-    { label: '300', hint: '—', count: 9 },
-    { label: '김철수', hint: '계측팀', count: 5 },
-    { label: '200', hint: '—', count: 5 }
+    { label: '300', hint: '—', userId: '300', count: 9 },
+    { label: '김철수', hint: '계측팀', userId: '100', count: 5 },
+    { label: '200', hint: '—', userId: '200', count: 5 }
   ])
+})
+
+test('the request sheets hold the days and the whole of the window', () => {
+  assert.deepEqual(requestsTable([{ date: '2026-10-02', requests: 390, users: 2 }]), {
+    headers: ['날짜', '요일', '요청', '요청자'],
+    rows: [['2026-10-02', '금', 390, 2]]
+  })
+
+  const sheet = featureTable({ entry: 4, features: [{ feature: 'storage', count: 10 }], other_count: 3 })
+  assert.equal(sheet.rows[0]![1], 'storage')
+  // Adds up to the window, like entry + Σfeatures + other_count does.
+  assert.equal(sheet.rows.reduce((total, row) => total + Number(row[2]), 0), 17)
+  assert.deepEqual(featureTable(undefined).rows, [])
 })

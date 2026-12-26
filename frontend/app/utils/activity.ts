@@ -30,8 +30,7 @@ export const userSearchText = (row: ListedUser): string =>
 /** "Who comes most often": active days first, because often is about showing
  *  up — one heavy afternoon is a lot of requests and a single visit. Requests
  *  break a tie, and the employee number breaks the rest so the order is the
- *  same on every refresh. One comparator for the 자주 방문하는 사용자 card and
- *  the users table's 활동일 많은 순, which sit on the same page. */
+ *  same on every refresh. The users table's 활동일 많은 순. */
 export const byActiveDays = (
   left: Pick<UserListRow, 'user_id' | 'days_active_30d' | 'requests_30d'>,
   right: Pick<UserListRow, 'user_id' | 'days_active_30d' | 'requests_30d'>

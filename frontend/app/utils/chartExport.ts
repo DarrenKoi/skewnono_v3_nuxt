@@ -3,12 +3,14 @@
 // Nuxt / ECharts imports so the filename logic is unit-testable in isolation;
 // the DOM wiring that consumes these lives in composables/useEchart.ts.
 
-// Lowercase, replace any run of non-alphanumerics with a single hyphen, and
-// trim leading/trailing hyphens. Empty result falls back to 'chart'.
+// Lowercase, replace any run of characters that are neither letters nor digits
+// with a single hyphen, and trim leading/trailing hyphens. Letters are Unicode
+// letters: most export names here are Korean, and an ASCII-only class turned
+// every one of them into 'chart'. Empty result falls back to 'chart'.
 export const slugifyChartName = (raw: string): string => {
   const slug = raw
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
   return slug || 'chart'
 }
