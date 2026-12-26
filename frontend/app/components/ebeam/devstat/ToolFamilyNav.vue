@@ -5,15 +5,14 @@
        nav pill 입니다. -->
   <nav
     aria-label="장비 모델"
-    class="dashboard-surface flex flex-wrap items-center gap-x-4 gap-y-2 rounded-(--sk-r-card) px-4 py-2.5"
+    class="dashboard-surface flex flex-wrap items-center gap-x-3 gap-y-2 rounded-(--sk-r-card) px-4 py-2"
   >
-    <span class="text-sm font-bold text-(--sk-ink)">장비 모델</span>
-    <div class="flex flex-wrap items-center gap-2">
+    <span class="text-[13px] font-semibold text-(--sk-ink)">장비 모델</span>
+    <div class="flex flex-wrap items-center gap-1.5">
       <SkNavPill
         v-for="item in items"
         :key="item.value"
-        size="lg"
-        class="min-w-32 justify-center"
+        size="sm"
         :label="item.label"
         :active="item.value === current"
         :to="`/ebeam/${item.value}/device-statistics`"
