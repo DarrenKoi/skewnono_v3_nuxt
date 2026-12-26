@@ -172,9 +172,8 @@
   --sk-bad-ink: oklch(0.51 0.17 28);
   /* Hover for the -soft fill, and only where a bad-state element is clickable. */
   /* Light hovers away from the page (darker); the dark block below hovers away */
-  /* from the canvas (lighter). L step matches the rose-100 -> rose-200 distance */
-  /* this replaced, so the change stays as visible as what users had. */
-  --sk-bad-soft-hover: oklch(0.89 0.07 30);
+  /* from the canvas (lighter). The step stops where --sk-bad-ink is still 4.5:1. */
+  --sk-bad-soft-hover: oklch(0.91 0.06 30);
   /* Whole-row/card wash, as opposed to the -soft fill of the badge naming the */
   /* problem. Alpha-over-surface (like --sk-accent-tint) so the two strengths */
   /* of red stay ordered in both themes. */
@@ -248,7 +247,7 @@
   --sk-bad-soft: oklch(0.32 0.06 28);
   --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
   --sk-bad-ink: oklch(0.72 0.17 28);
-  --sk-bad-soft-hover: oklch(0.38 0.08 28);
+  --sk-bad-soft-hover: oklch(0.34 0.08 28);
   --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
   --sk-warn: oklch(0.80 0.15 78);
   --sk-warn-soft: oklch(0.34 0.06 78);
@@ -449,7 +448,7 @@ body {
 
 /* Wrapped in @layer components (unlike the chrome classes above, which stay
    unlayered to beat NuxtUI) so a call-site utility — a state colour like
-   text-(--sk-bad), or a size override — wins over the role's base style. */
+   text-(--sk-bad-ink), or a size override — wins over the role's base style. */
 @layer components {
 /* Mono uppercase kicker — meta-bar eyebrow, section kickers (e.g. CD-SEM · R3). */
 .sk-eyebrow {

@@ -76,7 +76,7 @@
           measurement_score 원본 값입니다. 척도와 방향이 확인되지 않아 판정에 쓰지 않습니다.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-xs text-(--sk-ink-muted)">
-          <span class="inline-flex items-center gap-1"><span class="text-(--sk-bad-ink)">✕</span>측정 실패</span>
+          <span class="inline-flex items-center gap-1"><span :style="{ color: SK_STATE.bad }">✕</span>측정 실패</span>
           <span
             v-if="scanPath"
             class="inline-flex items-center gap-1"

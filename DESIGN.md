@@ -66,7 +66,7 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-bad-soft: oklch(0.94 0.04 30);
   --sk-bad-border: oklch(0.58 0.18 28 / 0.32);
   --sk-bad-ink: oklch(0.51 0.17 28);
-  --sk-bad-soft-hover: oklch(0.89 0.07 30);
+  --sk-bad-soft-hover: oklch(0.91 0.06 30);
   --sk-bad-tint: oklch(0.58 0.18 28 / 0.06);
   --sk-warn: oklch(0.70 0.15 75);
   --sk-warn-soft: oklch(0.94 0.06 85);
@@ -115,7 +115,7 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-bad-soft: oklch(0.32 0.06 28);
   --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
   --sk-bad-ink: oklch(0.72 0.17 28);
-  --sk-bad-soft-hover: oklch(0.38 0.08 28);
+  --sk-bad-soft-hover: oklch(0.34 0.08 28);
   --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
   --sk-warn: oklch(0.80 0.15 78);
   --sk-warn-soft: oklch(0.34 0.06 78);
@@ -249,16 +249,16 @@ button:not(:disabled) { cursor: pointer; }
 
 ### 4. Page skeleton
 
-Every page opens with the same one-line header — mono eyebrow, a Korean `<h1>` that never changes when a tab does, then view toggles — followed by cards at a 24px rhythm.
+Every page opens with the same one-line header — mono eyebrow, a Korean `<h1>` that never changes when a tab does, then the subject switch — followed by cards at a 24px rhythm.
 
 ```html
 <main class="sk-page">
   <header style="display: flex; align-items: center; gap: 12px;">
-    <span class="sk-eyebrow">CD-SEM · R3</span>
+    <span class="sk-eyebrow">E-BEAM · R3</span>
     <h1 class="sk-page-title">페이지 제목</h1>
     <nav style="display: flex; gap: 4px; margin-left: 12px;">
-      <button class="sk-nav-pill" aria-pressed="true">요약</button>
-      <button class="sk-nav-pill" aria-pressed="false">상세</button>
+      <button class="sk-nav-pill" aria-pressed="true">CD-SEM</button>
+      <button class="sk-nav-pill" aria-pressed="false">HV-SEM</button>
     </nav>
   </header>
 

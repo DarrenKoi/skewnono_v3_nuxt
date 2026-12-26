@@ -70,7 +70,7 @@
         <span
           class="text-xs tabular-nums"
           :class="c.parameter === activeParam
-            ? 'text-(--sk-brand-fg)/80'
+            ? ''
             : c.flagged ? 'font-semibold text-(--sk-bad-ink)' : 'text-(--sk-ink-subtle)'"
         >{{ c.flagged ? `● ${c.flaggedCount}` : `${c.measured}/${c.total}` }}</span>
       </button>

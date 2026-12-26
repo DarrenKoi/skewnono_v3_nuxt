@@ -205,14 +205,14 @@
                 v-if="member.fab"
                 class="shrink-0 rounded-[var(--sk-r-sidebar)] border px-1.5 font-mono text-xs"
                 :class="member.pressed
-                  ? 'border-transparent bg-(--sk-brand-fg)/20 text-(--sk-brand-fg)'
+                  ? 'border-transparent bg-black/16 text-(--sk-brand-fg)'
                   : 'border-(--sk-border) bg-(--sk-muted-surface) text-(--sk-ink-muted)'"
               >{{ member.fab }}</span>
             </span>
             <span
               v-if="member.sub"
               class="min-w-0 truncate font-mono text-[12px]"
-              :class="member.pressed ? 'opacity-80' : 'text-(--sk-ink-muted)'"
+              :class="{ 'text-(--sk-ink-muted)': !member.pressed }"
             >{{ member.sub }}</span>
           </component>
           <!-- S7 — role assignment, so terracotta `sk-chip`. A sibling of the
