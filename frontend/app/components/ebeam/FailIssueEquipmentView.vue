@@ -4,6 +4,12 @@
       v-if="status === 'pending' && !equipmentRows.length"
       title="장비별 데이터를 불러오는 중입니다."
     />
+    <AppEmptyState
+      v-else-if="error"
+      icon="i-lucide-triangle-alert"
+      title="장비별 데이터를 불러오지 못했습니다."
+      description="잠시 뒤 다시 시도해 주세요."
+    />
     <!-- 전체 요약과 같은 빈 상태입니다(설계 3.3절) — 문구만 이 뷰의 것입니다. -->
     <AppEmptyState
       v-else-if="!equipmentRows.length"
@@ -96,7 +102,7 @@ const cacheKey = computed(
     + `:${queryParams.value.startDate ?? 'auto'}:${queryParams.value.endDate ?? 'auto'}`
 )
 
-const { data, status } = await useAsyncData(
+const { data, status, error } = await useAsyncData(
   () => cacheKey.value,
   () => fetchEquipments(queryParams.value),
   { watch: [cacheKey] }

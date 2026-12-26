@@ -37,8 +37,14 @@
     </div>
 
     <!-- Device picker (디바이스별 mode only) -->
+    <AppEmptyState
+      v-if="viewMode === 'by-device' && devicesError"
+      icon="i-lucide-triangle-alert"
+      title="디바이스 목록을 불러오지 못했습니다."
+      description="잠시 뒤 다시 시도해 주세요."
+    />
     <EbeamAnalyticsDevicePicker
-      v-if="viewMode === 'by-device'"
+      v-else-if="viewMode === 'by-device'"
       v-model:selected-lot="selectedLot"
       :devices="deviceList"
       :get-title="recipeDeviceTitle"
@@ -57,13 +63,13 @@
 
     <!-- 디바이스별 mode without a selection: prompt instead of dashboard -->
     <AppEmptyState
-      v-else-if="viewMode === 'by-device' && !selectedLot"
+      v-else-if="viewMode === 'by-device' && !selectedLot && !devicesError"
       icon="i-lucide-mouse-pointer-click"
       title="디바이스를 선택해주세요"
       description="위에서 디바이스 칩을 클릭하면 해당 디바이스의 Recipe TAT 정보가 표시됩니다."
     />
 
-    <template v-else>
+    <template v-else-if="viewMode !== 'by-device' || selectedLot">
       <!-- Empty / loading state -->
       <AppEmptyState
         v-if="error"
@@ -118,6 +124,7 @@
           :sortable-ids="sortableColumnIds"
           :default-sort-id="DEFAULT_SORT_ID"
           :reset-key="cacheKey"
+          :pending="status === 'pending'"
           :search-predicate="rankingSearchPredicate"
           @update:state="onTableState"
           @download="downloadRankingExcel"
@@ -277,7 +284,7 @@ const devicesCacheKey = computed(
   () => `recipe-tat-devices:${queryParams.value.toolType}:${queryParams.value.fabNames?.join(',') ?? 'ALL'}`
     + `:${queryParams.value.startDate ?? 'auto'}:${queryParams.value.endDate ?? 'auto'}`
 )
-const { data: devicesData } = await useAsyncData(
+const { data: devicesData, error: devicesError } = await useAsyncData(
   () => devicesCacheKey.value,
   () => fetchRecipeTatDevices(queryParams.value),
   { watch: [devicesCacheKey] }

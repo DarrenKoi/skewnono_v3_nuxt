@@ -10,6 +10,17 @@
         <span class="font-mono tabular-nums sk-meta">
           {{ filteredRows.length.toLocaleString() }} / {{ rows.length.toLocaleString() }}
         </span>
+        <span
+          v-if="pending"
+          role="status"
+          class="inline-flex items-center gap-1.5 sk-meta"
+        >
+          <UIcon
+            name="i-lucide-loader-circle"
+            class="size-3.5 animate-spin"
+          />
+          새 조건으로 불러오는 중입니다. 아래는 바꾸기 전 결과입니다.
+        </span>
         <!-- Badges that only one panel needs (e.g. the TAT view's server-side
              row cap) go here rather than becoming another prop. -->
         <slot name="title-extra" />
@@ -40,6 +51,7 @@
           class="w-56"
         />
         <USelect
+          v-if="!showsChart"
           v-model="pageSize"
           class="w-[6.5rem]"
           size="xs"
@@ -52,7 +64,7 @@
             variant="outline"
             icon="i-lucide-clipboard"
             aria-label="표를 클립보드에 복사"
-            :disabled="sortedRows.length === 0"
+            :disabled="pending || sortedRows.length === 0"
             @click="emitCopy"
           />
         </UTooltip>
@@ -62,7 +74,7 @@
           variant="outline"
           icon="i-lucide-download"
           :label="downloadLabel"
-          :disabled="sortedRows.length === 0"
+          :disabled="pending || sortedRows.length === 0"
           @click="emitDownload"
         />
       </div>
@@ -94,6 +106,7 @@
 
     <UTable
       v-else
+      ref="table"
       v-model:sorting="sorting"
       class="min-h-0 flex-1 border-t border-(--sk-border)"
       :columns="tableColumns"
@@ -227,6 +240,9 @@ const props = defineProps<{
   // the parent so the search columns can stay typed per panel.
   searchPredicate: (row: T, term: string) => boolean
   resetKey?: unknown
+  // A new answer is on its way and `rows` are still the previous one: they stay
+  // readable, and say so, but cannot leave the page as the new range's.
+  pending?: boolean
   // UTable's own `meta`, passed through for per-row classes (a panel that
   // dims rows which carry no data).
   meta?: TableMeta<T>
@@ -342,6 +358,10 @@ const { pageCount, pageStart, pageEnd, pagedRows } = usePagedRows(
 watch([search, pageSize, sorting, () => props.resetKey], () => {
   page.value = 1
 })
+
+// The card scrolls inside itself, so a new order or page starts at its top.
+const table = useTemplateRef<{ $el: HTMLElement }>('table')
+watch([page, search, pageSize, sorting, () => props.resetKey], () => table.value?.$el.scrollTo(0, 0), { flush: 'post' })
 
 // `immediate` so a listening parent is populated on first render rather than
 // staying empty until the user touches a sort header.

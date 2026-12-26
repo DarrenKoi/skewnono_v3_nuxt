@@ -37,8 +37,14 @@
     </div>
 
     <!-- Device picker (디바이스별 mode only) -->
+    <AppEmptyState
+      v-if="viewMode === 'by-device' && devicesError"
+      icon="i-lucide-triangle-alert"
+      title="디바이스 목록을 불러오지 못했습니다."
+      description="잠시 뒤 다시 시도해 주세요."
+    />
     <EbeamAnalyticsDevicePicker
-      v-if="viewMode === 'by-device'"
+      v-else-if="viewMode === 'by-device'"
       v-model:selected-lot="selectedLot"
       :devices="deviceList"
       :get-title="failDeviceTitle"
@@ -58,13 +64,13 @@
 
     <!-- 디바이스별 mode without a selection: prompt -->
     <AppEmptyState
-      v-else-if="viewMode === 'by-device' && !selectedLot"
+      v-else-if="viewMode === 'by-device' && !selectedLot && !devicesError"
       icon="i-lucide-mouse-pointer-click"
       title="디바이스를 선택해주세요"
       description="위에서 디바이스 칩을 클릭하면 해당 디바이스의 Fail 이슈 정보가 표시됩니다."
     />
 
-    <template v-else>
+    <template v-else-if="viewMode !== 'by-device' || selectedLot">
       <AppEmptyState
         v-if="error"
         icon="i-lucide-triangle-alert"
@@ -134,6 +140,7 @@
           :sortable-ids="alignSortableIds"
           default-sort-id="align_fail_count"
           :reset-key="cacheKey"
+          :pending="status === 'pending'"
           :search-predicate="alignSearchPredicate"
           @download="downloadAlignExcel"
           @copy="copyAlignTable"
@@ -160,6 +167,7 @@
           :sortable-ids="measSortableIds"
           default-sort-id="meas_fail_count"
           :reset-key="cacheKey"
+          :pending="status === 'pending'"
           :search-predicate="measSearchPredicate"
           @download="downloadMeasExcel"
           @copy="copyMeasTable"
@@ -291,7 +299,7 @@ const devicesCacheKey = computed(
   () => `fail-issue-devices:${queryParams.value.toolType}:${queryParams.value.fabNames?.join(',') ?? 'ALL'}`
     + `:${queryParams.value.startDate ?? 'auto'}:${queryParams.value.endDate ?? 'auto'}`
 )
-const { data: devicesData } = await useAsyncData(
+const { data: devicesData, error: devicesError } = await useAsyncData(
   () => devicesCacheKey.value,
   () => fetchDevices(queryParams.value),
   { watch: [devicesCacheKey] }

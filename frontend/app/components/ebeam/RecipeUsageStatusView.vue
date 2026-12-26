@@ -69,6 +69,7 @@
         :sortable-ids="['runs', 'wafers', 'meas_min', 'meas_min_active', 'avg_meas_min']"
         default-sort-id="meas_min"
         :reset-key="cacheKey"
+        :pending="status === 'pending'"
         :search-predicate="recipeSearchPredicate"
         @download="rows => exportTable('tat', rows.map(recipeExport), 'download')"
         @copy="rows => exportTable('tat', rows.map(recipeExport), 'copy')"
@@ -96,6 +97,7 @@
           :pin-last="{ fail_rate_ranked: row => row.low_sample }"
           default-sort-id="fail_runs"
           :reset-key="cacheKey"
+          :pending="status === 'pending'"
           :search-predicate="recipeSearchPredicate"
           @download="rows => exportTable('fail', rows.map(recipeExport), 'download')"
           @copy="rows => exportTable('fail', rows.map(recipeExport), 'copy')"
@@ -128,6 +130,7 @@
         :sortable-ids="['runs', 'wafers', 'meas_min', 'meas_min_active', 'avg_meas_min', 'fail_runs', 'fail_rate', 'recipe_count']"
         default-sort-id="meas_min"
         :reset-key="cacheKey"
+        :pending="status === 'pending'"
         :search-predicate="equipmentSearchPredicate"
         :meta="EQUIPMENT_TABLE_META"
         @download="rows => exportTable('equipment', rows.map(equipmentExport), 'download')"
@@ -274,7 +277,7 @@ const cacheKey = computed(
     + `:${userDateRange.value.start || 'auto'}:${userDateRange.value.end || 'auto'}`
 )
 
-const { data, error } = await useAsyncData(
+const { data, status, error } = await useAsyncData(
   () => cacheKey.value,
   () => fetchRecipeUsageStatus(props.toolType, props.fabs, userDateRange.value),
   { watch: [cacheKey] }

@@ -2,7 +2,7 @@
  * The UTable slot classes the ebeam analytics tables share.
  *
  * Bound by the Recipe 현황 tables: the ranking table, and the fleet table and
- * equipment compare of recipe-tat and fail-issue.
+ * equipment compare of recipe-tat and fail-issue. H/W 관리's MDC tables take it too.
  *
  * The zinc in `tr` is deliberate and sanctioned: DESIGN.md keeps zinc for
  * table hovers and the empty-state message, and nowhere else.
