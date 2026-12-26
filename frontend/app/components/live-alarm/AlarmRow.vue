@@ -38,16 +38,22 @@ const canShowAlignImages = computed(
   () => props.event.kind === 'align' && Boolean(props.event.recipe_id)
 )
 
-// Blank fields drop out: every field is always present as "" (contracts.py), so
-// absence is a value, not a missing key.
-const joined = (...values: string[]) => values.filter(Boolean).join(' · ')
+// Labelled, because a bare "RUN" could be any of the three. Blank fields drop
+// out: every field is always present as "" (contracts.py), so absence is a
+// value, not a missing key.
+const details = computed(() => [
+  ['STEP', props.event.operation_desc || props.event.step_id],
+  ['이벤트', props.event.meseventname],
+  ['상태', props.event.eq_stat]
+].filter(([, value]) => value).map(([label, value]) => `${label} ${value}`).join(' · '))
 </script>
 
 <template>
   <!-- One alarm is one table row; the second line of a cell is the context that
-       places the first. -->
+       places the first. A value too long for its cell wraps and the row grows,
+       so nothing hides behind a tooltip. -->
   <tr
-    class="h-11 border-b border-(--sk-border-soft) transition-colors duration-1000"
+    class="h-11 [overflow-wrap:anywhere] border-b border-(--sk-border-soft) transition-colors duration-1000"
     :class="{ 'bg-(--sk-accent-tint)': isNew }"
   >
     <td>
@@ -82,8 +88,7 @@ const joined = (...values: string[]) => values.filter(Boolean).join(' · ')
       <NuxtLink
         v-if="recipeLink"
         :to="recipeLink"
-        :title="event.recipe_id"
-        class="block truncate sk-value-num text-[13px] underline decoration-(--sk-ink-subtle) underline-offset-2 hover:decoration-(--sk-ink)"
+        class="block sk-value-num text-[13px] underline decoration-(--sk-ink-subtle) underline-offset-2 hover:decoration-(--sk-ink)"
       >
         {{ event.recipe_id }}
       </NuxtLink>
@@ -96,14 +101,11 @@ const joined = (...values: string[]) => values.filter(Boolean).join(' · ')
          'meas' badge, so this line is what tells them apart, and it carries
          the alid so an unfamiliar message can be looked up. -->
     <td>
-      <p
-        class="truncate sk-value"
-        :title="event.alarm_name"
-      >
+      <p class="sk-value">
         <span class="font-mono">{{ event.alid }}</span> {{ event.alarm_name }}
       </p>
-      <p class="truncate sk-meta">
-        {{ joined(event.operation_desc || event.step_id, event.meseventname, event.eq_stat) }}
+      <p class="sk-meta">
+        {{ details }}
       </p>
     </td>
     <td>

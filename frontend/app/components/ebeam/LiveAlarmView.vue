@@ -55,9 +55,12 @@ const clearScope = async () => {
 }
 const pickScope = (group: ScopeGroup) => {
   if (picked.value?.key === group.key) return void (picked.value = null)
-  // Two fabs can share a recipe name, so the chip says which one this is.
-  const fab = multiFab.value && group.fabNames.length === 1 ? `${group.fabNames[0]} · ` : ''
-  picked.value = { key: group.key, label: `${fab}${group.label}` }
+  // Only a recipe is keyed by fab. A lot or a tool can gain rows from another
+  // fab on the next poll, so naming one here would go stale.
+  const prefix = group.key.startsWith('lot:')
+    ? 'lot '
+    : group.key.startsWith('recipe:') && multiFab.value ? `${group.fabNames[0]} · ` : ''
+  picked.value = { key: group.key, label: `${prefix}${group.label}` }
 }
 
 const grouped = computed(() => !picked.value && filter.value === 'meas')
@@ -78,8 +81,9 @@ watch([filter, picked], () => boardEl.value?.scrollTo(0, 0))
 // Per-mode, because "이 팹은 조용하다" and "이 필터에 해당하는 것이 없다" are
 // different facts and a single sentence can only claim one of them.
 const emptyMessage = computed(() => {
+  // First: nothing about the last 20 minutes holds while the feed is behind.
+  if (error.value || feedStatus.value === 'stale') return '마지막으로 받은 목록에 표시할 알람이 없습니다.'
   if (picked.value) return `최근 20분간 ${picked.value.label} 알람이 더 이상 없습니다.`
-  if (feedStatus.value === 'stale') return '받은 알람 가운데 표시할 것이 없습니다.'
   return {
     all: '최근 20분간 알람이 없습니다.',
     align: '최근 20분간 Align 실패가 없습니다.',

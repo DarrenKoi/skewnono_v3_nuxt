@@ -384,16 +384,21 @@ describe('inScope', () => {
     makeAlarmEvent({ id: '1', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: 'A/B', lot_id: 'L1' }),
     makeAlarmEvent({ id: '2', fab_name: 'R3', eqp_id: 'EQ2', recipe_id: 'A/B', lot_id: 'L1' }),
     makeAlarmEvent({ id: '3', fab_name: 'R4', eqp_id: 'EQ3', recipe_id: 'A/B', lot_id: 'L2' }),
-    makeAlarmEvent({ id: '4', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: '', lot_id: '' })
+    makeAlarmEvent({ id: '4', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: '', lot_id: '' }),
+    makeAlarmEvent({ id: '5', fab_name: 'R3', eqp_id: 'EQ1', recipe_id: 'B/B', lot_id: 'L3' })
   ]
 
   it('leaves exactly the alarms the group counted', () => {
     const scope = scopeGroups(events)
     const groups = [...scope.recipeAcrossTools, ...scope.toolAcrossRecipes, ...scope.lotAcrossTools]
-    assert.ok(groups.length > 0)
+    assert.deepEqual(groups.map(g => g.key).sort(), ['lot:L1', 'recipe:R3:A/B', 'tool:EQ1'])
     for (const group of groups) {
       assert.equal(events.filter(e => inScope(e, group.key)).length, group.eventCount)
     }
+  })
+
+  it('keeps an alarm without a recipe in its tool\'s group', () => {
+    assert.deepEqual(events.filter(e => inScope(e, 'tool:EQ1')).map(e => e.id), ['1', '4', '5'])
   })
 
   it('keeps the same recipe name in another fab out', () => {
