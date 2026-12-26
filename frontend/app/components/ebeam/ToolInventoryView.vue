@@ -42,16 +42,20 @@
             class="flex flex-wrap items-center gap-1.5"
           >
             <span class="mr-1 sk-label">상태</span>
-            <SkChip
+            <UTooltip
               v-for="status in statuses"
               :key="status.value"
-              size="sm"
-              :label="status.label"
-              :count="count(status.value, modelFilter)"
-              :active="statusFilter === status.value"
-              :title="status.hint"
-              @click="statusFilter = statusFilter === status.value ? 'all' : status.value"
-            />
+              :text="status.hint"
+              :disabled="!status.hint"
+            >
+              <SkChip
+                size="sm"
+                :label="status.label"
+                :count="count(status.value, modelFilter)"
+                :active="statusFilter === status.value"
+                @click="statusFilter = statusFilter === status.value ? 'all' : status.value"
+              />
+            </UTooltip>
           </div>
           <div
             role="group"
@@ -345,7 +349,7 @@ const statuses = computed(() => [
   { value: 'all' as const, label: '전체', hint: undefined },
   { value: 0 as const, label: 'Available', hint: hasHostProbes ? 'Data 와 Tool 이 모두 Available 인 장비' : undefined },
   ...(rows.value.some(row => toolStatusRank(row) === 1) || statusFilter.value === 1
-    ? [{ value: 1 as const, label: '미확인', hint: 'Data 와 Tool 가운데 아직 점검하지 않은 것이 있는 장비' }]
+    ? [{ value: 1 as const, label: '미확인', hint: 'Offline 은 없지만 Data 나 Tool 점검이 남은 장비' }]
     : []),
   { value: 2 as const, label: 'Offline', hint: hasHostProbes ? 'Data 와 Tool 가운데 하나라도 Offline 인 장비' : undefined }
 ])
