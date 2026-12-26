@@ -41,8 +41,8 @@ const resolveDelta = <K extends string>(
 }
 
 const DELTA_CLASS: Record<RecipeStatusDeltaTone, string> = {
-  ok: 'text-(--sk-ok)',
-  bad: 'text-(--sk-bad)',
+  ok: 'text-(--sk-ok-ink)',
+  bad: 'text-(--sk-bad-ink)',
   neutral: 'text-(--sk-ink)',
   none: 'text-(--sk-ink-muted)'
 }
@@ -76,7 +76,7 @@ export const recipeStatusDeltaCaption = (
 
 export const recipeStatusSummaryValueClass = (
   tone?: RecipeStatusSummaryItem['tone']
-): string => tone === 'danger' ? 'text-(--sk-bad)' : 'text-(--sk-ink)'
+): string => tone === 'danger' ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'
 
 export const resolveRecipeStatusSummaryValue = (
   pending: boolean,

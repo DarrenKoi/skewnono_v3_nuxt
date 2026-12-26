@@ -78,7 +78,7 @@
         <span
           class="inline-flex items-center gap-1 rounded-(--sk-r-chip) px-1.5 py-0.5 text-xs font-semibold"
           :class="isSet
-            ? 'bg-(--sk-accent-soft) text-(--sk-accent)'
+            ? 'bg-(--sk-accent-soft) text-(--sk-brand-ink)'
             : 'bg-(--sk-chip-bg) text-(--sk-ink-muted)'"
         >
           <UIcon
@@ -119,17 +119,17 @@
         <span
           class="rounded-(--sk-r-chip) px-1.5 py-0.5 font-mono text-xs"
           :class="compatibilityKnown
-            ? 'bg-(--sk-ok-soft) text-(--sk-ok)'
+            ? 'bg-(--sk-ok-soft) text-(--sk-ok-ink)'
             : 'bg-(--sk-chip-bg) text-(--sk-ink-muted)'"
           :title="compatibilityKnown ? undefined : '세트 파일을 불러온 뒤 계산됩니다.'"
         >호환 {{ compatibilityKnown ? counts.compatible : '—' }}</span>
         <span
           v-if="counts.excluded > 0"
-          class="rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-1.5 py-0.5 font-mono text-xs text-(--sk-bad)"
+          class="rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-1.5 py-0.5 font-mono text-xs text-(--sk-bad-ink)"
         >제외 {{ counts.excluded }}</span>
         <span
           v-if="analysis.setOverflowCount.value > 0"
-          class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-1.5 py-0.5 font-mono text-xs text-(--sk-warn)"
+          class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-1.5 py-0.5 font-mono text-xs text-(--sk-warn-ink)"
           :title="`세트는 최대 ${TREND_LIMIT}건입니다. 고른 순서의 뒤쪽 ${analysis.setOverflowCount.value}건은 분석에 들어가지 않았습니다.`"
         >상한 초과 {{ analysis.setOverflowCount.value }}</span>
       </div>
@@ -139,7 +139,7 @@
            with no way to ask again. -->
       <div
         v-if="analysis.focusError.value || analysis.setError.value"
-        class="flex items-center justify-between gap-2 rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-2 py-1.5 text-xs text-(--sk-bad)"
+        class="flex items-center justify-between gap-2 rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-2 py-1.5 text-xs text-(--sk-bad-ink)"
       >
         <span>{{ analysis.focusError.value ? '측정을 불러오지 못했습니다.' : '세트 일부를 불러오지 못했습니다.' }}</span>
         <UButton

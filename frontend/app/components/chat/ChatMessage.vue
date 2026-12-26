@@ -173,7 +173,7 @@ const removeFeedback = () => {
   place-items: center;
   border-radius: 0.5rem;
   background: var(--sk-accent-soft);
-  color: var(--sk-accent);
+  color: var(--sk-brand-ink);
   font-size: 1rem;
 }
 
@@ -196,7 +196,7 @@ const removeFeedback = () => {
 }
 
 .sk-chat-prose :deep(a) {
-  color: var(--sk-accent);
+  color: var(--sk-brand-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

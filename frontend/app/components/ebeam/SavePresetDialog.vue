@@ -5,7 +5,7 @@
         <div class="flex items-center gap-2">
           <UIcon
             name="i-lucide-bookmark-plus"
-            class="h-5 w-5 text-(--sk-accent)"
+            class="h-5 w-5 text-(--sk-brand-ink)"
           />
           <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             프리셋으로 저장

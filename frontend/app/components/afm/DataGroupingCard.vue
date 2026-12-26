@@ -25,7 +25,7 @@
     >
       <UIcon
         name="i-lucide-circle-check"
-        class="size-3.5 shrink-0 text-(--sk-ok)"
+        class="size-3.5 shrink-0 text-(--sk-ok-ink)"
       />{{ flash }}
     </p>
 

@@ -162,7 +162,7 @@
                 </td>
                 <td
                   class="px-1.5 py-1.5 text-right font-mono tabular-nums"
-                  :class="s.centered >= 0 ? 'text-(--sk-bad)' : 'text-(--sk-ok)'"
+                  :class="s.centered >= 0 ? 'text-(--sk-bad-ink)' : 'text-(--sk-ok-ink)'"
                 >
                   {{ s.centered >= 0 ? '+' : '' }}{{ s.centered.toFixed(3) }}
                 </td>

@@ -40,7 +40,7 @@
          dedicated error prompt below. -->
     <div
       v-if="error && rows.length"
-      class="flex items-center justify-between gap-3 border-b border-(--sk-border-soft) bg-(--sk-bad)/10 px-3 py-1.5 text-xs text-(--sk-bad)"
+      class="flex items-center justify-between gap-3 border-b border-(--sk-border-soft) bg-(--sk-bad)/10 px-3 py-1.5 text-xs text-(--sk-bad-ink)"
     >
       <span>{{ error }}</span>
       <UButton
@@ -85,9 +85,9 @@
     >
       <UIcon
         name="i-lucide-circle-alert"
-        class="h-5 w-5 text-(--sk-bad)"
+        class="h-5 w-5 text-(--sk-bad-ink)"
       />
-      <p class="text-[12.5px] text-(--sk-bad)">
+      <p class="text-[12.5px] text-(--sk-bad-ink)">
         {{ error }}
       </p>
       <UButton
@@ -175,7 +175,9 @@
                 {{ column.label }}
               </template>
             </th>
-            <th class="px-3 py-1.5" />
+            <th class="px-3 py-1.5">
+              <span class="sr-only">열기</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -246,9 +248,15 @@
               {{ row.timestamp.slice(0, 16).replace('T', ' ') }}
             </td>
             <td class="px-3 py-2 text-right">
-              <UIcon
-                name="i-lucide-arrow-right"
-                class="h-3.5 w-3.5 text-(--sk-ink-subtle)"
+              <UButton
+                v-if="hasMsrIdentity(row)"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                trailing-icon="i-lucide-chevron-right"
+                label="열기"
+                :aria-label="`${row.full_name} 측정 열기`"
+                @click.stop="emit('open', row)"
               />
             </td>
           </tr>

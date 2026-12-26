@@ -123,7 +123,7 @@ const tooltip = computed(() => {
 }
 
 .sk-fresh__cadence {
-  color: var(--sk-accent);
+  color: var(--sk-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

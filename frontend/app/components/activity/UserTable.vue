@@ -179,7 +179,7 @@
                 </div>
                 <div
                   v-else-if="userDetailError"
-                  class="sk-body text-(--sk-bad)"
+                  class="sk-body text-(--sk-bad-ink)"
                 >
                   불러오기 실패: {{ userDetailError }}
                 </div>

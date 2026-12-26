@@ -41,7 +41,7 @@
         </UButton>
         <p
           class="sk-field-label leading-relaxed"
-          :class="{ 'text-(--sk-warn)': stale && fetchedAt }"
+          :class="{ 'text-(--sk-warn-ink)': stale && fetchedAt }"
         >
           {{ status }}
         </p>

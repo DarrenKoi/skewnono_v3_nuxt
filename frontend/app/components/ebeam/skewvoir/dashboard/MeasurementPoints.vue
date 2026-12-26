@@ -67,7 +67,7 @@
                   <UIcon
                     :name="sortIcon(col.key)"
                     class="h-3 w-3"
-                    :class="sortKey === col.key ? 'text-(--sk-brand)' : 'text-(--sk-ink-subtle)'"
+                    :class="sortKey === col.key ? 'text-(--sk-brand-ink)' : 'text-(--sk-ink-subtle)'"
                   />
                 </span>
               </th>
@@ -109,7 +109,7 @@
             <td
               v-if="multiParam"
               class="max-w-32 truncate px-1.5 py-1.5 font-mono"
-              :class="p.param === analysis.activeParam.value ? 'text-(--sk-brand)' : ''"
+              :class="p.param === analysis.activeParam.value ? 'text-(--sk-brand-ink)' : ''"
             >
               {{ p.param }}
             </td>
@@ -438,7 +438,7 @@ const badgeLabel = (kind: SiteKind | 'normal') =>
 
 const badgeClass = (kind: SiteKind | 'normal') =>
   kind === 'abnormal'
-    ? 'bg-(--sk-bad-soft) text-(--sk-bad)'
+    ? 'bg-(--sk-bad-soft) text-(--sk-bad-ink)'
     : kind === 'watch'
       ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
       : 'bg-(--sk-chip-bg) text-(--sk-ink-subtle)'

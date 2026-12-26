@@ -81,7 +81,7 @@
         </form>
         <p
           v-if="formError"
-          class="mt-2 sk-meta text-(--sk-bad)"
+          class="mt-2 sk-meta text-(--sk-bad-ink)"
         >
           {{ formError }}
         </p>

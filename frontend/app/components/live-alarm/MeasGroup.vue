@@ -72,7 +72,7 @@ const elapsed = computed(() =>
 
       <!-- The count is the argument this whole view exists to make, so it is
            the loudest thing in the header. -->
-      <span class="text-lg font-semibold text-(--sk-warn)">{{ group.count }}건</span>
+      <span class="text-lg font-semibold text-(--sk-warn-ink)">{{ group.count }}건</span>
 
       <span class="text-sm text-muted">{{ elapsed }}</span>
       <span class="ml-auto sk-meta">관련 lot {{ group.lotCount }}</span>

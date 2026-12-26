@@ -66,12 +66,12 @@
             <span class="flex items-center gap-2">
               <span
                 class="text-base font-bold"
-                :class="selectedBucket === option.value ? 'text-(--sk-accent)' : 'text-(--sk-ink)'"
+                :class="selectedBucket === option.value ? 'text-(--sk-brand-ink)' : 'text-(--sk-ink)'"
               >{{ option.label }}</span>
               <UIcon
                 v-if="selectedBucket === option.value"
                 name="i-lucide-check"
-                class="h-4 w-4 text-(--sk-accent)"
+                class="h-4 w-4 text-(--sk-brand-ink)"
               />
             </span>
             <!-- 13.5px/1.5 — bucket 설명은 이 페이지에서 유일하게 여러 줄로 읽는
@@ -112,7 +112,7 @@
       >
         <UIcon
           name="i-lucide-triangle-alert"
-          class="mt-0.5 h-4 w-4 flex-none text-(--sk-warn)"
+          class="mt-0.5 h-4 w-4 flex-none text-(--sk-warn-ink)"
         />
         <div class="space-y-2">
           <div v-if="noStepLots.length > 0">

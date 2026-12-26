@@ -19,7 +19,7 @@
       <button
         v-if="flaggedParamCount"
         type="button"
-        class="inline-flex items-center rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-2 py-1 font-mono text-xs font-semibold text-(--sk-bad) transition-colors hover:bg-(--sk-bad-soft-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--sk-focus-ring)"
+        class="inline-flex items-center rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-2 py-1 font-mono text-xs font-semibold text-(--sk-bad-ink) transition-colors hover:bg-(--sk-bad-soft-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--sk-focus-ring)"
         :aria-expanded="open"
         :aria-controls="chipsId"
         @click="open = true"
@@ -61,7 +61,7 @@
         :class="c.parameter === activeParam
           ? 'bg-(--sk-brand) font-semibold text-(--sk-brand-fg)'
           : c.selected
-            ? 'border border-(--sk-brand)/50 bg-(--sk-brand)/15 font-medium text-(--sk-brand)'
+            ? 'border border-(--sk-brand)/50 bg-(--sk-brand)/15 font-medium text-(--sk-brand-ink)'
             : 'border border-(--sk-border) bg-(--sk-surface) text-(--sk-ink-muted) hover:bg-(--sk-chip-bg) hover:text-(--sk-ink)'"
         :aria-pressed="c.selected"
         @click="onChipClick(c.parameter, $event)"
@@ -71,7 +71,7 @@
           class="text-xs tabular-nums"
           :class="c.parameter === activeParam
             ? 'text-(--sk-brand-fg)/80'
-            : c.flagged ? 'font-semibold text-(--sk-bad)' : 'text-(--sk-ink-subtle)'"
+            : c.flagged ? 'font-semibold text-(--sk-bad-ink)' : 'text-(--sk-ink-subtle)'"
         >{{ c.flagged ? `● ${c.flaggedCount}` : `${c.measured}/${c.total}` }}</span>
       </button>
       <span class="font-mono text-xs text-(--sk-ink-subtle)">⌘/Ctrl+클릭 다중 선택</span>

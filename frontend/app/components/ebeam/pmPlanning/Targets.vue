@@ -16,7 +16,7 @@
       <span
         v-if="target?.rows.length"
         class="sk-badge"
-        :class="offCount ? 'bg-(--sk-bad-soft) text-(--sk-bad)' : 'bg-(--sk-ok-soft) text-(--sk-ink)'"
+        :class="offCount ? 'bg-(--sk-bad-soft) text-(--sk-bad-ink)' : 'bg-(--sk-ok-soft) text-(--sk-ink)'"
       >{{ offCount ? `조정 필요 ${offCount}개` : '전 항목 허용 오차 이내' }}</span>
     </div>
 
@@ -115,7 +115,7 @@
                    the row exists to explain this one number. -->
               <td
                 class="px-3 py-2 text-right font-mono font-semibold tabular-nums"
-                :class="row.withinTolerance ? 'text-(--sk-ink)' : 'text-(--sk-bad)'"
+                :class="row.withinTolerance ? 'text-(--sk-ink)' : 'text-(--sk-bad-ink)'"
               >
                 {{ formatSignedNm(row.deltaNm) }}
               </td>
@@ -123,7 +123,7 @@
                 <UIcon
                   :name="row.withinTolerance ? 'i-lucide-check' : 'i-lucide-move-down-right'"
                   class="mr-1 inline-block h-3.5 w-3.5 align-[-2px]"
-                  :class="row.withinTolerance ? 'text-(--sk-ok)' : 'text-(--sk-bad)'"
+                  :class="row.withinTolerance ? 'text-(--sk-ok-ink)' : 'text-(--sk-bad-ink)'"
                 />±{{ row.toleranceNm.toFixed(3) }}
               </td>
             </tr>

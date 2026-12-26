@@ -21,7 +21,7 @@
       class="dashboard-surface rounded-(--sk-r-card) px-4 py-6 text-center"
       role="alert"
     >
-      <p class="sk-body text-(--sk-bad)">
+      <p class="sk-body text-(--sk-bad-ink)">
         디바이스 통계를 불러오지 못했습니다. ({{ loadError }})
       </p>
       <UButton
@@ -46,12 +46,12 @@
           <div class="flex items-center gap-2">
             <span
               v-if="catalogError"
-              class="sk-meta text-(--sk-warn)"
+              class="sk-meta text-(--sk-warn-ink)"
               role="status"
             >디바이스 카탈로그를 읽지 못해 카테고리 · Tech · 설명이 비어 있습니다.</span>
             <span
               v-if="hasActiveFilters"
-              class="inline-flex h-[30px] items-center rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-sm font-semibold tabular-nums text-(--sk-accent)"
+              class="inline-flex h-[30px] items-center rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-sm font-semibold tabular-nums text-(--sk-brand-ink)"
             >
               {{ filteredDevices.length.toLocaleString() }} / {{ devices.length.toLocaleString() }}
             </span>

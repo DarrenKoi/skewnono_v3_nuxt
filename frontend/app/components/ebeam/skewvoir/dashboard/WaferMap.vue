@@ -58,8 +58,8 @@
           :unit="analysis.activeUnit.value"
         />
         <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[11px] text-(--sk-ink-muted)">
-          <span class="inline-flex items-center gap-1"><span class="text-(--sk-bad)">✕</span>측정 실패</span>
-          <span class="inline-flex items-center gap-1"><span class="text-(--sk-bad)">◎</span>이상</span>
+          <span class="inline-flex items-center gap-1"><span class="text-(--sk-bad-ink)">✕</span>측정 실패</span>
+          <span class="inline-flex items-center gap-1"><span class="text-(--sk-bad-ink)">◎</span>이상</span>
         </div>
       </div>
     </template>

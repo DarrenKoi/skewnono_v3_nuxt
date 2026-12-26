@@ -49,14 +49,14 @@
           <span
             class="rounded-(--sk-r-chip) px-1.5 py-0.5 font-mono text-xs font-semibold"
             :class="item.mode === 'time-series'
-              ? 'bg-(--sk-brand-soft) text-(--sk-brand)'
+              ? 'bg-(--sk-brand-soft) text-(--sk-brand-ink)'
               : 'bg-(--sk-chip-bg) text-(--sk-chip-text)'"
           >
             {{ item.mode === 'time-series' ? `Time-Series · ${item.measurements.length}` : '단일' }}
           </span>
           <button
             type="button"
-            class="rounded p-0.5 text-(--sk-ink-subtle) opacity-0 transition group-hover:opacity-100 hover:bg-(--sk-bad)/10 hover:text-(--sk-bad)"
+            class="rounded p-0.5 text-(--sk-ink-subtle) opacity-0 transition group-hover:opacity-100 hover:bg-(--sk-bad)/10 hover:text-(--sk-bad-ink)"
             aria-label="최근 항목 삭제"
             @click.stop="emit('remove', item.id)"
           >

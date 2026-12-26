@@ -29,7 +29,7 @@
           {{ cellLabel(lead.cell) }} 셀에서 {{ labelFor(lead.blocker.b) }} 와
           <strong
             class="font-mono"
-            :class="lead.exceeds ? 'text-(--sk-bad)' : 'text-(--sk-ink)'"
+            :class="lead.exceeds ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'"
           >{{ lead.blocker.skewNm.toFixed(3) }} nm</strong>
           <template v-if="lead.exceeds">
             — 허용 오차 {{ lead.thresholdNm.toFixed(3) }} nm를 초과합니다.
@@ -77,7 +77,7 @@
         <span
           v-for="t in rest"
           :key="t.eqp_id"
-          class="sk-badge bg-(--sk-bad-soft) text-(--sk-bad)"
+          class="sk-badge bg-(--sk-bad-soft) text-(--sk-bad-ink)"
           :title="pairTitle(t)"
         >{{ labelFor(t.eqp_id) }}</span>
       </div>

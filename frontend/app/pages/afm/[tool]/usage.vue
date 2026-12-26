@@ -65,7 +65,7 @@
             <span class="sk-label">{{ tile.label }}</span>
             <span
               class="font-mono text-xl font-semibold tracking-tight tabular-nums"
-              :class="tile.warn ? 'text-(--sk-warn)' : 'text-(--sk-ink)'"
+              :class="tile.warn ? 'text-(--sk-warn-ink)' : 'text-(--sk-ink)'"
             >{{ tile.value }}</span>
             <span class="truncate sk-meta">{{ tile.meta }}</span>
           </div>
@@ -215,13 +215,13 @@
                   </td>
                   <td
                     class="px-3 py-1.5 text-right sk-value-num"
-                    :class="item.notCompleted ? 'font-semibold text-(--sk-warn)' : ''"
+                    :class="item.notCompleted ? 'font-semibold text-(--sk-warn-ink)' : ''"
                   >
                     {{ item.notCompleted ?? '–' }}
                   </td>
                   <td
                     class="px-3 py-1.5 text-right sk-value-num"
-                    :class="item.invalid ? 'font-semibold text-(--sk-bad)' : ''"
+                    :class="item.invalid ? 'font-semibold text-(--sk-bad-ink)' : ''"
                   >
                     {{ item.invalid ?? '–' }}
                   </td>

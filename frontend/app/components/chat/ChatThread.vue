@@ -200,7 +200,7 @@ const examples = [
   place-items: center;
   border-radius: 0.875rem;
   background: var(--sk-accent-soft);
-  color: var(--sk-accent);
+  color: var(--sk-brand-ink);
   font-size: 1.5rem;
   margin-bottom: 1rem;
 }
@@ -286,7 +286,7 @@ const examples = [
 .sk-chat-error {
   border: 1px solid var(--sk-bad-border);
   background: var(--sk-bad-soft);
-  color: var(--sk-bad);
+  color: var(--sk-bad-ink);
   border-radius: var(--sk-r-card, 0.625rem);
   padding: 0.75rem 0.875rem;
   font-size: 0.875rem;

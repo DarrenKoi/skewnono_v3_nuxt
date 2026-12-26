@@ -1,7 +1,7 @@
 <template>
   <p
     v-if="isMock"
-    class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-3 py-2 text-(--sk-warn) sk-meta"
+    class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-3 py-2 text-(--sk-warn-ink) sk-meta"
   >
     <span class="font-semibold">데모 데이터</span> —
     <template v-if="quality">

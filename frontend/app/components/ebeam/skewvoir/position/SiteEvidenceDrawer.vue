@@ -42,7 +42,7 @@
             </dt>
             <dd
               class="mt-0.5 font-mono text-sm font-semibold"
-              :class="site.centered >= 0 ? 'text-(--sk-bad)' : 'text-(--sk-ok)'"
+              :class="site.centered >= 0 ? 'text-(--sk-bad-ink)' : 'text-(--sk-ok-ink)'"
             >
               {{ site.centered >= 0 ? '+' : '' }}{{ site.centered.toFixed(3) }}
             </dd>

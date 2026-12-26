@@ -1025,7 +1025,7 @@ const openMeasHist = (row: RecipeSearchResult) => {
                 @click="applyRecentSearch(entry)"
               >
                 <span
-                  class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-(--sk-brand)/10 font-mono text-xs font-semibold tabular-nums text-(--sk-brand)"
+                  class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-(--sk-brand)/10 font-mono text-xs font-semibold tabular-nums text-(--sk-brand-ink)"
                 >{{ index + 1 }}</span>
                 <span class="truncate font-mono text-xs font-semibold text-(--sk-ink)">{{ entry.term }}</span>
                 <span
@@ -1035,7 +1035,7 @@ const openMeasHist = (row: RecipeSearchResult) => {
               </button>
               <button
                 type="button"
-                class="shrink-0 rounded p-0.5 text-(--sk-ink-subtle) opacity-60 transition hover:bg-(--sk-bad)/10 hover:text-(--sk-bad) group-hover:opacity-100"
+                class="shrink-0 rounded p-0.5 text-(--sk-ink-subtle) opacity-60 transition hover:bg-(--sk-bad)/10 hover:text-(--sk-bad-ink) group-hover:opacity-100"
                 :aria-label="`${entry.term} 최근 검색어 삭제`"
                 @click.stop="removeRecentSearch(entry)"
               >

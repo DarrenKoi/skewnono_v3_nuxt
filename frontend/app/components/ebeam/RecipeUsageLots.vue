@@ -10,7 +10,7 @@
     <template #body>
       <p
         v-if="error"
-        class="sk-body text-(--sk-bad)"
+        class="sk-body text-(--sk-bad-ink)"
       >
         Lot 목록을 불러오지 못했습니다.
       </p>

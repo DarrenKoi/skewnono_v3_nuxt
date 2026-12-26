@@ -18,7 +18,7 @@
         <span
           v-for="t in primary.tools"
           :key="t"
-          class="inline-flex h-[26px] items-center rounded-[var(--sk-r-sidebar)] bg-(--sk-ok-soft) px-2.5 font-mono text-sm font-semibold text-(--sk-ok)"
+          class="inline-flex h-[26px] items-center rounded-[var(--sk-r-sidebar)] bg-(--sk-ok-soft) px-2.5 font-mono text-sm font-semibold text-(--sk-ok-ink)"
         >{{ labelFor(t) }}</span>
       </div>
 
@@ -62,7 +62,7 @@
 
     <p
       v-else
-      class="mt-2 sk-body text-(--sk-bad)"
+      class="mt-2 sk-body text-(--sk-bad-ink)"
     >
       현재 허용 오차를 모든 비교 셀에서 만족하는 장비 그룹이 없습니다.
     </p>
@@ -86,10 +86,10 @@ const labelFor = (eqp: string) => labels.value.labelFor(eqp)
 const confColor = computed(() => {
   if (!props.primary) return 'var(--sk-ink)'
   return props.primary.confidence === 'High'
-    ? 'var(--sk-ok)'
+    ? 'var(--sk-ok-ink)'
     : props.primary.confidence === 'Low'
-      ? 'var(--sk-bad)'
-      : 'var(--sk-warn)'
+      ? 'var(--sk-bad-ink)'
+      : 'var(--sk-warn-ink)'
 })
 
 // "N=3 그룹 2개" rather than every runner-up spelled out: this line sits in a

@@ -23,7 +23,7 @@
           <span
             class="sk-badge ring-1 ring-inset"
             :class="param.role === 'mother'
-              ? 'bg-(--sk-accent-tint) text-(--sk-accent) ring-(--sk-accent-border)'
+              ? 'bg-(--sk-accent-tint) text-(--sk-brand-ink) ring-(--sk-accent-border)'
               : 'bg-(--sk-muted-surface) text-(--sk-ink-muted) ring-(--sk-border)'"
           >{{ param.role }}</span>
         </span>
@@ -37,7 +37,7 @@
                하지 않아도 됩니다. 행 tint 와 같은 --sk-bad 입니다. -->
           <span
             v-if="param.over_by"
-            class="font-mono font-semibold text-(--sk-bad)"
+            class="font-mono font-semibold text-(--sk-bad-ink)"
           >+{{ param.over_by }}</span>
         </span>
         <!-- cap 출처. 룰 판정 행에만 있어서, 없는 목록(outlier)에서는 열 자체를

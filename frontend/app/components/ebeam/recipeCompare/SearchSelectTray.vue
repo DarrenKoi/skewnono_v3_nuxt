@@ -27,7 +27,7 @@ const emit = defineEmits<{
         <p class="flex items-center gap-1.5 sk-title">
           <UIcon
             name="i-lucide-shopping-basket"
-            class="h-4 w-4 text-(--sk-brand)"
+            class="h-4 w-4 text-(--sk-brand-ink)"
           />
           작업 세트
         </p>

@@ -57,7 +57,7 @@
         >
           <span
             class="text-2xl font-semibold leading-tight tabular-nums"
-            :class="kpi.bad ? 'text-(--sk-bad)' : 'text-(--sk-ink)'"
+            :class="kpi.bad ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'"
           >{{ kpi.value }}</span>
           <span class="mt-0.5 sk-meta font-semibold">
             {{ kpi.label }}

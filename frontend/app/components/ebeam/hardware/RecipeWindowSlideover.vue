@@ -15,7 +15,7 @@
       </div>
       <div
         v-else-if="error"
-        class="sk-body text-(--sk-bad)"
+        class="sk-body text-(--sk-bad-ink)"
       >
         측정 이력 요청 실패: {{ error.message }}
       </div>
@@ -35,12 +35,12 @@
             v-for="chip in failureChips"
             :key="chip.label"
             class="rounded px-2 py-1"
-            :class="chip.count ? 'bg-(--sk-bad-soft) text-(--sk-bad)' : 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'"
+            :class="chip.count ? 'bg-(--sk-bad-soft) text-(--sk-bad-ink)' : 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'"
           >{{ chip.label }} <b>{{ chip.count }}</b></span>
         </div>
         <p
           v-if="capped"
-          class="sk-body text-(--sk-warn)"
+          class="sk-body text-(--sk-warn-ink)"
         >
           측정이 너무 많아 일부만 표시합니다. 시각이 이른 순으로 잘렸습니다.
         </p>
@@ -100,19 +100,19 @@
                 </td>
                 <td
                   class="px-3 py-2"
-                  :class="item.flags.includes('align') ? 'font-bold text-(--sk-bad)' : ''"
+                  :class="item.flags.includes('align') ? 'font-bold text-(--sk-bad-ink)' : ''"
                 >
                   {{ item.row.align_fail }}
                 </td>
                 <td
                   class="px-3 py-2 text-right sk-value-num"
-                  :class="item.flags.includes('images') ? 'font-bold text-(--sk-bad)' : ''"
+                  :class="item.flags.includes('images') ? 'font-bold text-(--sk-bad-ink)' : ''"
                 >
                   {{ item.row.fail_images }}/{{ item.row.total_images }} ({{ item.row.fail_ratio.toFixed(1) }}%)
                 </td>
                 <td
                   class="px-3 py-2"
-                  :class="item.flags.includes('msr') ? 'font-bold text-(--sk-bad)' : ''"
+                  :class="item.flags.includes('msr') ? 'font-bold text-(--sk-bad-ink)' : ''"
                 >
                   {{ item.row.msr_check === 'Yes' ? '있음' : '없음' }}
                 </td>

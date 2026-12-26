@@ -67,7 +67,7 @@
           >{{ formatSignedNm(deviations[item]!) }}</span>
           <span
             v-else-if="isAnswered(item)"
-            class="ml-auto sk-signal-badge bg-(--sk-bad-soft) text-(--sk-bad)"
+            class="ml-auto sk-signal-badge bg-(--sk-bad-soft) text-(--sk-bad-ink)"
           >측정 없음</span>
         </template>
 
@@ -120,7 +120,7 @@
       </span>
       <span
         v-if="selected.length < 2"
-        class="text-xs text-(--sk-bad)"
+        class="text-xs text-(--sk-bad-ink)"
       >
         비교하려면 2대 이상이어야 합니다.
       </span>

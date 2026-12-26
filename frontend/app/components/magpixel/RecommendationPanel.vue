@@ -17,9 +17,9 @@ const recFovNm = computed(() => props.rec.mag === null ? null : fovNm(props.rec.
 /** 판정 색은 세 계열(--sk-ok/warn/bad)에서만 나온다 — emerald/amber/red 원색은
  *  따뜻한 캔버스에서 튀고 다크 모드에서 대비가 무너진다 (DESIGN.md §Semantic). */
 const TONE = {
-  ok: { soft: 'bg-(--sk-ok-soft)', text: 'text-(--sk-ok)', border: 'border-(--sk-ok-border)' },
-  warn: { soft: 'bg-(--sk-warn-soft)', text: 'text-(--sk-warn)', border: 'border-(--sk-warn-border)' },
-  error: { soft: 'bg-(--sk-bad-soft)', text: 'text-(--sk-bad)', border: 'border-(--sk-bad-border)' }
+  ok: { soft: 'bg-(--sk-ok-soft)', text: 'text-(--sk-ok-ink)', border: 'border-(--sk-ok-border)' },
+  warn: { soft: 'bg-(--sk-warn-soft)', text: 'text-(--sk-warn-ink)', border: 'border-(--sk-warn-border)' },
+  error: { soft: 'bg-(--sk-bad-soft)', text: 'text-(--sk-bad-ink)', border: 'border-(--sk-bad-border)' }
 } as const
 
 const tone = computed(() => TONE[guidance.value.tone])

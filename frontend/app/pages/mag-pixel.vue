@@ -328,7 +328,7 @@ const calcInput = computed<CalcInput>(() => ({
             <div class="border-t border-(--sk-border-soft) pt-3.5">
               <div class="mb-2.5 flex items-center gap-1.5">
                 <span class="sk-label">기준 px/CD</span>
-                <span class="inline-flex items-center rounded-[var(--sk-r-chip)] bg-(--sk-warn-soft) px-1.5 py-px text-xs font-semibold text-(--sk-warn)">잠정</span>
+                <span class="inline-flex items-center rounded-[var(--sk-r-chip)] bg-(--sk-warn-soft) px-1.5 py-px text-xs font-semibold text-(--sk-warn-ink)">잠정</span>
                 <UTooltip text="CD 하나 폭에 픽셀이 최소 몇 개는 얹혀야 하는지 — 측정을 신뢰할 수 있다고 볼 합격선입니다.">
                   <UIcon
                     name="i-lucide-circle-help"
@@ -353,28 +353,28 @@ const calcInput = computed<CalcInput>(() => ({
               />
               <div class="mt-1 flex justify-between font-mono text-xs text-(--sk-ink-subtle)">
                 <span>4</span>
-                <span class="font-semibold text-(--sk-ok)">통상 6–10</span>
+                <span class="font-semibold text-(--sk-ok-ink)">통상 6–10</span>
                 <span>20</span>
               </div>
               <p class="mt-2 sk-meta leading-relaxed">
                 CD 하나 폭에 픽셀이 최소 몇 개는 얹혀야 측정을 신뢰할 수 있다고 볼지,
                 그 합격선입니다. 아래 표에서 이 값을 넘긴 조합만
-                <span class="font-semibold text-(--sk-ok)">●</span>,
-                미달은 <span class="font-semibold text-(--sk-bad)">✗</span>입니다.
+                <span class="font-semibold text-(--sk-ok-ink)">●</span>,
+                미달은 <span class="font-semibold text-(--sk-bad-ink)">✗</span>입니다.
               </p>
             </div>
           </div>
 
           <p
             v-if="patternError"
-            class="mt-3 rounded-[var(--sk-r-sidebar)] border border-(--sk-bad-border) bg-(--sk-bad-soft) px-3 py-2 text-xs text-(--sk-bad)"
+            class="mt-3 rounded-[var(--sk-r-sidebar)] border border-(--sk-bad-border) bg-(--sk-bad-soft) px-3 py-2 text-xs text-(--sk-bad-ink)"
           >
             {{ patternError }}
           </p>
 
           <p
             v-else-if="pitchError"
-            class="mt-3 rounded-[var(--sk-r-sidebar)] border border-(--sk-bad-border) bg-(--sk-bad-soft) px-3 py-2 text-xs text-(--sk-bad)"
+            class="mt-3 rounded-[var(--sk-r-sidebar)] border border-(--sk-bad-border) bg-(--sk-bad-soft) px-3 py-2 text-xs text-(--sk-bad-ink)"
           >
             {{ pitchError }}
           </p>

@@ -108,15 +108,16 @@ defineEmits<{ (e: 'click', payload: MouseEvent): void }>()
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--sk-muted-surface);
-  color: var(--sk-ink-subtle);
+  color: var(--sk-ink-muted);
   font-variant-numeric: tabular-nums;
 }
 /* The BRAND fill only. `--sk-brand` is dark in both themes, so its count keeps
    a near-white foreground that must NOT invert — which is exactly why this
-   cannot be folded into the shared rule below. */
+   cannot be folded into the shared rule below. The badge darkens the fill
+   instead of lightening it: a white tint left the number at about 3:1. */
 .sk-chip--active.sk-chip--brand .sk-chip__count {
-  background: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 237, 223, 0.95);
+  background: rgb(0 0 0 / 0.16);
+  color: var(--sk-brand-fg);
 }
 
 /* The INK fill inverts with the theme (near-black in light, cream in dark), so

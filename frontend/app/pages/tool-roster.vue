@@ -301,13 +301,13 @@ interface StatusMessageContent {
 const statusMessages = computed<Record<'error' | 'empty', StatusMessageContent>>(() => ({
   error: {
     icon: 'i-lucide-triangle-alert',
-    iconClass: 'text-(--sk-bad)',
+    iconClass: 'text-(--sk-bad-ink)',
     title: '명부를 불러오지 못했습니다.',
     description: error.value?.message
   },
   empty: {
     icon: 'i-lucide-check',
-    iconClass: 'text-(--sk-ok)',
+    iconClass: 'text-(--sk-ok-ink)',
     title: '명부의 모든 장비가 연결되어 있습니다.'
   }
 }))

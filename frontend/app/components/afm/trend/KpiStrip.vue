@@ -9,7 +9,7 @@
       <span class="sk-label">{{ k.label }}</span>
       <span
         class="font-mono text-xl font-semibold tracking-tight tabular-nums"
-        :class="k.alert ? 'text-(--sk-brand)' : 'text-(--sk-ink)'"
+        :class="k.alert ? 'text-(--sk-brand-ink)' : 'text-(--sk-ink)'"
       >{{ k.value }}</span>
       <span class="truncate sk-meta">{{ k.sub }}</span>
     </div>

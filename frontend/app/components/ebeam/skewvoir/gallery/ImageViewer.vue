@@ -170,7 +170,7 @@
 
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1.5 rounded-(--sk-r-nav) border border-(--sk-accent)/40 bg-(--sk-accent)/10 px-3 py-1.5 font-mono text-xs font-medium text-(--sk-accent) transition-colors hover:bg-(--sk-accent)/20"
+          class="inline-flex items-center justify-center gap-1.5 rounded-(--sk-r-nav) border border-(--sk-accent)/40 bg-(--sk-accent)/10 px-3 py-1.5 font-mono text-xs font-medium text-(--sk-brand-ink) transition-colors hover:bg-(--sk-accent)/20"
           @click="emit('moveToSite', entry.chip)"
         >
           <UIcon

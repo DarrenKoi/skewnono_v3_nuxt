@@ -203,7 +203,7 @@
             <button
               v-else-if="row.outlier_count > 0"
               type="button"
-              class="inline-flex h-8 min-w-13 items-center justify-center gap-1 rounded-lg bg-(--sk-bad-soft) px-2.5 font-mono text-base font-bold tabular-nums text-(--sk-bad) transition-colors hover:bg-(--sk-bad-soft-hover)"
+              class="inline-flex h-8 min-w-13 items-center justify-center gap-1 rounded-lg bg-(--sk-bad-soft) px-2.5 font-mono text-base font-bold tabular-nums text-(--sk-bad-ink) transition-colors hover:bg-(--sk-bad-soft-hover)"
               :aria-label="`${row.lot_cd} 중앙값 초과 파라미터 ${row.outlier_count}건 자세히`"
               @click.stop="emit('open-outliers', row.lot_cd)"
             >
@@ -351,7 +351,7 @@
             :aria-label="`${row.original.lot_cd} 중앙값 초과 파라미터 ${row.original.outlier_count}건 자세히`"
             @click.stop="emit('open-outliers', row.original.lot_cd)"
           >
-            <span :class="[countPill, 'bg-(--sk-bad-soft) text-(--sk-bad)']">
+            <span :class="[countPill, 'bg-(--sk-bad-soft) text-(--sk-bad-ink)']">
               {{ row.original.outlier_count }}
             </span>
             <UIcon

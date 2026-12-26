@@ -12,7 +12,7 @@
       <span
         v-if="!compact && label"
         class="text-xs font-medium"
-        :style="{ color: colorVar }"
+        :style="{ color: inkVar }"
       >{{ label }}</span>
     </span>
   </UTooltip>
@@ -53,5 +53,11 @@ const colorVar = computed(() =>
   status.value === 'insufficient'
     ? 'var(--sk-ink-subtle)'
     : severity.value === 'abnormal' ? 'var(--sk-bad)' : severity.value === 'watch' ? 'var(--sk-warn)' : 'transparent'
+)
+// The dot is a mark and the label is text, so they take different tokens.
+const inkVar = computed(() =>
+  status.value === 'insufficient'
+    ? 'var(--sk-ink-muted)'
+    : severity.value === 'abnormal' ? 'var(--sk-bad-ink)' : 'var(--sk-warn-ink)'
 )
 </script>

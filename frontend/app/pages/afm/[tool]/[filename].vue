@@ -47,7 +47,7 @@
     />
     <p
       v-else-if="!payload"
-      class="dashboard-surface rounded-(--sk-r-card) px-4 py-12 text-center text-sm text-(--sk-bad)"
+      class="dashboard-surface rounded-(--sk-r-card) px-4 py-12 text-center text-sm text-(--sk-bad-ink)"
     >
       측정 상세 정보를 불러오지 못했습니다.
     </p>

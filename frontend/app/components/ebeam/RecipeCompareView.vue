@@ -57,7 +57,7 @@
         class="rounded-2xl border border-(--sk-warn-border) bg-(--sk-warn-soft) px-4 py-3"
         role="status"
       >
-        <p class="flex items-center gap-1.5 sk-body text-(--sk-warn)">
+        <p class="flex items-center gap-1.5 sk-body text-(--sk-warn-ink)">
           <UIcon
             name="i-lucide-triangle-alert"
             class="h-4 w-4 shrink-0"

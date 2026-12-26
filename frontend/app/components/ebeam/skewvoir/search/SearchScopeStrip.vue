@@ -21,11 +21,11 @@
               일반 키워드는 장비, Recipe, Lot, MSR 전체에서 찾습니다. 정확한 범위를 지정하려면 아래 접두어를 사용하세요.
             </p>
             <div class="mt-2 grid grid-cols-[62px_1fr] gap-x-2 gap-y-1 font-mono text-xs">
-              <span class="text-(--sk-brand)">eq:</span><span>장비 ID</span>
-              <span class="text-(--sk-brand)">recipe:</span><span>Recipe 이름</span>
-              <span class="text-(--sk-brand)">lot:</span><span>Lot ID</span>
-              <span class="text-(--sk-brand)">msr:</span><span>측정 ID</span>
-              <span class="text-(--sk-brand)">date:</span><span>YYYY-MM-DD</span>
+              <span class="text-(--sk-brand-ink)">eq:</span><span>장비 ID</span>
+              <span class="text-(--sk-brand-ink)">recipe:</span><span>Recipe 이름</span>
+              <span class="text-(--sk-brand-ink)">lot:</span><span>Lot ID</span>
+              <span class="text-(--sk-brand-ink)">msr:</span><span>측정 ID</span>
+              <span class="text-(--sk-brand-ink)">date:</span><span>YYYY-MM-DD</span>
             </div>
           </div>
         </template>

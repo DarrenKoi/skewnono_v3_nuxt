@@ -9,7 +9,7 @@
     <template #body>
       <p
         v-if="error"
-        class="sk-body text-(--sk-bad)"
+        class="sk-body text-(--sk-bad-ink)"
       >
         Recipe 사용 이력을 불러오지 못했습니다.
       </p>

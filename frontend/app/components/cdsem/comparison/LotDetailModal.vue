@@ -34,7 +34,7 @@
                 :inferred="row.stage_inferred"
                 large
               />
-              <span class="sk-badge sk-badge-lg bg-(--sk-accent-tint) text-(--sk-accent) ring-1 ring-(--sk-accent-border) ring-inset">{{ bucket }}</span>
+              <span class="sk-badge sk-badge-lg bg-(--sk-accent-tint) text-(--sk-brand-ink) ring-1 ring-(--sk-accent-border) ring-inset">{{ bucket }}</span>
             </div>
 
             <p class="mt-1.5 sk-card-desc">
@@ -72,7 +72,7 @@
                 class="sk-field-label"
               >
                 {{ text.outlierCount }}
-                <span class="sk-field-value font-semibold text-(--sk-bad)">{{ outlier.outlier_count }}</span>
+                <span class="sk-field-value font-semibold text-(--sk-bad-ink)">{{ outlier.outlier_count }}</span>
               </span>
               <span
                 v-if="outlier && outlier.median > 0"

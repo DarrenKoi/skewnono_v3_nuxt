@@ -49,7 +49,7 @@
       <span>{{ block }} · {{ column }} · 포인트 {{ matrix.points.length }}{{ recipe ? ` · ${recipe}만` : '' }}</span>
       <span>— 다른 측정</span>
       <span class="text-(--sk-ink)">— 선택한 측정</span>
-      <span class="text-(--sk-brand)">┄ 기준 ({{ baselineLabel }})</span>
+      <span><span :style="{ color: OUT }">┄</span> 기준 ({{ baselineLabel }})</span>
       <span>{{ selectedRow ? `선택: ${selectedRow.entry.lot}·${selectedRow.entry.slot} ${shortTime(selectedRow.entry.time)}` : '선택한 측정에 이 블록이 없습니다' }}</span>
     </p>
   </AfmCard>

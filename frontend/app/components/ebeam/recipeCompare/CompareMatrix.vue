@@ -3,7 +3,7 @@
     <!-- IDP block -->
     <div class="overflow-x-auto rounded-lg border border-zinc-200/70 dark:border-zinc-800/70">
       <table class="w-full border-collapse font-mono text-xs">
-        <caption class="px-2.5 py-1.5 text-left sk-label text-(--sk-brand)">
+        <caption class="px-2.5 py-1.5 text-left sk-label text-(--sk-brand-ink)">
           IDP · 파라미터 단위
         </caption>
         <tbody>

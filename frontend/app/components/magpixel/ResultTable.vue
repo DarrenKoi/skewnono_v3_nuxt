@@ -72,10 +72,10 @@ const pxPerCdMark = (row: MagPixelRow, pixels: number) => {
 
 const pxPerCdClass = (row: MagPixelRow, pixels: number) => {
   if (!fovFits(row)) return 'text-(--sk-ink-muted) opacity-50'
-  if (verdictOf(row.mag, pixels) === 'under-pixel') return 'text-(--sk-bad)'
+  if (verdictOf(row.mag, pixels) === 'under-pixel') return 'text-(--sk-bad-ink)'
   return isRecommended(row.mag, pixels)
-    ? 'text-(--sk-ok) font-bold'
-    : 'text-(--sk-ok)'
+    ? 'text-(--sk-ok-ink) font-bold'
+    : 'text-(--sk-ok-ink)'
 }
 </script>
 
@@ -137,7 +137,7 @@ const pxPerCdClass = (row: MagPixelRow, pixels: number) => {
           </td>
           <td
             class="whitespace-nowrap px-2 py-1 text-right"
-            :class="fovFits(row) ? 'text-(--sk-ink)' : 'text-(--sk-bad)'"
+            :class="fovFits(row) ? 'text-(--sk-ink)' : 'text-(--sk-bad-ink)'"
           >
             {{ Math.round(row.fovNm).toLocaleString() }}
             <span

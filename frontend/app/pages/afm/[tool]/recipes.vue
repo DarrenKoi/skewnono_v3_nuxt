@@ -191,7 +191,7 @@
                   </td>
                   <td
                     class="px-2.5 py-2 text-right whitespace-nowrap sk-value-num"
-                    :class="r.failed ? 'font-semibold text-(--sk-warn)' : ''"
+                    :class="r.failed ? 'font-semibold text-(--sk-warn-ink)' : ''"
                   >
                     {{ failedLabel(r) }}
                   </td>
@@ -309,13 +309,13 @@
                       </td>
                       <td
                         class="px-2.5 py-1.5 text-right sk-value-num"
-                        :class="row.not_completed_count ? 'font-semibold text-(--sk-warn)' : ''"
+                        :class="row.not_completed_count ? 'font-semibold text-(--sk-warn-ink)' : ''"
                       >
                         {{ row.not_completed_count ?? '–' }}
                       </td>
                       <td
                         class="px-2.5 py-1.5 text-right sk-value-num"
-                        :class="row.invalid_count ? 'font-semibold text-(--sk-bad)' : ''"
+                        :class="row.invalid_count ? 'font-semibold text-(--sk-bad-ink)' : ''"
                       >
                         {{ row.invalid_count ?? '–' }}
                       </td>

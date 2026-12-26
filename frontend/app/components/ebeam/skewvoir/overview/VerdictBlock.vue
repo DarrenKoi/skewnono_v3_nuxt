@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-(--sk-border-soft) px-4 py-2.5">
       <span
         class="shrink-0 gap-1.5 sk-signal-badge"
-        :class="verdict.tone === 'attention' ? 'bg-(--sk-warn-soft) text-(--sk-warn)' : 'bg-(--sk-ok-soft) text-(--sk-ok)'"
+        :class="verdict.tone === 'attention' ? 'bg-(--sk-warn-soft) text-(--sk-warn-ink)' : 'bg-(--sk-ok-soft) text-(--sk-ok-ink)'"
       >
         <span
           class="h-1.5 w-1.5 rounded-full"
@@ -24,7 +24,7 @@
           :key="i"
           :class="{
             'font-mono tabular-nums': seg.kind === 'num',
-            'text-(--sk-bad)': seg.kind === 'bad'
+            'text-(--sk-bad-ink)': seg.kind === 'bad'
           }"
         >{{ seg.text }}</span>
       </p>
@@ -80,7 +80,7 @@
           </span>
           <span
             v-if="cov.failed > 0"
-            class="font-mono text-xs font-bold tabular-nums text-(--sk-bad)"
+            class="font-mono text-xs font-bold tabular-nums text-(--sk-bad-ink)"
           >실패 {{ cov.failed }}</span>
           <span class="flex items-baseline gap-1">
             <span class="sk-label">Align</span>
@@ -108,7 +108,7 @@
             <span
               v-if="c.value"
               class="sk-value-num"
-              :class="c.bad ? 'text-(--sk-bad)' : ''"
+              :class="c.bad ? 'text-(--sk-bad-ink)' : ''"
             >{{ c.value }}</span>
           </template>
         </p>
@@ -163,7 +163,7 @@
           <span
             v-if="ov.status === 'evaluated'"
             class="font-mono text-xl font-bold tabular-nums"
-            :class="ov.outlierCount > 0 ? 'text-(--sk-bad)' : 'text-(--sk-ink)'"
+            :class="ov.outlierCount > 0 ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'"
           >{{ ov.outlierCount }}</span>
           <span
             v-else
@@ -172,7 +172,7 @@
           <span
             v-if="clustering.verdict"
             class="font-mono text-xs font-bold"
-            :class="clustering.verdict === 'clustered' ? 'text-(--sk-bad)' : 'text-(--sk-ink)'"
+            :class="clustering.verdict === 'clustered' ? 'text-(--sk-bad-ink)' : 'text-(--sk-ink)'"
           >{{ clustering.verdict === 'clustered' ? '군집' : '분산' }}</span>
           <!-- The clustering pool is named before its counts are shown. The big
                number beside it is 이상 site alone, so an unlabelled sector list
@@ -228,7 +228,7 @@
           <span class="sk-label">해당 원인</span>
           <span
             class="sk-value-num"
-            :class="breakdown.failedCount > 0 ? 'font-bold text-(--sk-bad)' : ''"
+            :class="breakdown.failedCount > 0 ? 'font-bold text-(--sk-bad-ink)' : ''"
           >{{ breakdown.failedCount }}</span>
           <span class="sk-label">/ 4</span>
           <template v-if="breakdown.unknownCount > 0">
@@ -246,7 +246,7 @@
             <span class="sk-label">{{ r.label }}</span>
             <span
               class="font-mono text-sm font-bold tabular-nums"
-              :class="r.status === 'fail' ? 'text-(--sk-bad)' : r.status === 'unknown' ? 'text-(--sk-ink-subtle)' : 'text-(--sk-ink)'"
+              :class="r.status === 'fail' ? 'text-(--sk-bad-ink)' : r.status === 'unknown' ? 'text-(--sk-ink-subtle)' : 'text-(--sk-ink)'"
             >{{ statusText(r) }}</span>
           </div>
         </div>
@@ -259,7 +259,7 @@
           <span class="sk-value-num font-bold">{{ metrics.n }}</span>
           <template v-if="metrics.missing > 0">
             <span class="sk-label">· 결측</span>
-            <span class="sk-value-num text-(--sk-bad)">{{ metrics.missing }}</span>
+            <span class="sk-value-num text-(--sk-bad-ink)">{{ metrics.missing }}</span>
           </template>
         </div>
         <div

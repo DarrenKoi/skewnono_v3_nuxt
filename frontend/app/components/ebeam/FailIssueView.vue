@@ -29,7 +29,7 @@
           />
           <span
             v-if="viewMode === 'by-device' && selectedLot"
-            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-accent)"
+            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
           >
             <UIcon
               name="i-lucide-target"

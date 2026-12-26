@@ -113,7 +113,7 @@
         </form>
         <p
           v-if="formError"
-          class="mt-2 sk-meta text-(--sk-bad)"
+          class="mt-2 sk-meta text-(--sk-bad-ink)"
         >
           {{ formError }}
         </p>
@@ -129,7 +129,7 @@
         </h2>
         <p
           v-if="error"
-          class="mt-2 sk-body text-(--sk-bad)"
+          class="mt-2 sk-body text-(--sk-bad-ink)"
         >
           공지 목록을 불러오지 못했습니다. Refresh 로 다시 시도해 주세요.
         </p>

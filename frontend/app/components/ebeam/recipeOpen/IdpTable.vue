@@ -2,7 +2,7 @@
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     <div class="flex items-start justify-between gap-3 border-b border-zinc-200/70 px-4 py-3 dark:border-zinc-800/70">
       <div>
-        <p class="sk-eyebrow text-(--sk-brand)">
+        <p class="sk-eyebrow text-(--sk-brand-ink)">
           IDP_IMAGE_INFO
         </p>
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">

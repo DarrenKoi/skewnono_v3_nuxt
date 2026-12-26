@@ -14,7 +14,8 @@ Three surfaces carry every page: the canvas (`--sk-canvas`), cards on it (`--sk-
 
 | Answer | Family | Active fill | Component |
 | --- | --- | --- | --- |
-| Changes the view, or picks the subject the page is about | NAVIGATE | near-black ink (`--sk-ink`) | `<SkNavPill>`, or `<SkChip tone="ink">` for one subject among peers |
+| Goes to another place, or picks the subject the page is about | NAVIGATE | near-black ink (`--sk-ink`) | `<SkNavPill>`, or `<SkChip tone="ink">` for one subject among peers |
+| Swaps what is shown in the same place | NAVIGATE | 2px ink underline, no fill | `<SkNavPillGroup>`, or the `.sk-tab` class on a link or a real tab |
 | Narrows the data on the same view | FILTER | terracotta (`--sk-brand`) | `<SkChip>` |
 
 The two never mix on one control. **The litmus test for text** is the same kind of question — *is this a value the user came to read, or a label describing it?* Values are full ink, labels are muted.
@@ -43,7 +44,7 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-nav-bg: oklch(0.97 0.01 80 / 0.82);
   --sk-nav-border: oklch(0.90 0.014 80);
   --sk-ink-muted: oklch(0.47 0.014 60);
-  --sk-ink-subtle: oklch(0.66 0.012 70);
+  --sk-ink-subtle: oklch(0.54 0.012 70);
   --sk-chip-bg: oklch(0.95 0.014 80);
   --sk-chip-text: oklch(0.45 0.014 60);
   --sk-on-bg: #d9f5e8;
@@ -60,17 +61,20 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-ok: oklch(0.62 0.13 145);
   --sk-ok-soft: oklch(0.94 0.05 145);
   --sk-ok-border: oklch(0.62 0.13 145 / 0.32);
+  --sk-ok-ink: oklch(0.48 0.11 145);
   --sk-bad: oklch(0.58 0.18 28);
   --sk-bad-soft: oklch(0.94 0.04 30);
   --sk-bad-border: oklch(0.58 0.18 28 / 0.32);
+  --sk-bad-ink: oklch(0.51 0.17 28);
   --sk-bad-soft-hover: oklch(0.89 0.07 30);
   --sk-bad-tint: oklch(0.58 0.18 28 / 0.06);
   --sk-warn: oklch(0.70 0.15 75);
   --sk-warn-soft: oklch(0.94 0.06 85);
   --sk-warn-border: oklch(0.70 0.15 75 / 0.32);
+  --sk-warn-ink: oklch(0.50 0.10 70);
   --sk-ink: #15110D;
   --sk-ink-fg: #F8F4EC;
-  --sk-brand: #C75A3C;
+  --sk-brand: #B54F33;
   --sk-brand-fg: #FFF7F1;
   --sk-brand-soft: #F3DCD2;
   --sk-brand-ink: #8A3D27;
@@ -92,7 +96,7 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-nav-bg: oklch(0.225 0.008 70 / 0.78);
   --sk-nav-border: oklch(0.30 0.008 70);
   --sk-ink-muted: oklch(0.74 0.008 70);
-  --sk-ink-subtle: oklch(0.56 0.008 70);
+  --sk-ink-subtle: oklch(0.66 0.008 70);
   --sk-chip-bg: oklch(0.285 0.008 70);
   --sk-chip-text: oklch(0.74 0.008 70);
   --sk-on-bg: #052e16;
@@ -106,20 +110,23 @@ Every color, radius and the focus ring, identical to `frontend/app/assets/css/ma
   --sk-ok: oklch(0.78 0.14 150);
   --sk-ok-soft: oklch(0.32 0.06 150);
   --sk-ok-border: oklch(0.78 0.14 150 / 0.32);
+  --sk-ok-ink: oklch(0.78 0.14 150);
   --sk-bad: oklch(0.72 0.17 28);
   --sk-bad-soft: oklch(0.32 0.06 28);
   --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
+  --sk-bad-ink: oklch(0.72 0.17 28);
   --sk-bad-soft-hover: oklch(0.38 0.08 28);
   --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
   --sk-warn: oklch(0.80 0.15 78);
   --sk-warn-soft: oklch(0.34 0.06 78);
   --sk-warn-border: oklch(0.80 0.15 78 / 0.32);
+  --sk-warn-ink: oklch(0.80 0.15 78);
   --sk-ink: #F4EFE6;
   --sk-ink-fg: #15110D;
-  --sk-brand: #E0553F;
+  --sk-brand: #C4422D;
   --sk-brand-fg: #FFF7F1;
   --sk-brand-soft: oklch(0.30 0.05 38);
-  --sk-brand-ink: #F3DCD2;
+  --sk-brand-ink: oklch(0.74 0.13 38);
   --sk-focus-ring: oklch(0.74 0.14 38 / 0.45);
 }
 ```
@@ -233,9 +240,9 @@ button:not(:disabled) { cursor: pointer; }
 /* Status — always with a text label, never color alone. */
 .sk-status { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid; border-radius: var(--sk-r-sidebar);
              font-size: 12px; font-weight: 600; }
-.sk-status--ok   { background: var(--sk-ok-soft);   border-color: var(--sk-ok-border);   color: var(--sk-ok); }
-.sk-status--warn { background: var(--sk-warn-soft); border-color: var(--sk-warn-border); color: var(--sk-warn); }
-.sk-status--bad  { background: var(--sk-bad-soft);  border-color: var(--sk-bad-border);  color: var(--sk-bad); }
+.sk-status--ok   { background: var(--sk-ok-soft);   border-color: var(--sk-ok-border);   color: var(--sk-ok-ink); }
+.sk-status--warn { background: var(--sk-warn-soft); border-color: var(--sk-warn-border); color: var(--sk-warn-ink); }
+.sk-status--bad  { background: var(--sk-bad-soft);  border-color: var(--sk-bad-border);  color: var(--sk-bad-ink); }
 ```
 
 `.sk-page`, `.sk-btn`, `.sk-input`, `.sk-table` and `.sk-status` exist only in this starter: inside the Nuxt app those jobs are done by the layout, `UButton`, `UInput`, `UTable` and `UBadge` through the token bridge. On promotion they are swapped for the components, which is a mechanical change because the values are the same.
@@ -294,8 +301,9 @@ Exact light and dark values are in the [token block](#1-tokens--copy-this-block-
 | --- | --- |
 | `--sk-ink` / `--sk-ink-fg` | Fill and text of active NAVIGATE states and primary buttons. Inverts to cream in dark mode |
 | `--sk-brand` / `--sk-brand-fg` | Fill and text of active FILTER chips |
-| `--sk-brand-soft` / `--sk-brand-ink` | Terracotta tint and the readable text on it (`category-tag`, filter rows) |
-| `--sk-accent` | Crimson **trim only**: the 2px underline of `.sk-nav-accent`, the 2px left edge of `.sk-fab-active` and the active menu row, and the `.dashboard-bg-layer` page wash. Never a fill, never body text |
+| `--sk-brand-soft` | Terracotta tint behind `category-tag` and filter rows |
+| `--sk-brand-ink` | Terracotta as **text**, on a card or on `--sk-brand-soft`. `--sk-brand` is a fill, border or mark, never text |
+| `--sk-accent` | Crimson **trim only**: the 2px underline of `.sk-nav-accent`, the 2px left edge of `.sk-fab-active` and the active menu row, and the `.dashboard-bg-layer` page wash. Never a fill, never text (that is `--sk-brand-ink`) |
 | `--sk-accent-tint` / `--sk-accent-border` | Wash plus border on one emphasised *data* cell (`rules/CapCell.vue`); wash alone on a newly arrived row (live alarm). The value inside stays `--sk-ink` |
 | `--sk-accent-soft` | Hover tint on interactive stat cells |
 
@@ -329,7 +337,8 @@ The published lockup, and what the landing renders from it (light / dark):
 
 ### Semantic
 
-- **`--sk-ok` / `--sk-warn` / `--sk-bad`** — healthy / degraded / down. Each has a `-soft` fill and a `-border` at 32% alpha, so a badge reads as a label and not a button.
+- **`--sk-ok` / `--sk-warn` / `--sk-bad`** — healthy / degraded / down, for **marks**: dots, bars, strokes. Each has a `-soft` fill and a `-border` at 32% alpha, so a badge reads as a label and not a button.
+- **`--sk-ok-ink` / `--sk-warn-ink` / `--sk-bad-ink`** — the same three as **text**, at least 4.5:1 on a card and on the `-soft` fill. NuxtUI's `success` / `warning` / `error` point here. Where one element draws both a dot and a label, each takes its own token.
 - **`--sk-bad-tint`** — washes a whole row or card because something in it is bad, under the `-soft` badge that names it.
 - **`--sk-bad-soft-hover`** — the `-soft` fill when a bad-state element is clickable (the outlier badge in `LotTable.vue`). Only `bad` has a hover value; add one for `ok` or `warn` when a clickable member exists, not before.
 - **`--sk-on-*` / `--sk-off-*`** — equipment running / idle, through `.sk-pill-on` / `.sk-pill-off`.
@@ -424,7 +433,7 @@ The target is one screen: FHD, 1920×1080, with a mouse. Widths below `lg` (1024
 | 1600px | 스큐보아 search (`skewvoir/SearchLanding.vue`) |
 | Shell width | Every other e-beam and AFM page. `layouts/default.vue` owns the padding; the page carries no `max-w-*` and no `px-*` of its own |
 
-A page moves to a wider row only by agreement.
+A page moves to a wider row only by agreement. The header follows the page: shell width on e-beam and AFM routes, 1280px everywhere else (`nav/AppHeader.vue`).
 
 - Beside a sidebar, the main pane takes `min-w-0`. Numbers never wrap; the table scrolls inside its card.
 - `html { scrollbar-gutter: stable }` keeps centered content from shifting between pages.
@@ -480,9 +489,11 @@ No photography, no illustration. One icon set, **Lucide**, as `icon="i-lucide-<n
 
 ### Selection Primitives
 
-When a control has a selected state it is one of these two, not a `UButton`.
+When a control has a selected state it is one of these three, not a `UButton`.
 
-**`sk-nav-pill`** (`<SkNavPill>`, joined as `<SkNavPillGroup>`) — NAVIGATE: feature tabs, section toggles, sub-tabs. `<SkNavPill>` is a toggle button (`aria-pressed`), or a route link (`aria-current`) when given `to`. A real tablist (`aria-selected`, arrow keys) keeps its own markup and takes the `.sk-nav-pill` classes.
+**`sk-nav-pill`** (`<SkNavPill>`) — NAVIGATE to a place: the feature tabs in the header, a tool or a page. It is a toggle button (`aria-pressed`), or a route link (`aria-current`) when given `to`.
+
+**`sk-tab`** (`.sk-tabs` around `.sk-tab`, or `<SkNavPillGroup>` for a panel's own switch) — NAVIGATE within a place: sub-tabs, lenses, the items of one panel. The class reads its state from the markup, `aria-current="page"` on a link and `aria-selected` on a real tab, so there is no active class to keep in step.
 
 **`sk-chip`** (`<SkChip>`) — FILTER: Fab, Category, Lot, Tech, Status. With `tone="ink"` it picks the one subject the page is about — the tool on H/W 관리, the point on AFM 측정 상세.
 
@@ -584,8 +595,8 @@ This document changes first; `main.css` and `app.config.ts` follow in the same c
 Code that does not follow this document yet. Do not copy it.
 
 - **Crimson used as a fill.** `chipClass(active)` (`utils/chipClass.ts`; grep `chipClass(` for its callers around 디바이스 통계) paints active filters crimson on `bg-white` / zinc instead of using `<SkChip>`. Also `CompareCart.vue`, `SavePresetDialog.vue`, `devstat/StepHeading.vue`, `skewvoir/workspace/LeftRail.vue`, `chat/ChatSidebar.vue`, `chat/ChatFeedbackControls.vue`.
-- **Status text is below 4.5:1 in light mode.** On `--sk-surface`: ok 3.35, warn 2.66; on their own `-soft` fill: ok 2.94, warn 2.29, bad 3.82. `--sk-ink-subtle` is 3.03 and white-on-terracotta 4.00. Dark mode passes except terracotta (3.58) and subtle (3.49).
-- **White / zinc segmented controls.** `EquipmentStatusSubTabs.vue` and the same skin on Recipe 현황 and 라이브 알람 are NAVIGATE controls and should wear the nav pill, keeping their link or tab semantics.
+- **The `info` color is NuxtUI's stock blue**, 3.24:1 as badge text on 배너 공지, and has no token.
+- **White / zinc segmented controls.** The tabs on Recipe 현황 and 라이브 알람 and the service row on H/W 관리 still carry their own skin and should wear `.sk-tab`.
 - **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
 - **Toolbar buttons are 28–32px tall**, under the 40px target.

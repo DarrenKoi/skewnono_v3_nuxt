@@ -193,7 +193,7 @@ const submitDown = () => {
 .sk-chat-reaction:hover:not(:disabled),
 .sk-chat-reaction.is-selected {
   background: var(--sk-accent-soft);
-  color: var(--sk-accent);
+  color: var(--sk-brand-ink);
 }
 
 .sk-chat-reaction:focus-visible,

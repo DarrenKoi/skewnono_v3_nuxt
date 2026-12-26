@@ -129,7 +129,7 @@
         <p
           v-for="note in roomNotes"
           :key="note"
-          class="text-(--sk-warn)"
+          class="text-(--sk-warn-ink)"
         >
           {{ note }}
         </p>

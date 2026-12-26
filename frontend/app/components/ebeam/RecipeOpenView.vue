@@ -81,7 +81,7 @@
           <div class="border-b border-zinc-200/70 px-4 pt-3 pb-3 dark:border-zinc-800/70">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
               <div class="flex flex-wrap items-baseline gap-2.5">
-                <span class="sk-eyebrow text-(--sk-brand)">
+                <span class="sk-eyebrow text-(--sk-brand-ink)">
                   SELECTED
                 </span>
                 <span

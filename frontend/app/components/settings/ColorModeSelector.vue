@@ -103,7 +103,7 @@ const resolvedLabel = computed(() => colorMode.value === 'dark' ? 'Dark' : 'Ligh
               <UIcon
                 v-if="colorMode.preference === option.value"
                 name="i-lucide-check"
-                class="h-4 w-4 shrink-0 text-(--sk-accent)"
+                class="h-4 w-4 shrink-0 text-(--sk-brand-ink)"
               />
             </div>
             <p class="mt-1 sk-meta">

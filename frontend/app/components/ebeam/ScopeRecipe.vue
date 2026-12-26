@@ -38,7 +38,7 @@
       <template #item-trailing="{ item }">
         <span
           v-if="recipesWithoutAPair.has(String(item))"
-          class="ml-auto sk-signal-badge bg-(--sk-warn-soft) text-(--sk-warn)"
+          class="ml-auto sk-signal-badge bg-(--sk-warn-soft) text-(--sk-warn-ink)"
           title="측정한 장비가 1대여서 비교할 수 없습니다."
         >장비 1대</span>
       </template>

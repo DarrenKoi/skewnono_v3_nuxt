@@ -145,12 +145,14 @@ const formatLatency = (ms: number | null) => (ms == null ? '—' : `${ms}ms`)
    currentColor, expanded rows override per-row. */
 .sk-health-card--up {
   color: var(--sk-ok);
+  --sk-status-ink: var(--sk-ok-ink);
   --sk-status-soft: var(--sk-ok-soft);
   --sk-status-border: var(--sk-ok-border);
 }
 
 .sk-health-card--down {
   color: var(--sk-bad);
+  --sk-status-ink: var(--sk-bad-ink);
   --sk-status-soft: var(--sk-bad-soft);
   --sk-status-border: var(--sk-bad-border);
 }
@@ -254,12 +256,14 @@ const formatLatency = (ms: number | null) => (ms == null ? '—' : `${ms}ms`)
 
 .sk-health-card__row--up {
   color: var(--sk-ok);
+  --sk-status-ink: var(--sk-ok-ink);
   --sk-status-soft: var(--sk-ok-soft);
   --sk-status-border: var(--sk-ok-border);
 }
 
 .sk-health-card__row--down {
   color: var(--sk-bad);
+  --sk-status-ink: var(--sk-bad-ink);
   --sk-status-soft: var(--sk-bad-soft);
   --sk-status-border: var(--sk-bad-border);
 }
@@ -316,7 +320,7 @@ const formatLatency = (ms: number | null) => (ms == null ? '—' : `${ms}ms`)
   border-radius: 4px;
   min-width: 70px;
   text-align: center;
-  color: currentColor;
+  color: var(--sk-status-ink);
   background: var(--sk-status-soft);
   border: 1px solid var(--sk-status-border);
 }

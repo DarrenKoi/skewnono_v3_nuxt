@@ -232,7 +232,7 @@ const rampColor = (v: number) =>
           픽셀이 작아질수록 그 고정된 경계 위에 샘플이 더 많이 얹혀
           ({{ strips[0]!.pxOnEdge.toFixed(1) }} px → {{ strips[1]?.pxOnEdge.toFixed(1) ?? '—' }} px)
           경계 위치를 더 정밀하게 잡습니다.
-          <span class="text-(--sk-warn)">{{ SEM_EDGE_WIDTH_NM }} nm는 설명용 대표값이며, 표준안 확정 전까지는 잠정값입니다.</span>
+          <span class="text-(--sk-warn-ink)">{{ SEM_EDGE_WIDTH_NM }} nm는 설명용 대표값이며, 표준안 확정 전까지는 잠정값입니다.</span>
         </template>
       </p>
     </div>

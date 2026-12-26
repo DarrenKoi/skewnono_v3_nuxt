@@ -23,9 +23,9 @@ withDefaults(defineProps<{
 const statToneClass = (tone: HeaderStatTone = 'neutral') => {
   const classes: Record<string, string> = {
     neutral: 'text-zinc-900 dark:text-zinc-100',
-    accent: 'text-(--sk-accent)',
-    ok: 'text-(--sk-ok)',
-    bad: 'text-(--sk-bad)',
+    accent: 'text-(--sk-brand-ink)',
+    ok: 'text-(--sk-ok-ink)',
+    bad: 'text-(--sk-bad-ink)',
     muted: 'text-zinc-600 dark:text-zinc-300'
   }
 

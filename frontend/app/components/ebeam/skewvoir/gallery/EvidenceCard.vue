@@ -122,7 +122,7 @@
       <div class="flex items-center justify-between gap-1">
         <button
           type="button"
-          class="truncate font-mono text-xs font-medium text-(--sk-ink) hover:text-(--sk-accent)"
+          class="truncate font-mono text-xs font-medium text-(--sk-ink) hover:text-(--sk-brand-ink)"
           :title="`chip ${entry.chip} 로 이동`"
           @click="emit('focus')"
         >

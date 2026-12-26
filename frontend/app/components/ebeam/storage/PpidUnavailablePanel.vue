@@ -60,7 +60,7 @@
     >
       <UIcon
         name="i-lucide-circle-check-big"
-        class="mx-auto mb-2 h-6 w-6 text-(--sk-ok)"
+        class="mx-auto mb-2 h-6 w-6 text-(--sk-ok-ink)"
       />
       <p class="text-sm font-medium text-(--sk-ink)">
         기준일에 PPID 접속에 실패한 장비가 없습니다.
@@ -148,7 +148,7 @@
         <span
           class="inline-flex min-w-[2rem] items-center justify-center rounded-[var(--sk-r-chip)] px-1.5 py-0.5 font-semibold tabular-nums"
           :class="row.original.missing_days_streak >= 7
-            ? 'bg-(--sk-bad-soft) text-(--sk-bad)'
+            ? 'bg-(--sk-bad-soft) text-(--sk-bad-ink)'
             : 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'"
         >
           {{ row.original.missing_days_streak }}d

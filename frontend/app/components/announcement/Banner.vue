@@ -8,6 +8,7 @@
       :key="item.id"
       :color="colorFor(item.level)"
       variant="subtle"
+      :icon="item.level === 'info' ? 'i-lucide-info' : 'i-lucide-triangle-alert'"
       :title="item.title"
       :description="item.body"
       :close="item.dismissible ? { color: 'neutral', variant: 'link' } : undefined"
@@ -24,12 +25,13 @@ const STORAGE_KEY = 'sk:dismissed_announcement_ids'
 
 const { data } = useAnnouncements()
 
+// One line when it fits; a long body wraps and is never cut. Text stays ink, so
+// the level color is carried by the icon and the tint.
 const announcementUi = {
-  root: 'items-center justify-center px-10 sm:px-12',
-  wrapper: 'items-center text-center',
-  title: 'w-full text-center',
-  description: 'w-full text-center',
-  actions: 'absolute right-3 top-1/2 -translate-y-1/2 items-center'
+  root: 'items-center px-3.5 py-2',
+  wrapper: 'flex-row flex-wrap items-baseline gap-x-3 [overflow-wrap:anywhere]',
+  title: 'font-semibold text-(--sk-ink)',
+  description: 'mt-0 text-(--sk-ink)'
 }
 
 const dismissedIds = ref<Set<string>>(new Set())

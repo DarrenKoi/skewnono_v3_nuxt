@@ -207,7 +207,7 @@
             <div class="flex items-center gap-2">
               <span
                 v-if="!model.integrity.matched && model.integrity.fdc > 0"
-                class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-2 py-0.5 font-mono text-xs text-(--sk-warn)"
+                class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-2 py-0.5 font-mono text-xs text-(--sk-warn-ink)"
                 :title="`측정 row ${model.integrity.rows}개 · dynamic FDC ${model.integrity.fdc}개 — 측정마다 FDC 1건이 있어야 합니다.`"
               >
                 데이터 불일치 · row {{ model.integrity.rows }} / FDC {{ model.integrity.fdc }}

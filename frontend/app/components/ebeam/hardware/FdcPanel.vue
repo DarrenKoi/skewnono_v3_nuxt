@@ -96,9 +96,9 @@
               <span
                 class="rounded px-1.5 py-0.5 text-xs font-bold"
                 :class="{
-                  ok: 'bg-(--sk-ok-soft) text-(--sk-ok)',
-                  warn: 'bg-(--sk-warn-soft) text-(--sk-warn)',
-                  bad: 'bg-(--sk-bad-soft) text-(--sk-bad)',
+                  ok: 'bg-(--sk-ok-soft) text-(--sk-ok-ink)',
+                  warn: 'bg-(--sk-warn-soft) text-(--sk-warn-ink)',
+                  bad: 'bg-(--sk-bad-soft) text-(--sk-bad-ink)',
                   unknown: 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'
                 }[row.state]"
               >{{ row.judgment }}</span>

@@ -45,7 +45,7 @@
             </td>
             <td
               class="px-2.5 py-1.5 text-right whitespace-nowrap sk-value-num"
-              :class="row.stats?.n != null && row.stats.nValid! < row.stats.n ? 'text-(--sk-bad)' : ''"
+              :class="row.stats?.n != null && row.stats.nValid! < row.stats.n ? 'text-(--sk-bad-ink)' : ''"
             >
               {{ row.stats ? row.stats.n === null ? '–' : `${row.stats.n} (${row.stats.nValid})` : `– (${row.reason})` }}
             </td>
@@ -53,13 +53,13 @@
               v-for="item in STATS"
               :key="item"
               class="px-2.5 py-1.5 text-right whitespace-nowrap sk-value-num"
-              :class="item === 'MEAN' ? ['font-semibold', meanOut(row) ? 'text-(--sk-brand)' : ''] : ''"
+              :class="item === 'MEAN' ? ['font-semibold', meanOut(row) ? 'text-(--sk-brand-ink)' : ''] : ''"
             >
               {{ fmt2(row.stats?.[item]) }}
             </td>
             <td
               class="px-2.5 py-1.5 text-right whitespace-nowrap sk-value-num"
-              :class="row.out ? 'text-(--sk-brand)' : 'text-(--sk-ink-muted)'"
+              :class="row.out ? 'text-(--sk-brand-ink)' : 'text-(--sk-ink-muted)'"
             >
               {{ row.delta === null ? '–' : formatSignedNm(row.delta, 2) }}
             </td>

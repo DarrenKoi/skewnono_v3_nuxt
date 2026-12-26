@@ -29,7 +29,7 @@
           />
           <span
             v-if="viewMode === 'by-device' && selectedLot"
-            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-accent)"
+            class="inline-flex h-7 items-center gap-1 rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-[12px] font-semibold text-(--sk-brand-ink)"
           >
             <UIcon
               name="i-lucide-target"
@@ -177,7 +177,7 @@
           <template #title-extra>
             <span
               v-if="rankingLimit && rankingRows.length >= rankingLimit"
-              class="font-mono text-xs text-(--sk-warn)"
+              class="font-mono text-xs text-(--sk-warn-ink)"
             >capped at {{ rankingLimit.toLocaleString() }}</span>
           </template>
           <template #actions-cell="{ row }">

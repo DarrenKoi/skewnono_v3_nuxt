@@ -43,7 +43,7 @@
                정렬)에도 켜지므로, 접속을 넘어 남는 필터만 따로 말합니다. -->
           <span
             v-if="savedFilterLabels.length > 0"
-            class="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-(--sk-warn-border) bg-(--sk-warn-soft) px-2.5 text-sm font-semibold text-(--sk-warn)"
+            class="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-(--sk-warn-border) bg-(--sk-warn-soft) px-2.5 text-sm font-semibold text-(--sk-warn-ink)"
             :title="text.savedFilterHint"
           >
             <UIcon
@@ -54,7 +54,7 @@
           </span>
           <span
             v-if="hasActiveFilters"
-            class="inline-flex h-[30px] items-center rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-sm font-semibold tabular-nums text-(--sk-accent)"
+            class="inline-flex h-[30px] items-center rounded-md bg-(--sk-accent-tint) px-2.5 font-mono text-sm font-semibold tabular-nums text-(--sk-brand-ink)"
           >
             {{ filteredRowCount.toLocaleString() }} / {{ rows.length.toLocaleString() }}
           </span>

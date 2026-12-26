@@ -154,7 +154,7 @@
                     <span class="truncate text-[15px] font-bold text-(--sk-ink)">{{ preset.name }}</span>
                     <span
                       v-if="preset.fab"
-                      class="shrink-0 rounded bg-(--sk-accent-tint) px-1.5 py-0.5 font-mono text-[13px] uppercase tracking-wide text-(--sk-accent) ring-1 ring-(--sk-accent-border)"
+                      class="shrink-0 rounded bg-(--sk-accent-tint) px-1.5 py-0.5 font-mono text-[13px] uppercase tracking-wide text-(--sk-brand-ink) ring-1 ring-(--sk-accent-border)"
                     >
                       {{ preset.fab }}
                     </span>

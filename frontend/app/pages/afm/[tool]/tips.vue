@@ -307,13 +307,13 @@
                       v-for="param in TIP_PARAMS"
                       :key="param"
                       class="px-2.5 py-1.5 text-right sk-value-num"
-                      :class="outside.get(point.key)?.includes(param) ? 'font-semibold text-(--sk-brand)' : ''"
+                      :class="outside.get(point.key)?.includes(param) ? 'font-semibold text-(--sk-brand-ink)' : ''"
                     >
                       {{ show(param, point[param]) }}
                     </td>
                     <td
                       class="px-2.5 py-1.5 text-xs whitespace-nowrap"
-                      :class="outside.has(point.key) ? 'font-semibold text-(--sk-brand)' : 'text-(--sk-ink-muted)'"
+                      :class="outside.has(point.key) ? 'font-semibold text-(--sk-brand-ink)' : 'text-(--sk-ink-muted)'"
                     >
                       {{ outside.has(point.key) ? `밖 ${outside.get(point.key)!.length}항목` : '안' }}
                     </td>
@@ -394,9 +394,9 @@ const mountedUnit = computed(() => tips.value.find(t => t.tip === mounted.value)
 
 const STATE_ORDER: TipState[] = ['bad', 'warn', 'ok', 'hold']
 const STATE: Record<TipState, { label: string, rule: string, color: 'error' | 'warning' | 'success' | 'neutral', text: string, surface: string }> = {
-  bad: { label: '이상', rule: `최근 ${TIP_RECENT}건 중 2건 이상 밖`, color: 'error', text: 'text-(--sk-bad)', surface: 'bg-(--sk-bad-soft)' },
-  warn: { label: '주의', rule: `최근 ${TIP_RECENT}건 중 1건 밖`, color: 'warning', text: 'text-(--sk-warn)', surface: 'bg-(--sk-warn-soft)' },
-  ok: { label: '정상', rule: `최근 ${TIP_RECENT}건 모두 기준 범위 안`, color: 'success', text: 'text-(--sk-ok)', surface: 'bg-(--sk-ok-soft)' },
+  bad: { label: '이상', rule: `최근 ${TIP_RECENT}건 중 2건 이상 밖`, color: 'error', text: 'text-(--sk-bad-ink)', surface: 'bg-(--sk-bad-soft)' },
+  warn: { label: '주의', rule: `최근 ${TIP_RECENT}건 중 1건 밖`, color: 'warning', text: 'text-(--sk-warn-ink)', surface: 'bg-(--sk-warn-soft)' },
+  ok: { label: '정상', rule: `최근 ${TIP_RECENT}건 모두 기준 범위 안`, color: 'success', text: 'text-(--sk-ok-ink)', surface: 'bg-(--sk-ok-soft)' },
   hold: { label: '보류', rule: `종류의 측정 ${TIP_MIN_SAMPLES}건 미만`, color: 'neutral', text: 'text-(--sk-ink-muted)', surface: 'bg-(--sk-muted-surface)' }
 }
 const counts = computed(() =>

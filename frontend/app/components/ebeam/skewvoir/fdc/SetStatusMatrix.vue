@@ -46,11 +46,11 @@
               <span class="mt-0.5 flex flex-wrap items-center gap-1">
                 <span
                   v-if="run.bad"
-                  class="rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-1.5 font-mono text-xs tabular-nums text-(--sk-bad)"
+                  class="rounded-(--sk-r-chip) bg-(--sk-bad-soft) px-1.5 font-mono text-xs tabular-nums text-(--sk-bad-ink)"
                 >이상 {{ run.bad }}</span>
                 <span
                   v-if="run.warning"
-                  class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-1.5 font-mono text-xs tabular-nums text-(--sk-warn)"
+                  class="rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-1.5 font-mono text-xs tabular-nums text-(--sk-warn-ink)"
                 >주의 {{ run.warning }}</span>
                 <span
                   v-if="run.insufficient"

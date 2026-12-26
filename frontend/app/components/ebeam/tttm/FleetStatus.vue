@@ -40,7 +40,7 @@
         </div>
         <span
           class="w-16 shrink-0 text-right font-mono text-xs tabular-nums"
-          :style="{ color: overLimit(d.deviation) ? 'var(--sk-bad)' : 'var(--sk-ink)' }"
+          :style="{ color: overLimit(d.deviation) ? 'var(--sk-bad-ink)' : 'var(--sk-ink)' }"
         >{{ formatSignedNm(d.deviation) }}</span>
       </div>
     </div>

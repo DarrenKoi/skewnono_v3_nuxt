@@ -38,7 +38,7 @@
             >{{ row.entry.recipe }}</span>
             <span
               v-if="!row.stats"
-              class="shrink-0 text-xs font-semibold text-(--sk-warn)"
+              class="shrink-0 text-xs font-semibold text-(--sk-warn-ink)"
             >{{ row.reason }}</span>
             <span
               v-else-if="repeatKeys.has(row.entry.key)"
@@ -47,11 +47,11 @@
           </span>
           <span
             class="sk-value-num font-semibold"
-            :class="row.out ? 'text-(--sk-brand)' : ''"
+            :class="row.out ? 'text-(--sk-brand-ink)' : ''"
           >{{ fmt2(row.value) }}</span>
           <span
             class="text-right font-mono text-xs tabular-nums"
-            :class="row.out ? 'text-(--sk-brand)' : 'text-(--sk-ink-muted)'"
+            :class="row.out ? 'text-(--sk-brand-ink)' : 'text-(--sk-ink-muted)'"
           >{{ row.delta === null ? '' : formatSignedNm(row.delta, 2) }}</span>
         </button>
         <SkChip

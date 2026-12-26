@@ -107,7 +107,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <span
                   class="font-mono text-xs tabular-nums"
-                  :class="nothingCollapsed ? 'text-(--sk-warn)' : 'text-(--sk-ink-muted)'"
+                  :class="nothingCollapsed ? 'text-(--sk-warn-ink)' : 'text-(--sk-ink-muted)'"
                 >
                   {{ collectionCount }}회 수집 · {{ revisions.length }}개 버전
                   <template v-if="nothingCollapsed">· 중복 없음</template>
@@ -263,7 +263,7 @@
                   v-for="id in compareIds"
                   :key="id"
                   class="px-3 py-2 font-mono"
-                  :class="row.siblings[id] !== row.selected ? 'text-(--sk-bad) font-bold' : 'text-(--sk-ink)'"
+                  :class="row.siblings[id] !== row.selected ? 'text-(--sk-bad-ink) font-bold' : 'text-(--sk-ink)'"
                 >
                   {{ row.siblings[id] !== '' && row.siblings[id] !== undefined ? row.siblings[id] : '-' }}
                 </td>

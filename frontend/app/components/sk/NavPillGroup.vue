@@ -1,23 +1,27 @@
 <template>
-  <!-- One row of NAVIGATE pills (DESIGN.md: BLACK = navigate) joined into a
-       single bordered control, for a view switch inside a panel. -->
+  <!-- Underline tabs that swap the content of one panel (DESIGN.md
+       §Selection Primitives). Plain buttons, not <SkNavPill>: that component
+       sets aria-pressed, which is invalid on role="tab". -->
   <div
     role="tablist"
     :aria-label="label"
-    class="flex w-fit overflow-hidden rounded-[var(--sk-r-nav)] border border-(--sk-border)"
+    class="sk-tabs"
   >
-    <SkNavPill
+    <button
       v-for="item in items"
       :key="item.value"
+      type="button"
       role="tab"
       :aria-selected="item.value === modelValue"
-      :active="item.value === modelValue"
-      :label="item.label"
-      :count="item.count"
-      size="sm"
-      class="!rounded-none !border-0"
+      class="sk-tab"
       @click="emit('update:modelValue', item.value)"
-    />
+    >
+      {{ item.label }}
+      <span
+        v-if="item.count != null"
+        class="font-mono text-xs font-medium tabular-nums text-(--sk-ink-muted)"
+      >{{ item.count }}</span>
+    </button>
   </div>
 </template>
 

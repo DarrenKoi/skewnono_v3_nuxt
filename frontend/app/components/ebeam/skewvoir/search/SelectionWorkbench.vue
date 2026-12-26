@@ -6,7 +6,7 @@
           <h2 class="sk-title">
             측정 작업 세트
           </h2>
-          <span class="rounded-(--sk-r-chip) bg-(--sk-brand-soft) px-1.5 py-0.5 font-mono text-xs font-semibold text-(--sk-brand)">
+          <span class="rounded-(--sk-r-chip) bg-(--sk-brand-soft) px-1.5 py-0.5 font-mono text-xs font-semibold text-(--sk-brand-ink)">
             {{ selected.length }}
           </span>
         </div>
@@ -18,7 +18,7 @@
       <div class="flex shrink-0 items-center gap-1.5">
         <span
           v-if="selected.length > 30"
-          class="font-mono text-xs text-(--sk-bad)"
+          class="font-mono text-xs text-(--sk-bad-ink)"
         >최대 30개 표시</span>
         <UButton
           color="primary"
@@ -58,7 +58,7 @@
         <span class="truncate">{{ row.lot_id }} · {{ row.eqp_id }}</span>
         <button
           type="button"
-          class="rounded p-0.5 text-(--sk-ink-subtle) transition hover:bg-(--sk-bad)/10 hover:text-(--sk-bad)"
+          class="rounded p-0.5 text-(--sk-ink-subtle) transition hover:bg-(--sk-bad)/10 hover:text-(--sk-bad-ink)"
           :aria-label="`${row.full_name} 선택 제거`"
           @click="emit('remove', row.msr)"
         >

@@ -10,7 +10,7 @@
   --sk-nav-bg: oklch(0.97 0.01 80 / 0.82);
   --sk-nav-border: oklch(0.90 0.014 80);
   --sk-ink-muted: oklch(0.47 0.014 60);
-  --sk-ink-subtle: oklch(0.66 0.012 70);
+  --sk-ink-subtle: oklch(0.54 0.012 70);
   --sk-chip-bg: oklch(0.95 0.014 80);
   --sk-chip-text: oklch(0.45 0.014 60);
   --sk-on-bg: #d9f5e8;
@@ -27,17 +27,20 @@
   --sk-ok: oklch(0.62 0.13 145);
   --sk-ok-soft: oklch(0.94 0.05 145);
   --sk-ok-border: oklch(0.62 0.13 145 / 0.32);
+  --sk-ok-ink: oklch(0.48 0.11 145);
   --sk-bad: oklch(0.58 0.18 28);
   --sk-bad-soft: oklch(0.94 0.04 30);
   --sk-bad-border: oklch(0.58 0.18 28 / 0.32);
+  --sk-bad-ink: oklch(0.51 0.17 28);
   --sk-bad-soft-hover: oklch(0.89 0.07 30);
   --sk-bad-tint: oklch(0.58 0.18 28 / 0.06);
   --sk-warn: oklch(0.70 0.15 75);
   --sk-warn-soft: oklch(0.94 0.06 85);
   --sk-warn-border: oklch(0.70 0.15 75 / 0.32);
+  --sk-warn-ink: oklch(0.50 0.10 70);
   --sk-ink: #15110D;
   --sk-ink-fg: #F8F4EC;
-  --sk-brand: #C75A3C;
+  --sk-brand: #B54F33;
   --sk-brand-fg: #FFF7F1;
   --sk-brand-soft: #F3DCD2;
   --sk-brand-ink: #8A3D27;
@@ -59,7 +62,7 @@
   --sk-nav-bg: oklch(0.225 0.008 70 / 0.78);
   --sk-nav-border: oklch(0.30 0.008 70);
   --sk-ink-muted: oklch(0.74 0.008 70);
-  --sk-ink-subtle: oklch(0.56 0.008 70);
+  --sk-ink-subtle: oklch(0.66 0.008 70);
   --sk-chip-bg: oklch(0.285 0.008 70);
   --sk-chip-text: oklch(0.74 0.008 70);
   --sk-on-bg: #052e16;
@@ -73,20 +76,23 @@
   --sk-ok: oklch(0.78 0.14 150);
   --sk-ok-soft: oklch(0.32 0.06 150);
   --sk-ok-border: oklch(0.78 0.14 150 / 0.32);
+  --sk-ok-ink: oklch(0.78 0.14 150);
   --sk-bad: oklch(0.72 0.17 28);
   --sk-bad-soft: oklch(0.32 0.06 28);
   --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
+  --sk-bad-ink: oklch(0.72 0.17 28);
   --sk-bad-soft-hover: oklch(0.38 0.08 28);
   --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
   --sk-warn: oklch(0.80 0.15 78);
   --sk-warn-soft: oklch(0.34 0.06 78);
   --sk-warn-border: oklch(0.80 0.15 78 / 0.32);
+  --sk-warn-ink: oklch(0.80 0.15 78);
   --sk-ink: #F4EFE6;
   --sk-ink-fg: #15110D;
-  --sk-brand: #E0553F;
+  --sk-brand: #C4422D;
   --sk-brand-fg: #FFF7F1;
   --sk-brand-soft: oklch(0.30 0.05 38);
-  --sk-brand-ink: #F3DCD2;
+  --sk-brand-ink: oklch(0.74 0.13 38);
   --sk-focus-ring: oklch(0.74 0.14 38 / 0.45);
 }
 
@@ -186,9 +192,9 @@ button:not(:disabled) { cursor: pointer; }
 /* Status — always with a text label, never color alone. */
 .sk-status { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid; border-radius: var(--sk-r-sidebar);
              font-size: 12px; font-weight: 600; }
-.sk-status--ok   { background: var(--sk-ok-soft);   border-color: var(--sk-ok-border);   color: var(--sk-ok); }
-.sk-status--warn { background: var(--sk-warn-soft); border-color: var(--sk-warn-border); color: var(--sk-warn); }
-.sk-status--bad  { background: var(--sk-bad-soft);  border-color: var(--sk-bad-border);  color: var(--sk-bad); }
+.sk-status--ok   { background: var(--sk-ok-soft);   border-color: var(--sk-ok-border);   color: var(--sk-ok-ink); }
+.sk-status--warn { background: var(--sk-warn-soft); border-color: var(--sk-warn-border); color: var(--sk-warn-ink); }
+.sk-status--bad  { background: var(--sk-bad-soft);  border-color: var(--sk-bad-border);  color: var(--sk-bad-ink); }
 
 /* 아래는 이 시작 템플릿에만 있습니다. 링크로 쓴 버튼, 로딩·빈 결과·오류 문구 한 줄, 로딩 아이콘입니다. */
 a.sk-btn { text-decoration: none; }

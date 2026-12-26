@@ -88,7 +88,7 @@ watch(open, (isOpen) => {
   >
     <template #header>
       <div class="px-1 py-1 pe-8">
-        <p class="sk-eyebrow text-(--sk-brand)">
+        <p class="sk-eyebrow text-(--sk-brand-ink)">
           ALIGN REFERENCE
         </p>
         <p class="mt-1 sk-heading">

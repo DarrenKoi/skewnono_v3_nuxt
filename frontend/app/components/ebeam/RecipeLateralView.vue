@@ -397,18 +397,18 @@ const tableUi = recipeTableUi
 .sk-lateral-badge--ok {
   background: var(--sk-ok-soft);
   border-color: var(--sk-ok-border);
-  color: var(--sk-ok);
+  color: var(--sk-ok-ink);
 }
 
 .sk-lateral-badge--warn {
   background: var(--sk-warn-soft);
   border-color: var(--sk-warn-border);
-  color: var(--sk-warn);
+  color: var(--sk-warn-ink);
 }
 
 .sk-lateral-badge--bad {
   background: var(--sk-bad-soft);
   border-color: var(--sk-bad-border);
-  color: var(--sk-bad);
+  color: var(--sk-bad-ink);
 }
 </style>

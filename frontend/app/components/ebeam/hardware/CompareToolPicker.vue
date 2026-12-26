@@ -13,7 +13,7 @@
       <!-- ◆ = the selected (primary) tool, always shown as the comparison
            anchor. Terracotta, not ink: it is the subject the picked tools are
            read against, and the ink fill is spoken for by the chips below. -->
-      <span class="font-mono text-xs font-bold text-(--sk-brand)">◆ {{ selectedEqp || '—' }}</span>
+      <span class="font-mono text-xs font-bold text-(--sk-brand-ink)">◆ {{ selectedEqp || '—' }}</span>
 
       <span
         v-if="modelValue.length"
@@ -36,7 +36,7 @@
         {{ id }}
         <button
           type="button"
-          class="text-(--sk-ink-subtle) transition-colors hover:text-(--sk-bad)"
+          class="text-(--sk-ink-subtle) transition-colors hover:text-(--sk-bad-ink)"
           :aria-label="`${id} 비교에서 제거`"
           @click="toggle(id)"
         >

@@ -9,7 +9,7 @@
   >{{ EXEMPT_LABEL }}</span>
   <span
     v-else
-    class="sk-badge bg-(--sk-bad-soft) font-bold text-(--sk-bad) ring-1 ring-(--sk-bad-border) ring-inset"
+    class="sk-badge bg-(--sk-bad-soft) font-bold text-(--sk-bad-ink) ring-1 ring-(--sk-bad-border) ring-inset"
     :class="large ? 'sk-badge-lg' : ''"
   >{{ label ?? '초과' }} {{ count }}</span>
 </template>

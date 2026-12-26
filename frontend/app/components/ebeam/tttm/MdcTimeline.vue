@@ -57,7 +57,7 @@
             </td>
             <td
               class="py-1 text-right font-mono text-xs tabular-nums"
-              :style="{ color: h.new_value - h.old_value >= 0 ? 'var(--sk-ok)' : 'var(--sk-bad)' }"
+              :style="{ color: h.new_value - h.old_value >= 0 ? 'var(--sk-ok-ink)' : 'var(--sk-bad-ink)' }"
             >
               {{ formatSignedNm(h.new_value - h.old_value, 4) }}
             </td>

@@ -29,7 +29,14 @@ export default defineAppConfig({
       slots: { root: 'rounded-[var(--sk-r-card)]' }
     },
     button: {
-      slots: { base: 'rounded-[var(--sk-r-nav)]' }
+      slots: { base: 'rounded-[var(--sk-r-nav)]' },
+      // NuxtUI fades a solid fill to 75% on hover, which drops the label under
+      // 4.5:1 on the status fills. Darken instead of fading.
+      compoundVariants: [
+        { color: 'success', variant: 'solid', class: 'hover:bg-success active:bg-success hover:brightness-95 active:brightness-90' },
+        { color: 'warning', variant: 'solid', class: 'hover:bg-warning active:bg-warning hover:brightness-95 active:brightness-90' },
+        { color: 'error', variant: 'solid', class: 'hover:bg-error active:bg-error hover:brightness-95 active:brightness-90' }
+      ]
     },
     input: {
       slots: { base: 'rounded-[var(--sk-r-nav)]' }
@@ -40,8 +47,30 @@ export default defineAppConfig({
     textarea: {
       slots: { base: 'rounded-[var(--sk-r-nav)]' }
     },
+    // Status tints come from the tokens: NuxtUI would mix them from the text
+    // color, which is dark here and gives a muddy fill.
     badge: {
-      slots: { base: 'rounded-[var(--sk-r-chip)]' }
+      slots: { base: 'rounded-[var(--sk-r-chip)]' },
+      compoundVariants: [
+        { color: 'success', variant: 'subtle', class: 'bg-(--sk-ok-soft) ring-(--sk-ok-border)' },
+        { color: 'warning', variant: 'subtle', class: 'bg-(--sk-warn-soft) ring-(--sk-warn-border)' },
+        { color: 'error', variant: 'subtle', class: 'bg-(--sk-bad-soft) ring-(--sk-bad-border)' }
+      ]
+    },
+
+    // An unchecked box has to be findable on a card, so its outline is stronger
+    // than an input's.
+    checkbox: {
+      slots: { base: 'ring-(--sk-ink-muted)' }
+    },
+    // The default 90% opacity takes status text under 4.5:1 on its own tint.
+    alert: {
+      slots: { description: 'opacity-100' },
+      compoundVariants: [
+        { color: 'success', variant: 'subtle', class: { root: 'bg-(--sk-ok-soft) ring-(--sk-ok-border)' } },
+        { color: 'warning', variant: 'subtle', class: { root: 'bg-(--sk-warn-soft) ring-(--sk-warn-border)' } },
+        { color: 'error', variant: 'subtle', class: { root: 'bg-(--sk-bad-soft) ring-(--sk-bad-border)' } }
+      ]
     },
 
     // Stacking — NuxtUI v4 ships its slideover with NO z-index at all (see

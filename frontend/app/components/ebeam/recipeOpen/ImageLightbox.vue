@@ -76,7 +76,7 @@
         </div>
 
         <div class="max-h-[88vh] overflow-auto rounded-xl bg-zinc-50/60 px-4 py-3 dark:bg-zinc-900/40">
-          <p class="sk-meta text-(--sk-brand)">
+          <p class="sk-meta text-(--sk-brand-ink)">
             빔 조건 — {{ data.stage.toUpperCase() }}
           </p>
           <p class="mt-0.5 sk-title">

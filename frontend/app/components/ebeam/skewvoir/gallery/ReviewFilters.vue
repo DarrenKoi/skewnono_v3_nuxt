@@ -5,7 +5,7 @@
       type="button"
       class="inline-flex items-center gap-1.5 rounded-(--sk-r-chip) border px-2.5 py-1 font-mono text-xs font-medium transition-colors duration-200"
       :class="model.evidenceOnly
-        ? 'border-(--sk-bad)/40 bg-(--sk-bad)/10 text-(--sk-bad)'
+        ? 'border-(--sk-bad)/40 bg-(--sk-bad)/10 text-(--sk-bad-ink)'
         : 'border-(--sk-border) text-(--sk-ink-muted) hover:text-(--sk-ink)'"
       @click="patch({ evidenceOnly: !model.evidenceOnly })"
     >
@@ -21,7 +21,7 @@
       type="button"
       class="inline-flex items-center gap-1.5 rounded-(--sk-r-chip) border px-2.5 py-1 font-mono text-xs font-medium transition-colors duration-200"
       :class="model.imageOnly
-        ? 'border-(--sk-accent)/40 bg-(--sk-accent)/10 text-(--sk-accent)'
+        ? 'border-(--sk-accent)/40 bg-(--sk-accent)/10 text-(--sk-brand-ink)'
         : 'border-(--sk-border) text-(--sk-ink-muted) hover:text-(--sk-ink)'"
       @click="patch({ imageOnly: !model.imageOnly })"
     >
@@ -54,11 +54,11 @@
       <span>{{ counts.shown }}/{{ counts.total }}</span>
       <span
         v-if="counts.failure"
-        class="text-(--sk-bad)"
+        class="text-(--sk-bad-ink)"
       >실패 {{ counts.failure }}</span>
       <span
         v-if="counts.residual"
-        class="text-(--sk-warn)"
+        class="text-(--sk-warn-ink)"
       >잔차 {{ counts.residual }}</span>
       <span
         v-if="counts.monitor"

@@ -74,7 +74,7 @@
           <div class="flex min-h-[34rem] min-w-0 flex-col rounded-(--sk-r-chip) border border-(--sk-border) p-2 xl:min-h-0">
             <div
               v-if="profile.warning"
-              class="mb-2 rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-3 py-2 text-(--sk-warn) sk-meta"
+              class="mb-2 rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-3 py-2 text-(--sk-warn-ink) sk-meta"
             >
               {{ profile.warning }} 원본 점과 반경 구간 중앙값은 그대로 표시됩니다.
             </div>

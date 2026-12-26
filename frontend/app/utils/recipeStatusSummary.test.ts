@@ -52,7 +52,7 @@ test('buildTatSummaryItems keeps the agreed labels and order', () => {
 
 test('recipeStatusSummaryValueClass resolves default and danger tones exclusively', () => {
   assert.equal(recipeStatusSummaryValueClass(), 'text-(--sk-ink)')
-  assert.equal(recipeStatusSummaryValueClass('danger'), 'text-(--sk-bad)')
+  assert.equal(recipeStatusSummaryValueClass('danger'), 'text-(--sk-bad-ink)')
 })
 
 test('resolveRecipeStatusSummaryValue masks retained values while pending', () => {
@@ -107,8 +107,8 @@ test('recipeStatusDeltaCaption appears once a delta exists and flags the anchor 
 })
 
 test('recipeStatusDeltaClass maps every tone to a token colour', () => {
-  assert.equal(recipeStatusDeltaClass('ok'), 'text-(--sk-ok)')
-  assert.equal(recipeStatusDeltaClass('bad'), 'text-(--sk-bad)')
+  assert.equal(recipeStatusDeltaClass('ok'), 'text-(--sk-ok-ink)')
+  assert.equal(recipeStatusDeltaClass('bad'), 'text-(--sk-bad-ink)')
   assert.equal(recipeStatusDeltaClass('neutral'), 'text-(--sk-ink)')
   assert.equal(recipeStatusDeltaClass('none'), 'text-(--sk-ink-muted)')
 })

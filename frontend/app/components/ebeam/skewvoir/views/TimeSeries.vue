@@ -159,7 +159,7 @@
          in the chart, and claiming 장비 차이 there is simply false. -->
     <p
       v-if="recipeMixWarning"
-      class="flex w-fit items-center gap-1.5 rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-2.5 py-1.5 text-sm text-(--sk-warn)"
+      class="flex w-fit items-center gap-1.5 rounded-(--sk-r-chip) bg-(--sk-warn-soft) px-2.5 py-1.5 text-sm text-(--sk-warn-ink)"
     >
       <UIcon
         name="i-lucide-triangle-alert"

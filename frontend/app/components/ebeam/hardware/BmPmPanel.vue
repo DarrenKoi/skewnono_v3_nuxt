@@ -124,8 +124,8 @@ const HEADER_KEYS = new Set(['eqp_id', 'job_starts', 'job_end', 'category'])
 
 // Free-text notes carry their own severity: a problem is not a comment.
 const NOTE_TONES: Record<string, string> = {
-  zzproblem: 'text-(--sk-bad)',
-  hltext: 'text-(--sk-warn)'
+  zzproblem: 'text-(--sk-bad-ink)',
+  hltext: 'text-(--sk-warn-ink)'
 }
 const noteTone = (key: string) => NOTE_TONES[key] ?? ''
 
@@ -167,9 +167,9 @@ const badgeFor = (category: string, plan: boolean): WorkItem['badge'] => {
       label,
       detailLabel,
       class: category === 'BM'
-        ? 'border border-dashed border-(--sk-bad) text-(--sk-bad)'
+        ? 'border border-dashed border-(--sk-bad) text-(--sk-bad-ink)'
         : category === 'PM'
-          ? 'border border-dashed border-(--sk-ok) text-(--sk-ok)'
+          ? 'border border-dashed border-(--sk-ok) text-(--sk-ok-ink)'
           : 'border border-dashed border-(--sk-border-soft) text-(--sk-ink-muted)'
     }
   }
@@ -177,9 +177,9 @@ const badgeFor = (category: string, plan: boolean): WorkItem['badge'] => {
     label,
     detailLabel,
     class: category === 'PM'
-      ? 'bg-(--sk-ok-soft) text-(--sk-ok)'
+      ? 'bg-(--sk-ok-soft) text-(--sk-ok-ink)'
       : category === 'BM'
-        ? 'bg-(--sk-bad-soft) text-(--sk-bad)'
+        ? 'bg-(--sk-bad-soft) text-(--sk-bad-ink)'
         : 'bg-(--sk-muted-surface) text-(--sk-ink-muted)'
   }
 }

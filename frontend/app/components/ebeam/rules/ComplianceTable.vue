@@ -70,7 +70,7 @@
             <span
               class="inline-flex h-6 min-w-8 items-center justify-center rounded-[var(--sk-r-chip)] border px-2 font-mono text-[12px] font-semibold whitespace-nowrap tabular-nums"
               :class="dev.violation_count > 0
-                ? 'border-(--sk-bad-border) bg-(--sk-bad-soft) text-(--sk-bad)'
+                ? 'border-(--sk-bad-border) bg-(--sk-bad-soft) text-(--sk-bad-ink)'
                 : 'border-(--sk-border) bg-(--sk-muted-surface) text-(--sk-ink-muted)'"
               :title="violationTitle(dev)"
             >{{ formatViolations(dev) }}</span>

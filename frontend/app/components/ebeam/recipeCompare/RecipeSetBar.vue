@@ -7,7 +7,7 @@
           label="Recipe 검색"
           class="-ml-2"
         />
-        <p class="sk-meta text-(--sk-brand)">
+        <p class="sk-meta text-(--sk-brand-ink)">
           비교 대상 recipe · {{ entries.length }}
         </p>
       </div>

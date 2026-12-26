@@ -123,7 +123,7 @@ const cellStyle = (v: number | null, i: number, j: number) => {
   if (i === j || v === null) return { color: 'var(--sk-ink-subtle)' }
   return v <= (active.value?.thresholdNm ?? 0)
     ? { background: 'var(--sk-ok-soft)', color: 'var(--sk-ink)', fontWeight: 600 }
-    : { background: 'var(--sk-bad-soft)', color: 'var(--sk-bad)', fontWeight: 700 }
+    : { background: 'var(--sk-bad-soft)', color: 'var(--sk-bad-ink)', fontWeight: 700 }
 }
 
 const pairTitle = (i: number, j: number, v: number | null) => {

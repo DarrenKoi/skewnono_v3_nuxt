@@ -126,7 +126,7 @@
                 class="whitespace-nowrap px-3 py-1.5 text-right sk-value-num text-sm first:text-left"
                 :class="[
                   row.measurement_point === selectedPoint ? 'font-semibold' : '',
-                  row[col.key] === false ? 'text-(--sk-bad)' : ''
+                  row[col.key] === false ? 'text-(--sk-bad-ink)' : ''
                 ]"
               >
                 {{ formatPointCell(row[col.key]) }}

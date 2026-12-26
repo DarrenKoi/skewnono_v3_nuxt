@@ -329,11 +329,11 @@ const usageBarClass = (percent: number) => {
 const usageTextClass = (percent: number) => {
   switch (storageUsageTier(percent)) {
     case 'critical':
-      return 'text-(--sk-bad)'
+      return 'text-(--sk-bad-ink)'
     case 'warning':
-      return 'text-(--sk-warn)'
+      return 'text-(--sk-warn-ink)'
     default:
-      return 'text-(--sk-ok)'
+      return 'text-(--sk-ok-ink)'
   }
 }
 
@@ -354,9 +354,9 @@ const rcpTier = (count: number): RcpTier => {
 const rcpClass = (count: number) => {
   switch (rcpTier(count)) {
     case 'critical':
-      return 'text-(--sk-bad) font-bold'
+      return 'text-(--sk-bad-ink) font-bold'
     case 'warning':
-      return 'text-(--sk-warn) font-semibold'
+      return 'text-(--sk-warn-ink) font-semibold'
     default:
       return ''
   }

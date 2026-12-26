@@ -86,7 +86,7 @@
                 <span
                   v-for="reason in entry.reasons"
                   :key="reason"
-                  class="rounded-(--sk-r-chip) bg-(--sk-bad)/10 px-1.5 py-0.5 text-xs font-semibold text-(--sk-bad)"
+                  class="rounded-(--sk-r-chip) bg-(--sk-bad)/10 px-1.5 py-0.5 text-xs font-semibold text-(--sk-bad-ink)"
                 >
                   {{ reasonLabel(reason) }}
                 </span>
@@ -128,9 +128,9 @@ const statusLabel = (status: Readiness['status']): string =>
 
 const statusClass = (status: Readiness['status']): string =>
   status === 'ready'
-    ? 'bg-(--sk-ok-soft) text-(--sk-ok)'
+    ? 'bg-(--sk-ok-soft) text-(--sk-ok-ink)'
     : status === 'limited'
-      ? 'bg-(--sk-warn-soft) text-(--sk-warn)'
+      ? 'bg-(--sk-warn-soft) text-(--sk-warn-ink)'
       : 'bg-(--sk-chip-bg) text-(--sk-ink-muted)'
 
 // Human-readable labels for reason codes (exclusion + readiness reasons).

@@ -53,8 +53,8 @@
             <td
               class="px-1.5 py-1 font-mono whitespace-nowrap"
               :class="s.parameter === activeParam
-                ? 'font-semibold text-(--sk-brand)'
-                : selectedSet.has(s.parameter) ? 'font-medium text-(--sk-brand)' : 'text-(--sk-ink)'"
+                ? 'font-semibold text-(--sk-brand-ink)'
+                : selectedSet.has(s.parameter) ? 'font-medium text-(--sk-brand-ink)' : 'text-(--sk-ink)'"
             >
               {{ paramLabel(s.parameter) }}
             </td>

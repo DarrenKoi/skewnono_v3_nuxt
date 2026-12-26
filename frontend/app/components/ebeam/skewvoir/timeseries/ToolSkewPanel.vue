@@ -13,7 +13,7 @@
   >
     <UIcon
       name="i-lucide-unlink"
-      class="size-5 text-(--sk-warn)"
+      class="size-5 text-(--sk-warn-ink)"
     />
     <p class="sk-body">
       recipe {{ skew.recipes }}종을 장비가 하나씩 나눠 측정해, 장비 차이를 recipe 차이와 분리할 수 없습니다.

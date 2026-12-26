@@ -24,7 +24,7 @@
         <span
           v-for="u in unstable"
           :key="u.point"
-          class="inline-flex h-6 items-center gap-1.5 rounded-(--sk-r-sidebar) bg-(--sk-bad-soft) px-2 text-xs font-semibold text-(--sk-bad) ring-1 ring-(--sk-bad-border) ring-inset"
+          class="inline-flex h-6 items-center gap-1.5 rounded-(--sk-r-sidebar) bg-(--sk-bad-soft) px-2 text-xs font-semibold text-(--sk-bad-ink) ring-1 ring-(--sk-bad-border) ring-inset"
         >
           포인트 {{ u.point }}
           <span class="font-mono tabular-nums">σ {{ fmt2(u.sd) }}</span>

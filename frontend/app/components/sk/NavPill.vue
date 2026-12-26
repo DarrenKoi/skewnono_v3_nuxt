@@ -123,7 +123,7 @@ const countClass = computed(() => {
   font-weight: 600;
   border-radius: 5px;
   background: var(--sk-border-soft);
-  color: var(--sk-ink-subtle);
+  color: var(--sk-ink-muted);
   font-variant-numeric: tabular-nums;
 }
 

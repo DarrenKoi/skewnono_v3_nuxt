@@ -231,7 +231,7 @@ const explainedTone = computed(() => {
   const carried = (props.pca?.explained[0] ?? 0) + (props.pca?.explained[1] ?? 0)
   if (carried >= 0.8) return { text: '', color: 'var(--sk-ink-subtle)' }
   if (carried >= 0.5) return { text: ' · 위치는 참고만', color: 'var(--sk-ink-muted)' }
-  return { text: ' · 2축으로 부족 — 셀 행렬을 보십시오', color: 'var(--sk-bad)' }
+  return { text: ' · 2축으로 부족 — 셀 행렬을 보십시오', color: 'var(--sk-bad-ink)' }
 })
 const labels = computed(() => toolLabels(props.tools))
 const labelFor = (eqp: string) => labels.value.labelFor(eqp)
@@ -245,7 +245,7 @@ const stress = computed(() => {
   if (s < 0.05) return { text: '거리 재현 우수', color: 'var(--sk-ink-subtle)' }
   if (s < 0.10) return { text: '양호', color: 'var(--sk-ink-subtle)' }
   if (s < 0.20) return { text: '보통 — 위치는 참고만', color: 'var(--sk-ink-muted)' }
-  return { text: '나쁨 — 아래 쌍별 행렬을 보십시오', color: 'var(--sk-bad)' }
+  return { text: '나쁨 — 아래 쌍별 행렬을 보십시오', color: 'var(--sk-bad-ink)' }
 })
 
 // One square domain shared by both axes. MDS distances are only readable if the

@@ -139,7 +139,7 @@ const systemStatus = computed(() => {
             <div class="flex items-center gap-1.5 border-b border-(--sk-border-soft) pb-1.5">
               <UIcon
                 name="i-lucide-triangle-alert"
-                class="size-3.5 shrink-0 text-(--sk-warn)"
+                class="size-3.5 shrink-0 text-(--sk-warn-ink)"
               />
               <span class="text-xs font-bold uppercase tracking-[0.2em] text-(--sk-ink-subtle)">데이터 반출 금지</span>
             </div>

@@ -40,10 +40,10 @@ withDefaults(defineProps<{
 const emit = defineEmits<{ (e: 'select-stat', key: string): void }>()
 
 const toneTextClass = (tone: MetaBarStatTone = 'neutral') => ({
-  ok: 'text-(--sk-ok)',
-  bad: 'text-(--sk-bad)',
-  warn: 'text-(--sk-warn)',
-  accent: 'text-(--sk-accent)',
+  ok: 'text-(--sk-ok-ink)',
+  bad: 'text-(--sk-bad-ink)',
+  warn: 'text-(--sk-warn-ink)',
+  accent: 'text-(--sk-brand-ink)',
   neutral: 'text-(--sk-ink)'
 }[tone])
 

@@ -77,7 +77,7 @@ const items = computed(() => buildRecipeDetailNavItems(
     <!-- Recipe identity lives on the right, mirroring the stats cluster in the
          장비 상태 / Recipe 현황 meta bars. -->
     <div class="ml-auto min-w-0 pr-1 text-right">
-      <p class="sk-eyebrow text-(--sk-brand)">
+      <p class="sk-eyebrow text-(--sk-brand-ink)">
         RECIPE
       </p>
       <p

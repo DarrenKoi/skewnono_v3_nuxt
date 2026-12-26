@@ -53,14 +53,14 @@
     />
     <p class="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 sk-meta">
       <span>{{ block }} · {{ column }} · {{ mode === 'box' ? '분포' : stat }}</span>
-      <span class="text-(--sk-brand)">● {{ bandName }} 밖</span>
+      <span><span :style="{ color: OUT }">●</span> {{ bandName }} 밖</span>
       <span>▬ μ</span>
       <span>┄ {{ bandName }} = μ ± 3σ (σ = {{ limitStat }}들의 MAD 기반 강건 표준편차 · 이상치가 범위를 넓히지 않음)</span>
       <span v-if="pinnedCount">기준 {{ pinnedCount }}건 고정 · 기준 측정은 판정하지 않음</span>
       <span
         v-for="r in shortRecipes"
         :key="r"
-        class="text-(--sk-warn)"
+        class="text-(--sk-warn-ink)"
       >{{ recipes.length > 1 ? `${r} · ` : '' }}기준 표본 부족 (기준 값 2건 이상부터)</span>
       <span v-if="note">{{ note }}</span>
     </p>

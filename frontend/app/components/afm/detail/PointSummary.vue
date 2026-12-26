@@ -95,7 +95,7 @@
             <!-- Only a stated false is a failure; a missing cell is unknown. -->
             <span
               class="ml-auto shrink-0 sk-value-num font-semibold"
-              :class="block.row.Valid === false ? 'text-(--sk-bad)' : ''"
+              :class="block.row.Valid === false ? 'text-(--sk-bad-ink)' : ''"
             >Valid {{ formatPointCell(block.row.Valid) }}</span>
           </p>
         </div>

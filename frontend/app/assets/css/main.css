@@ -140,7 +140,7 @@
   --sk-nav-border: oklch(0.90 0.014 80);
   /* --sk-ink is defined once, in the selection block below (#15110D). */
   --sk-ink-muted: oklch(0.47 0.014 60);
-  --sk-ink-subtle: oklch(0.66 0.012 70);
+  --sk-ink-subtle: oklch(0.54 0.012 70);
   --sk-chip-bg: oklch(0.95 0.014 80);
   --sk-chip-text: oklch(0.45 0.014 60);
   --sk-on-bg: #d9f5e8;
@@ -165,9 +165,11 @@
   --sk-ok: oklch(0.62 0.13 145);
   --sk-ok-soft: oklch(0.94 0.05 145);
   --sk-ok-border: oklch(0.62 0.13 145 / 0.32);
+  --sk-ok-ink: oklch(0.48 0.11 145);
   --sk-bad: oklch(0.58 0.18 28);
   --sk-bad-soft: oklch(0.94 0.04 30);
   --sk-bad-border: oklch(0.58 0.18 28 / 0.32);
+  --sk-bad-ink: oklch(0.51 0.17 28);
   /* Hover for the -soft fill, and only where a bad-state element is clickable. */
   /* Light hovers away from the page (darker); the dark block below hovers away */
   /* from the canvas (lighter). L step matches the rose-100 -> rose-200 distance */
@@ -180,6 +182,7 @@
   --sk-warn: oklch(0.70 0.15 75);
   --sk-warn-soft: oklch(0.94 0.06 85);
   --sk-warn-border: oklch(0.70 0.15 75 / 0.32);
+  --sk-warn-ink: oklch(0.50 0.10 70);
 
   /* No --sk-chart-* here: ECharts draws to canvas and can't read custom
      properties, so chart color lives in utils/chartPalette.ts. Bind from there
@@ -192,10 +195,10 @@
      the bolder direction needs. */
   --sk-ink: #15110D;            /* near-black, nav active fill */
   --sk-ink-fg: #F8F4EC;         /* cream foreground on ink fill */
-  --sk-brand: #C75A3C;          /* terracotta, filter active fill */
+  --sk-brand: #B54F33;          /* terracotta: fills, borders and marks, never text */
   --sk-brand-fg: #FFF7F1;       /* on terracotta */
   --sk-brand-soft: #F3DCD2;     /* tint background for filter rows */
-  --sk-brand-ink: #8A3D27;      /* readable text on --sk-brand-soft */
+  --sk-brand-ink: #8A3D27;      /* terracotta as text, on a card or on --sk-brand-soft */
 
   /* SK CI colours (SK Red = Pantone 186C, SK Orange = Pantone 158C). Fixed by
      the CI, so no .dark pair. Landing slogan (home/Slogan.vue) only. */
@@ -225,7 +228,7 @@
   --sk-nav-border: oklch(0.30 0.008 70);
   /* --sk-ink is defined once, in the selection block below (#F4EFE6). */
   --sk-ink-muted: oklch(0.74 0.008 70);
-  --sk-ink-subtle: oklch(0.56 0.008 70);
+  --sk-ink-subtle: oklch(0.66 0.008 70);
   --sk-chip-bg: oklch(0.285 0.008 70);
   --sk-chip-text: oklch(0.74 0.008 70);
   --sk-on-bg: #052e16;
@@ -240,24 +243,27 @@
   --sk-ok: oklch(0.78 0.14 150);
   --sk-ok-soft: oklch(0.32 0.06 150);
   --sk-ok-border: oklch(0.78 0.14 150 / 0.32);
+  --sk-ok-ink: oklch(0.78 0.14 150);
   --sk-bad: oklch(0.72 0.17 28);
   --sk-bad-soft: oklch(0.32 0.06 28);
   --sk-bad-border: oklch(0.72 0.17 28 / 0.32);
+  --sk-bad-ink: oklch(0.72 0.17 28);
   --sk-bad-soft-hover: oklch(0.38 0.08 28);
   --sk-bad-tint: oklch(0.72 0.17 28 / 0.10);
   --sk-warn: oklch(0.80 0.15 78);
   --sk-warn-soft: oklch(0.34 0.06 78);
   --sk-warn-border: oklch(0.80 0.15 78 / 0.32);
+  --sk-warn-ink: oklch(0.80 0.15 78);
 
   /* Bolder selection system · dark — invert the ink so nav pills still read
      as "the darkest thing on the page". Brand brightens to stay legible
      on walnut; brand-soft becomes a low-saturation tint of the dark canvas. */
   --sk-ink: #F4EFE6;            /* cream fill for nav active in dark mode */
   --sk-ink-fg: #15110D;         /* near-black foreground on cream fill */
-  --sk-brand: #E0553F;          /* warmer terracotta on dark */
+  --sk-brand: #C4422D;          /* dark enough to carry --sk-brand-fg at 4.5:1 */
   --sk-brand-fg: #FFF7F1;       /* cream on warm terracotta — same as light */
   --sk-brand-soft: oklch(0.30 0.05 38);
-  --sk-brand-ink: #F3DCD2;
+  --sk-brand-ink: oklch(0.74 0.13 38); /* lighter than the fill: the fill is 3.2:1 as text here */
 
   --sk-focus-ring: oklch(0.74 0.14 38 / 0.45);
 }
@@ -300,6 +306,12 @@
   /* NAVIGATE = ink. Makes UButton's default solid fill the ink fill the design
      system already specifies for primary actions, instead of a zinc-500 slab. */
   --ui-primary: var(--sk-ink);
+
+  /* Status = the text-safe step, because NuxtUI uses one color for a subtle
+     badge's text and for a solid button's fill. Marks keep --sk-ok/warn/bad. */
+  --ui-success: var(--sk-ok-ink);
+  --ui-warning: var(--sk-warn-ink);
+  --ui-error: var(--sk-bad-ink);
 }
 
 /* One ring color for both selection families, per the design system. */
@@ -544,6 +556,36 @@ body {
   color: var(--sk-ink-fg);
   border-color: var(--sk-ink);
   font-weight: 600;
+}
+
+/* Underline tabs: swap what is shown in the same place. Links mark themselves
+   with aria-current, real tabs with aria-selected; the class carries no state.
+   No overflow clipping here, or the focus ring is cut. */
+.sk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.sk-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  border-bottom: 2px solid transparent;
+  color: var(--sk-ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s;
+}
+.sk-tab:hover {
+  color: var(--sk-ink);
+}
+.sk-tab[aria-selected='true'],
+.sk-tab[aria-current='page'] {
+  border-color: var(--sk-ink);
+  color: var(--sk-ink);
+  font-weight: 700;
 }
 
 .sk-nav-pill--disabled {

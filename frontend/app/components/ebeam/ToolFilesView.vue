@@ -346,7 +346,7 @@
         >
           <span
             class="sk-meta"
-            :class="selectionBlocked ? 'text-(--sk-bad)' : undefined"
+            :class="selectionBlocked ? 'text-(--sk-bad-ink)' : undefined"
           >
             <b class="sk-value-num">{{ selection.files.length }}</b>개 선택
             · <b class="sk-value-num">{{ formatFileSize(selection.bytes) }}</b>

@@ -8,7 +8,7 @@
          stock one (theme `close`), so it lands in the same spot. -->
     <template #header>
       <div class="px-1 py-1 pe-8">
-        <p class="sk-eyebrow text-(--sk-brand)">
+        <p class="sk-eyebrow text-(--sk-brand-ink)">
           WAFER_ALIGN_INFO
         </p>
         <p class="mt-1 sk-heading">
