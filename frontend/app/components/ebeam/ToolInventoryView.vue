@@ -35,32 +35,47 @@
     <template v-else>
       <div class="flex shrink-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <!-- Each count applies the other filters, so it is what a click shows. -->
-        <div class="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-1.5">
-          <SkChip
-            label="전체"
-            :count="modelCount('all')"
-            :active="modelFilter === 'all'"
-            @click="modelFilter = 'all'"
-          />
-          <SkChip
-            v-for="model in models"
-            :key="model"
-            :label="model"
-            :count="modelCount(model)"
-            :active="modelFilter === model"
-            @click="modelFilter = modelFilter === model ? 'all' : model"
-          />
-          <UTooltip
-            :text="hasHostProbes ? 'Data 와 Tool 가운데 하나라도 Offline 인 장비' : '접속되지 않는 장비'"
+        <div class="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-x-5 gap-y-2">
+          <div
+            role="group"
+            aria-label="상태"
+            class="flex flex-wrap items-center gap-1.5"
           >
+            <span class="mr-1 sk-label">상태</span>
             <SkChip
-              class="ml-3"
-              :label="hasHostProbes ? '점검 실패만' : 'Offline 만'"
-              :count="downCount"
-              :active="downOnly"
-              @click="downOnly = !downOnly"
+              v-for="status in statuses"
+              :key="status.value"
+              size="sm"
+              :label="status.label"
+              :count="count(status.value, modelFilter)"
+              :active="statusFilter === status.value"
+              :title="status.hint"
+              @click="statusFilter = statusFilter === status.value ? 'all' : status.value"
             />
-          </UTooltip>
+          </div>
+          <div
+            role="group"
+            aria-label="모델"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <span class="mr-1 sk-label">모델</span>
+            <SkChip
+              size="sm"
+              label="전체"
+              :count="count(statusFilter, 'all')"
+              :active="modelFilter === 'all'"
+              @click="modelFilter = 'all'"
+            />
+            <SkChip
+              v-for="model in models"
+              :key="model"
+              size="sm"
+              :label="model"
+              :count="count(statusFilter, model)"
+              :active="modelFilter === model"
+              @click="modelFilter = modelFilter === model ? 'all' : model"
+            />
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -283,10 +298,11 @@ const IP_CELLS = ['eqp_ip', 'data_ip'] as const
 const dataCheckedAt = computed(() => rows.value.find(row => row.checked_at)?.checked_at)
 
 const globalFilter = ref('')
-const downOnly = ref(false)
+type StatusFilter = 'all' | ReturnType<typeof toolStatusRank>
+const statusFilter = ref<StatusFilter>('all')
 const modelFilter = ref<string>('all')
 
-// Empty = the default order: failed checks first (utils/toolStatus). Clicking a
+// Empty = the default order: available tools first (utils/toolStatus). Clicking a
 // header sorts by that column alone; 초기화 brings the default back.
 const sorting = ref<SortingState>([])
 
@@ -319,14 +335,20 @@ const matchesSearch = (row: SemListRow) => {
 
 const matchesModel = (row: SemListRow, model: string) => model === 'all' || row.eqp_model_cd === model
 
-const matchesDown = (row: SemListRow) => !downOnly.value || isToolDown(row)
+const matchesStatus = (row: SemListRow, status: StatusFilter) => status === 'all' || toolStatusRank(row) === status
 
-const modelCount = (model: string) =>
-  rows.value.filter(row => matchesSearch(row) && matchesModel(row, model) && matchesDown(row)).length
+const count = (status: StatusFilter, model: string) =>
+  rows.value.filter(row => matchesSearch(row) && matchesModel(row, model) && matchesStatus(row, status)).length
 
-const downCount = computed(() =>
-  rows.value.filter(row => matchesSearch(row) && matchesModel(row, modelFilter.value) && isToolDown(row)).length
-)
+// 미확인 exists only for Provision / VeritySEM, and only while a probe is missing.
+const statuses = computed(() => [
+  { value: 'all' as const, label: '전체', hint: undefined },
+  { value: 0 as const, label: 'Available', hint: hasHostProbes ? 'Data 와 Tool 이 모두 Available 인 장비' : undefined },
+  ...(rows.value.some(row => toolStatusRank(row) === 1) || statusFilter.value === 1
+    ? [{ value: 1 as const, label: '미확인', hint: 'Data 와 Tool 가운데 아직 점검하지 않은 것이 있는 장비' }]
+    : []),
+  { value: 2 as const, label: 'Offline', hint: hasHostProbes ? 'Data 와 Tool 가운데 하나라도 Offline 인 장비' : undefined }
+])
 
 const compareRows = (left: SemListRow, right: SemListRow, key: keyof SemListRow) => {
   const leftValue = left[key] ?? ''
@@ -340,7 +362,7 @@ const compareRows = (left: SemListRow, right: SemListRow, key: keyof SemListRow)
 }
 
 const filteredRows = computed(() => {
-  const matched = rows.value.filter(row => matchesSearch(row) && matchesModel(row, modelFilter.value) && matchesDown(row))
+  const matched = rows.value.filter(row => matchesSearch(row) && matchesModel(row, modelFilter.value) && matchesStatus(row, statusFilter.value))
   const currentSort = sorting.value[0]
   const direction = currentSort?.desc ? -1 : 1
 
@@ -359,7 +381,7 @@ const exportFileName = computed(() => {
 })
 
 const hasActiveTableControls = computed(() =>
-  globalFilter.value.length > 0 || downOnly.value || modelFilter.value !== 'all' || sorting.value.length > 0
+  globalFilter.value.length > 0 || statusFilter.value !== 'all' || modelFilter.value !== 'all' || sorting.value.length > 0
 )
 
 // Table hover is one of the two sanctioned direct uses of the zinc scale. A row
@@ -401,7 +423,7 @@ const sortableHeaders = columnConfigs.map(column => ({
 
 const resetTableControls = () => {
   globalFilter.value = ''
-  downOnly.value = false
+  statusFilter.value = 'all'
   modelFilter.value = 'all'
   sorting.value = []
 }

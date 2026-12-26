@@ -17,8 +17,11 @@ export const toolProbes = (row: ProbedRow): Probe[] =>
 
 export const isToolDown = (row: ProbedRow) => toolProbes(row).includes('Off')
 
-/** List order: a failed check first, then all good, then not (fully) checked. */
+/**
+ * List order: available first (user decision 2026-12-27), then not (fully)
+ * checked, then a failed check.
+ */
 export const toolStatusRank = (row: ProbedRow): 0 | 1 | 2 => {
-  if (isToolDown(row)) return 0
-  return toolProbes(row).includes('') ? 2 : 1
+  if (isToolDown(row)) return 2
+  return toolProbes(row).includes('') ? 1 : 0
 }
