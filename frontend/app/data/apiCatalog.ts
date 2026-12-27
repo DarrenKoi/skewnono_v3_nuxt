@@ -724,7 +724,7 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
         summary: 'Lot 하나를 측정한 CD 값을 측정마다 한 줄로 반환합니다. 측정 이력 검색과 MSR 파일 읽기를 서버가 대신하므로, 숫자만 필요하면 search와 msr-files 대신 이것 하나로 됩니다. 장비군 네 가지를 모두 찾습니다.',
         args: [
           { name: 'lot', kind: 'query', required: true, note: 'Lot 번호(lot_id) 전체 하나 (예: RJKT259738). 제품 코드(lot_cd)는 안 됩니다' },
-          { name: 'from', kind: 'query', required: false, note: 'YYYY-MM-DD (KST). 생략하면 to까지 7일' },
+          { name: 'from', kind: 'query', required: false, note: 'YYYY-MM-DD (KST). 생략하면 to까지 7일. from만 주면 그날부터 7일(오늘까지)' },
           { name: 'to', kind: 'query', required: false, note: 'YYYY-MM-DD (KST), 그날 포함. 생략하면 오늘. 한 번에 최대 7일이고 넘으면 400' },
           { name: 'recipe', kind: 'query', required: false, note: 'class까지 적은 전체 이름, 정확히 일치. 생략했는데 여러 개면 choose_recipe로 목록이 옵니다' },
           { name: 'parameter', kind: 'query', required: false, note: 'parameter 이름, 정확히 일치. 생략했는데 여러 개면 choose_parameter로 목록이 옵니다' },
@@ -736,13 +736,13 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
           { name: 'offset', kind: 'query', required: false, note: '건너뛸 수. 앞 응답의 next_offset을 그대로 넣습니다' },
           { name: 'limit', kind: 'query', required: false, note: 'summary는 기본 25, 최대 200건. rows는 기본이자 최대가 500점' }
         ],
-        response: '{ status, recipe, parameter, items, rows, recipes, parameters, ranges, coverage, next_offset, warnings, … } — items는 측정마다 한 줄(measured_at, eqp_id, count, mean, std, min, max), rows는 view=rows일 때의 측정점({ sequence, chip_number, cd_value }), recipes는 { fab_name, tool_type, recipe, measurements }[], parameters는 { parameter, msr_count, valid_count }[]',
+        response: '{ status, recipe, parameter, items, rows, recipes, parameters, ranges, coverage, next_offset, warnings, … } — items는 측정마다 한 줄(measured_at, eqp_id, count, mean, std, min, max), rows는 view=rows일 때의 측정점({ sequence, chip_number, cd_value }), recipes는 { fab_name, tool_type, recipe, measurements, eqp_ids }[], parameters는 { parameter, msr_count, valid_count }[]',
         notes: [
-          'status를 먼저 보십시오. ok가 아니면 숫자가 없거나 빠진 것이 있고, 이유는 warnings에 한국어로 있습니다.',
-          'choose_recipe, choose_parameter는 오류가 아니라 되묻는 답입니다. recipes나 parameters에서 골라 다시 호출하십시오. 이름이 비슷한 것을 대신 쓰지 않습니다.',
-          'no_measurement는 찾아본 기간에 측정이 없다는 뜻, retention_expired는 60일 보관 기간이 지났다는 뜻, not_yet_available은 아직 수집되지 않았다는 뜻입니다. 장비군마다 어디까지 수집됐는지는 ranges의 data_until에 있습니다.',
-          'partial은 일부 측정의 파일을 읽지 못했다는 뜻입니다. coverage의 file_missing, unreadable, parameter_missing, no_valid_value를 보고서에 함께 적으십시오. coverage의 history와 msr은 전체 건수이고 나머지는 이번 페이지의 건수입니다.',
-          'next_offset이 null이 아니면 남은 측정이 있습니다. null이 될 때까지 반복하십시오.',
+          'status를 먼저 보십시오. ok는 이번 페이지의 측정마다 값을 하나씩 받았다는 뜻입니다. 그 밖에는 숫자가 없거나 빠진 것이 있고, 이유는 warnings에 한국어로 있습니다.',
+          'choose_recipe, choose_parameter는 오류가 아니라 되묻는 답입니다. recipes나 parameters에서 골라 다시 호출하십시오. 이름이 비슷한 것을 대신 쓰지 않습니다. 후보가 하나뿐이면 묻지 않고 진행하며, 고른 이름은 응답의 recipe와 parameter에 있습니다.',
+          'no_measurement는 찾아본 기간에 측정이 없다는 뜻, retention_expired는 보관 기간(data_until부터 거꾸로 60일)이 지났다는 뜻, not_yet_available은 아직 수집되지 않았다는 뜻입니다. data_until은 장비군마다 다르며 ranges에 있습니다. too_many는 10,000건이 넘어 답할 수 없으니 조건을 좁히라는 뜻입니다.',
+          'partial은 이번 페이지에 값을 받지 못한 측정이 있다는 뜻입니다. coverage의 file_missing, unreadable, parameter_missing, no_valid_value를 보고서에 함께 적으십시오. coverage의 history와 msr은 전체 건수이고 나머지는 이번 페이지의 건수입니다.',
+          'next_offset이 null이 아니면 남은 것이 있습니다. summary에서는 측정, rows에서는 측정점입니다. null이 될 때까지 반복하십시오.',
           'std는 표본 표준편차(n-1)이고 측정점이 하나면 null입니다. unit은 parameter 이름으로 정한 값이며 모르는 이름은 nm로 나옵니다.',
           '측정마다 파일을 하나씩 읽으므로 limit이 크면 오래 걸립니다. timeout을 넉넉히 두십시오.'
         ],

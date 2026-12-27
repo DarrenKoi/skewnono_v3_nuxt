@@ -219,12 +219,17 @@
 - Handler: `routes.py` → `lot_parameter.get_lot_parameter(...)`, which calls
   `data.search_meas_hist` and `msr_file`'s `data.get_msr_file`.
 - **Nothing to write or copy at the office.** It has no provider of its own; it
-  works as soon as `meas_hist` and `msr_file` are both on office. With
-  `msr_file` still on mock every measurement comes back as `file_missing`,
-  never with invented values.
+  works as soon as `meas_hist` and `msr_file` are both on office. With only one
+  of them on office it answers 503 and says so: the values would not belong to
+  the measurements.
+- A damaged file is counted as `unreadable`. A storage, permission or
+  configuration error is not: it goes to the app's error handlers.
 - OFFICE-VERIFY: how long 25 and 200 files take to read (each one is a parent
   lookup plus a MinIO read), how often one Lot is measured in a week, and
   whether AMAT parameter names and units come through as expected.
+- Known gap, shared with `/meas-hist/search`: the office search does not check
+  `timed_out` or failed shards (`_office_search._require_complete` does it for
+  aggregations), so a partial search would read as fewer measurements.
 
 ## Verify
 

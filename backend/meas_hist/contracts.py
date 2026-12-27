@@ -144,6 +144,7 @@ class LotRecipeCandidate(TypedDict):
     tool_type: ToolType
     recipe: str
     measurements: int
+    eqp_ids: list[str]  # the way in when fab_name is blank
 
 
 class LotParameterCandidate(TypedDict):
@@ -175,7 +176,7 @@ LotParameterCoverage = TypedDict("LotParameterCoverage", {
 
 class LotParameterResponse(TypedDict):
     status: Literal[
-        "ok", "partial", "choose_recipe", "choose_parameter",
+        "ok", "partial", "choose_recipe", "choose_parameter", "too_many",
         "no_measurement", "retention_expired", "not_yet_available",
     ]
     view: Literal["summary", "rows"]

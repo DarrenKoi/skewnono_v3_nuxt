@@ -11,8 +11,12 @@ import pytest
 
 from backend import create_app
 from backend._core.contract_check import assert_matches
+from backend._runtime.data_provider import get_data_provider
 from backend.meas_hist import lot_parameter
 from backend.meas_hist.contracts import LotParameterResponse
+
+pytestmark = pytest.mark.skipif(
+    get_data_provider("meas_hist") == "office", reason="asks for a Lot that only the mock has")
 
 # The Lot the mock measures over and over (mock._lot_history_rows): five CD-SEM runs of
 # one recipe on three tools, an HV-SEM recipe, a Provision recipe, and one run weeks before.
@@ -52,16 +56,21 @@ def history(monkeypatch):
     """Replace what ONE family's search answers."""
     real = lot_parameter.search_meas_hist
 
-    def replace(family, rows, *, total=None, capped=False, out=False, anchor="2026-05-10"):
+    def replace(family, rows, *, total=None, capped=False, out=False, anchor="2026-05-10", when=None):
         def search(**kwargs):
             if kwargs["tool_type"] != family:
                 return real(**kwargs)
+            rows = when(everything)(kwargs) if when else everything
             return {
                 "total": len(rows) if total is None else total, "capped": capped,
                 "rows": rows[kwargs["offset"]:kwargs["offset"] + kwargs["limit"]],
-                "range": {"from": kwargs["date_from"], "to": min(kwargs["date_to"], anchor), "anchor": anchor},
+                "range": {
+                    "from": kwargs["date_from"] or "2026-03-11",
+                    "to": min(kwargs["date_to"] or anchor, anchor), "anchor": anchor,
+                },
                 "out_of_retention": out,
             }
+        everything = rows
         monkeypatch.setattr(lot_parameter, "search_meas_hist", search)
     return replace
 
@@ -145,10 +154,29 @@ def test_one_recipe_name_in_two_fabs_is_two_recipes(get, history):
     assert {c["fab_name"] for c in data["recipes"]} == {"R3", "M16A"}
 
 
-def test_a_capped_search_never_claims_there_is_one_recipe(get, history):
-    history("cd-sem", [_row("A", "2026-05-08")], total=10_001, capped=True)
+def test_a_tool_whose_fab_is_unknown_can_still_be_chosen(get, history):
+    # An empty fab cannot be sent back as an argument. The tool can.
+    history("cd-sem", [_row("A", "2026-05-08"), _row("B", "2026-05-07", fab_name="", eqp_id="ECDX999")])
+    data = get(f"lot={LOT}&{WEEK}&recipe={RECIPE}")
+    assert {(c["fab_name"], *c["eqp_ids"]) for c in data["recipes"]} == {("R3", "ECDX172"), ("", "ECDX999")}
+    assert any("eq" in w for w in data["warnings"])
+
+
+def test_measurements_without_a_full_name_are_not_one_recipe(get, history):
+    history("cd-sem", [
+        _row("A", "2026-05-08", full_name="", class_name="ADI", recipe_name="ONE"),
+        _row("B", "2026-05-07", full_name="", class_name="ADI", recipe_name="TWO"),
+    ])
     data = get(f"lot={LOT}&{WEEK}&tool_type=cd-sem")
-    assert data["status"] == "choose_recipe" and any("10,000" in w for w in data["warnings"])
+    assert data["status"] == "choose_recipe"
+    assert {c["recipe"] for c in data["recipes"]} == {"ADI/ONE", "ADI/TWO"}
+
+
+def test_more_measurements_than_can_be_searched_is_not_answered(get, history):
+    history("cd-sem", [_row(str(n), "2026-05-08") for n in range(500)], total=10_001, capped=True)
+    data = get(f"lot={LOT}&{WEEK}&recipe={RECIPE}")
+    assert data["status"] == "too_many" and data["recipes"] == [] and data["items"] == []
+    assert any("10,000" in w for w in data["warnings"])
 
 
 # ── "nothing" says which nothing ─────────────────────────────────────────────
@@ -170,6 +198,22 @@ def test_a_product_code_is_not_a_lot_and_the_answer_says_so(get):
     assert data["status"] == "no_measurement" and any("lot_cd" in w for w in data["warnings"])
 
 
+def test_an_ordinary_empty_answer_does_not_blame_the_lot_number(get):
+    assert not any("lot_cd" in w for w in get(f"lot=RJKT999999&{WEEK}")["warnings"])
+
+
+def test_the_first_day_of_retention_is_searched_although_it_began_in_the_afternoon(get, history):
+    # The office keeps 60 days back from the newest measurement's time of day. The
+    # search calls that whole first day expired when it is the last day asked for.
+    def expired_unless_the_next_day_is_asked_for(rows):
+        return lambda kwargs: [] if kwargs["date_to"] <= "2026-03-11" else rows
+    history("cd-sem", [_row("A", "2026-03-11", "18:00:00")], when=expired_unless_the_next_day_is_asked_for)
+    data = get(f"lot={LOT}&from=2026-03-05&to=2026-03-11&tool_type=cd-sem&recipe={RECIPE}")
+    assert data["coverage"]["history"] == 1
+    assert data["ranges"][0]["searched_to"] == "2026-03-11"
+    assert any("2026-03-11" in w for w in data["warnings"])
+
+
 def test_a_period_that_starts_before_retention_says_where_it_was_cut(get):
     data = get("lot=RJKT999999&from=2026-03-08&to=2026-03-14&tool_type=cd-sem")
     assert data["ranges"][0]["searched_from"] == "2026-03-11"
@@ -184,6 +228,15 @@ def test_a_family_whose_data_stops_earlier_is_named(get, history):
     assert state["cd-sem"][0] == "searched"
     assert data["status"] == "no_measurement"
     assert any("veritysem" in w and "2026-05-01" in w for w in data["warnings"])
+
+
+def test_fractions_of_a_second_are_kept_and_ordered(get, history, files):
+    history("cd-sem", [
+        _row("EARLY", "2026-05-08", "12:00:00"), _row("LATE", "2026-05-08", "12:00:00.900"),
+    ])
+    files(EARLY=_file(30.0, 31.0), LATE=_file(30.0, 31.0))
+    items = get(f"lot={LOT}&{WEEK}&tool_type=cd-sem&recipe={RECIPE}&parameter=CD_BOTTOM")["items"]
+    assert [i["measured_at"][11:] for i in items] == ["12:00:00.900+09:00", "12:00:00+09:00"]
 
 
 def test_midnight_of_the_next_day_is_not_in_the_period(get, history):
@@ -231,18 +284,35 @@ def test_each_way_a_measurement_gives_no_number_is_counted_apart(get, history, f
     assert data["warnings"]
 
 
-def test_a_real_measurement_next_to_a_mock_file_store_gets_no_invented_values(get, history):
-    # meas_hist on office and msr_file on mock: the mock would make numbers up for any
-    # name that arrives with a class_name and an image count.
-    history("cd-sem", [_row("20260508_REAL_RJKT259738_ECDX172", "2026-05-08", class_name="ADI", total_images=120)])
-    data = get(f"lot={LOT}&{WEEK}&tool_type=cd-sem&recipe={RECIPE}&parameter=CD_BOTTOM")
-    assert (data["status"], data["items"], data["coverage"]["file_missing"]) == ("partial", [], 1)
+def test_a_real_history_with_a_mock_file_store_is_refused(get, monkeypatch):
+    # Every value would be "missing", or invented for a name the mock happens to know.
+    monkeypatch.setattr(lot_parameter, "get_data_provider", lambda f: "office" if f == "meas_hist" else "mock")
+    assert "msr_file" in str(get(f"lot={LOT}&{WEEK}&recipe={RECIPE}", status=503)["error"])
 
 
-def test_storage_that_is_down_is_an_error_and_not_a_partial_answer(get, history, files):
-    history("cd-sem", [_row(name, "2026-05-08") for name in "ABCDE"])
-    files(**{name: RuntimeError("minio unreachable") for name in "ABCDE"})
-    get(f"lot={LOT}&{WEEK}&tool_type=cd-sem&recipe={RECIPE}&parameter=CD_BOTTOM", status=503)
+@pytest.mark.parametrize("query", [
+    f"{WEEK}&tool_type=cd-sem&recipe={RECIPE}&parameter=CD_BOTTOM",
+    "view=rows&msr=A&parameter=CD_BOTTOM&tool_type=cd-sem",
+])
+def test_storage_that_is_down_is_an_error_from_the_first_file(get, history, files, query):
+    history("cd-sem", [_row("A", "2026-05-08")])
+    files(A=RuntimeError("minio unreachable"))
+    get(f"lot={LOT}&{query}", status=503)
+
+
+def test_files_with_only_unnamed_points_are_reported(get, history, files):
+    history("cd-sem", [_row("A", "2026-05-08")])
+    files(A=_file(30.0, 31.0, parameter=""))
+    data = get(f"lot={LOT}&{WEEK}&tool_type=cd-sem&recipe={RECIPE}")
+    assert (data["status"], data["items"], data["coverage"]["parameter_missing"]) == ("partial", [], 1)
+    assert data["warnings"]
+
+
+def test_a_wrong_parameter_is_noticed_on_a_later_page_too(get):
+    data = get(f"lot={LOT}&{WEEK}&recipe={RECIPE}&parameter=oops&limit=1&offset=1")
+    assert data["status"] == "partial" and data["next_offset"] == 2
+    assert [c["parameter"] for c in data["parameters"]] == ["CD_BOTTOM"]
+    assert any("oops" in w for w in data["warnings"])
 
 
 def test_pages_follow_next_offset_to_every_measurement_once(get):
@@ -289,6 +359,8 @@ def test_rows_of_another_lots_measurement_are_not_given(get):
     (f"lot={LOT}&from=2026-05-01&to=2026-05-08", "7"),
     (f"lot={LOT}&{WEEK}&limit=201", "200"),
     (f"lot={LOT}&{WEEK}&limit=ten", "limit"),
+    (f"lot={LOT}&{WEEK}&limit={'9' * 4301}", "limit"),
+    (f"lot={LOT}&{WEEK}&offset={'9' * 4301}", "offset"),
     (f"lot={LOT}&{WEEK}&offset=-1", "offset"),
     (f"lot={LOT}&{WEEK}&view=raw", "summary"),
     (f"lot={LOT}&{WEEK}&view=rows", "msr"),
@@ -298,6 +370,11 @@ def test_rows_of_another_lots_measurement_are_not_given(get):
 ])
 def test_a_request_that_could_be_misread_is_refused_with_the_reason(get, query, names):
     assert names in str(get(query, status=400)["error"])
+
+
+def test_the_last_day_a_date_can_have_is_not_an_error(get):
+    msr = "20260505_ADI_CD_BIAS_001_RJKT259738_ECDX172"
+    assert get(f"lot={LOT}&view=rows&msr={msr}&parameter=CD_BOTTOM&to=9999-12-31")["status"] == "ok"
 
 
 def test_the_default_period_is_the_last_seven_days_including_today(get, monkeypatch):

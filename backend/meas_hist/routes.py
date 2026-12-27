@@ -160,8 +160,8 @@ def _whole_number(name: str, default: int, low: int, high: int | None = None) ->
     raw = _text_arg(name)
     if raw is None:
         return default
-    if not (raw.isascii() and raw.isdigit()) or int(raw) < low or (high is not None and int(raw) > high):
-        raise _BadArgument(f"{name}={raw!r}; expected a whole number, {low} to {high or '...'}")
+    if not (raw.isascii() and raw.isdigit() and len(raw) < 10) or not low <= int(raw) <= (high or int(raw)):
+        raise _BadArgument(f"{name}={raw[:20]!r}; expected a whole number, {low} to {high or '...'}")
     return int(raw)
 
 

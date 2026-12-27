@@ -18,7 +18,7 @@
  "GET /api/health/services": {
   "url": "/api/health/services",
   "sample": {
-   "checked_at": "2026-12-27T23:17:24Z",
+   "checked_at": "2026-12-27T23:22:34Z",
    "services": [
     {
      "detail": "mock · 6.2.7 · 1 node",
@@ -249,7 +249,7 @@
    ],
    "eqp_id": "ECDX172",
    "fab_name": "R3",
-   "fetched_at": "2026-12-27T23:17:24+00:00",
+   "fetched_at": "2026-12-27T23:22:34+00:00",
    "service": "bsm",
    "summary": "beam_shape(type:total) 원시 문서를 시간순으로 제공합니다. filter/축을 선택해 추세와 360° 빔 형상을 확인하세요.",
    "tables": [],
@@ -276,18 +276,18 @@
     "... 외 5개"
    ],
    "family": "Mec.GunVacuum",
-   "fetched_at": "2026-12-27T23:17:24+00:00",
+   "fetched_at": "2026-12-27T23:22:34+00:00",
    "param": "ChamberPressure",
    "points": [
     {
-     "avg": 0.000312925,
+     "avg": 0.000313435,
      "changes": null,
      "last": null,
-     "max": 0.000314569,
-     "min": 0.00031128,
+     "max": 0.000314049,
+     "min": 0.00031282,
      "n_bad": 0,
      "n_lines": 58,
-     "ts": "2026-12-21T08:20:00"
+     "ts": "2026-12-21T08:30:00"
     },
     "... 외 983개"
    ],
@@ -343,7 +343,7 @@
     "idw": "IDW_7923"
    },
    "recipe_id": "ADI/ADI_CD_BIAS_001",
-   "timestamp": "2026-12-28T08:17:24.592412",
+   "timestamp": "2026-12-28T08:22:34.908152",
    "tool_category": "cd-sem",
    "wafer_align_info": [
     {
@@ -840,7 +840,7 @@
    },
    "eq": null,
    "fab": "R3",
-   "fetched_at": "2026-12-28T08:17:24+09:00",
+   "fetched_at": "2026-12-28T08:22:34+09:00",
    "items": [
     {
      "count": 35,
@@ -2823,10 +2823,10 @@
   "sample": {
    "tokens": [
     {
-     "created_at": "2026-12-27T23:17:24+00:00",
-     "id": "e871fde2a897",
+     "created_at": "2026-12-27T23:22:34+00:00",
+     "id": "c839ced3be00",
      "label": "api-samples",
-     "last_used_at": "2026-12-27T23:17:24+00:00"
+     "last_used_at": "2026-12-27T23:22:34+00:00"
     },
     "... 외 2개"
    ]
@@ -2836,7 +2836,7 @@
   "url": "/api/activity/summary",
   "sample": {
    "dau": 5,
-   "generated_at": "2026-12-27T23:17:26Z",
+   "generated_at": "2026-12-27T23:22:36Z",
    "mau": 9,
    "top_features_30d": [
     {
