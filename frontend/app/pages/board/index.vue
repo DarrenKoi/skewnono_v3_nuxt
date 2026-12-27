@@ -141,12 +141,16 @@ const writing = ref(false)
         >
           <NuxtLink
             :to="`/board/${post.id}`"
+            :aria-labelledby="`board-title-${post.id}`"
             class="flex items-center gap-5 px-5 py-3.5 transition-colors duration-200 hover:bg-(--sk-muted-surface)"
           >
             <span class="min-w-0 flex-1">
               <span class="flex items-center gap-2">
                 <BoardPostTags :post="post" />
-                <span class="truncate text-[15px] font-medium text-(--sk-ink)">{{ post.title }}</span>
+                <span
+                  :id="`board-title-${post.id}`"
+                  class="truncate text-[15px] font-medium text-(--sk-ink)"
+                >{{ post.title }}</span>
               </span>
               <span class="mt-1 block truncate sk-body text-(--sk-ink-muted)">{{ post.body }}</span>
               <BoardByline

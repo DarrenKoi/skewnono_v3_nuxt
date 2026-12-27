@@ -33,9 +33,10 @@ def _invalid(err):
 
 
 @bp.errorhandler(sqlite3.OperationalError)
+@bp.errorhandler(OSError)
 def _unavailable(err):
-    # Locked past the timeout, or the file cannot be opened. The path stays in
-    # the log.
+    # Locked past the timeout, or the file or its folder cannot be made. The path
+    # stays in the log.
     current_app.logger.error("board store unavailable: %s", err)
     return error_json("unavailable", "게시판을 잠시 사용할 수 없습니다", 503)
 
@@ -97,8 +98,7 @@ def _flag(body: dict) -> bool:
     return value
 
 
-def _post_fields() -> dict:
-    body = _body()
+def _post_fields(body: dict) -> dict:
     if body.get("category") not in CATEGORIES:
         raise _Invalid("분류를 골라 주세요")
     return {
@@ -141,9 +141,9 @@ def read_post(post_id: str):
 @bp.post("/board/posts")
 @_writer
 def create_post():
-    fields = _post_fields()
-    private = _flag({"private": False, **_body()})
-    post_id = store.create_post(_author(), **fields, private=private)
+    body = _body()
+    private = "private" in body and _flag(body)
+    post_id = store.create_post(_author(), **_post_fields(body), private=private)
     return {"id": post_id}, 201
 
 
@@ -157,7 +157,7 @@ def set_private(post_id: str):
 @bp.patch("/board/posts/<post_id>")
 @_writer
 def update_post(post_id: str):
-    store.update_post(post_id, _viewer(), **_post_fields())
+    store.update_post(post_id, _viewer(), **_post_fields(_body()))
     return {"id": post_id}
 
 

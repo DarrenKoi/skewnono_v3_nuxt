@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { BOARD_CATEGORIES, boardErrorMessage, useBoardApi, type BoardDraft, type BoardPost } from '~/composables/useBoardApi'
 
-// One form for writing and editing. A new post's draft outlives closing the dialog, so a
-// stray click outside never throws away what was typed; it is cleared once it is posted.
+// One form for writing and editing. A stray click outside never throws away what was typed: a
+// new post's draft outlives closing the dialog and is cleared once it is posted, and an edit
+// closes only by its own buttons. While saving nothing can change, or the text on screen would
+// not be the text that was sent.
 const props = defineProps<{ post?: BoardPost }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [id: string] }>()
@@ -59,58 +61,64 @@ const save = async () => {
     v-model:open="open"
     :title="post ? '글 수정' : '글쓰기'"
     description="이름과 부서가 글에 표시됩니다."
+    :dismissible="!post && !saving"
+    :close="{ disabled: saving }"
     :ui="{ content: 'max-w-2xl' }"
   >
     <template #body>
       <form
         id="board-post-form"
-        class="space-y-4"
         @submit.prevent="save"
       >
-        <URadioGroup
-          v-model="draft.category"
-          legend="분류"
-          orientation="horizontal"
-          :items="BOARD_CATEGORIES"
-        />
-        <UFormField
-          label="제목"
-          required
+        <fieldset
+          :disabled="saving"
+          class="space-y-4"
         >
-          <UInput
-            v-model="draft.title"
-            :maxlength="MAX_TITLE"
-            autofocus
-            class="w-full"
+          <URadioGroup
+            v-model="draft.category"
+            legend="분류"
+            orientation="horizontal"
+            :items="BOARD_CATEGORIES"
           />
-        </UFormField>
-        <UFormField
-          label="내용"
-          required
-          :error="tooLong ? `내용은 ${MAX_BODY}자까지 쓸 수 있습니다.` : undefined"
-        >
-          <template #hint>
-            <span class="font-mono text-xs tabular-nums">{{ draft.body.length }} / {{ MAX_BODY }}</span>
-          </template>
-          <UTextarea
-            v-model="draft.body"
-            :rows="10"
-            class="w-full"
+          <UFormField
+            label="제목"
+            required
+          >
+            <UInput
+              v-model="draft.title"
+              :maxlength="MAX_TITLE"
+              autofocus
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField
+            label="내용"
+            required
+            :error="tooLong ? `내용은 ${MAX_BODY}자까지 쓸 수 있습니다.` : undefined"
+          >
+            <template #hint>
+              <span class="font-mono text-xs tabular-nums">{{ draft.body.length }} / {{ MAX_BODY }}</span>
+            </template>
+            <UTextarea
+              v-model="draft.body"
+              :rows="10"
+              class="w-full"
+            />
+          </UFormField>
+          <UCheckbox
+            v-if="!post"
+            v-model="isPrivate"
+            label="비공개로 올리기"
+            description="나와 운영자만 봅니다. 올린 뒤에도 바꿀 수 있습니다."
           />
-        </UFormField>
-        <UCheckbox
-          v-if="!post"
-          v-model="isPrivate"
-          label="비공개로 올리기"
-          description="나와 운영자만 봅니다. 올린 뒤에도 바꿀 수 있습니다."
-        />
-        <p
-          v-if="error"
-          role="alert"
-          class="sk-body text-(--sk-bad-ink)"
-        >
-          {{ error }}
-        </p>
+          <p
+            v-if="error"
+            role="alert"
+            class="sk-body text-(--sk-bad-ink)"
+          >
+            {{ error }}
+          </p>
+        </fieldset>
       </form>
     </template>
     <template #footer>
@@ -119,6 +127,7 @@ const save = async () => {
           color="neutral"
           variant="ghost"
           label="취소"
+          :disabled="saving"
           @click="open = false"
         />
         <UButton

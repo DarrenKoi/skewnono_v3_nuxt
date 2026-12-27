@@ -12,6 +12,7 @@ from backend._auth.middleware import install_identity_middleware
 from backend._auth.provider import CloudIdentityProvider
 from backend._auth.routes import bp as auth_bp
 from backend.api_tokens.providers import mock as tokens
+from backend.board import store
 from backend.board.routes import bp
 
 AUTHOR = "1234567"
@@ -99,6 +100,28 @@ def test_only_a_cookie_identity_may_write(app, as_):
     assert as_().post("/api/board/posts", json=POST).status_code == 401
 
 
+def test_every_write_refuses_an_unconfirmed_author(app, as_):
+    """Walks the url_map, so the next write route is covered the day it is added."""
+    author = as_(AUTHOR)
+    post_id = _write(author)["id"]
+    comment_id = _comment(author, post_id)
+    before = author.get(f"/api/board/posts/{post_id}").get_json()
+
+    writes = [
+        (method, rule.rule.replace("<post_id>", post_id).replace("<comment_id>", comment_id))
+        for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/board")
+        for method in rule.methods & {"POST", "PUT", "PATCH", "DELETE"}
+    ]
+    assert len(writes) == 8
+    for client in (_declared(as_, AUTHOR), _with_token(app, AUTHOR)):
+        for method, path in writes:
+            answer = client.open(path, method=method, json={**POST, "private": True})
+            assert answer.status_code == 403, (method, path)
+        post = client.get(f"/api/board/posts/{post_id}").get_json()["post"]
+        assert not (post["mine"] or post["can_delete"] or post["can_toggle_private"])
+    assert author.get(f"/api/board/posts/{post_id}").get_json() == before
+
+
 def test_a_private_post_reaches_its_author_and_the_admin_only(app, as_):
     post_id = _write(as_(AUTHOR), private=True)["id"]
     url = f"/api/board/posts/{post_id}"
@@ -148,7 +171,7 @@ def test_a_post_the_admin_hid_stays_hidden_from_everyone_but_its_author(as_):
     assert _titles(reader) == [POST["title"]]
 
 
-def test_no_reader_receives_an_employee_number(app, as_):
+def test_no_reader_receives_the_author_id(app, as_):
     post_id = _write(as_(AUTHOR))["id"]
     for client in (as_(READER), as_(ADMIN), _declared(as_, READER), _with_token(app, READER)):
         [post] = client.get("/api/board/posts").get_json()["posts"]
@@ -225,26 +248,29 @@ def test_comments_read_oldest_first_and_go_with_their_writer_or_the_admin(as_):
     assert _comments(author, post_id) == []
 
 
-def test_a_hidden_post_answers_404_to_every_action(as_):
+def test_a_hidden_post_answers_like_one_that_never_existed(as_):
     author, reader = as_(AUTHOR), as_(READER)
     post_id = _write(author)["id"]
     comment_id = _comment(reader, post_id)
     assert _set_private(author, post_id, True) == 200
 
-    url = f"/api/board/posts/{post_id}"
-    answers = [
-        reader.get(url),
-        reader.patch(url, json=POST),
-        reader.delete(url),
-        reader.put(f"{url}/private", json={"private": False}),
-        reader.put(f"{url}/like"),
-        reader.delete(f"{url}/like"),
-        reader.post(f"{url}/comments", json={"body": "보이나요"}),
-        # Their own comment, but it now sits under a post they may not know about.
-        reader.delete(f"/api/board/comments/{comment_id}"),
-    ]
-    assert [a.status_code for a in answers] == [404] * len(answers)
-    assert len({str(a.get_json()) for a in answers}) == 1
+    def answers(post_id, comment_id):
+        url = f"/api/board/posts/{post_id}"
+        return [(r.status_code, r.get_json()) for r in (
+            reader.get(url),
+            reader.patch(url, json=POST),
+            reader.delete(url),
+            reader.put(f"{url}/private", json={"private": False}),
+            reader.put(f"{url}/like"),
+            reader.delete(f"{url}/like"),
+            reader.post(f"{url}/comments", json={"body": "보이나요"}),
+            # Their own comment, but it now sits under a post they may not know about.
+            reader.delete(f"/api/board/comments/{comment_id}"),
+        )]
+
+    hidden = answers(post_id, comment_id)
+    assert {status for status, _ in hidden} == {404}
+    assert hidden == answers("nope", "nope")
     assert len(_comments(author, post_id)) == 1
 
 
@@ -278,19 +304,20 @@ def test_the_longest_allowed_text_is_kept_whole(as_):
         assert author.post(url, json={"body": body}).status_code == 400
 
 
-def test_another_site_cannot_post_with_the_readers_cookie(as_):
-    # A cross-site page can send these two without asking the browser first;
+def test_a_form_or_plain_text_body_writes_nothing(as_):
+    # The two bodies a cross-site page can send without asking the browser first.
     # JSON, PUT, PATCH and DELETE all need a preflight this app does not grant.
     author = as_(AUTHOR)
-    assert author.post("/api/board/posts", data=POST).status_code == 400
-    assert author.post(
-        "/api/board/posts", data='{"category":"info","title":"t","body":"b"}',
-        content_type="text/plain",
-    ).status_code == 400
-    assert _titles(author) == []
+    post_id = _write(author)["id"]
+    text = '{"category":"info","title":"t","body":"b"}'
+    for path in ("/api/board/posts", f"/api/board/posts/{post_id}/comments"):
+        assert author.post(path, data=POST).status_code == 400
+        assert author.post(path, data=text, content_type="text/plain").status_code == 400
+    assert _titles(author) == [POST["title"]]
+    assert _comments(author, post_id) == []
 
 
-def test_nothing_from_the_board_is_kept_by_the_browser(as_):
+def test_every_answer_is_marked_no_store(as_):
     author = as_(AUTHOR)
     post_id = _write(author, private=True)["id"]
     for path in ("posts", f"posts/{post_id}", "posts/nope"):
@@ -298,10 +325,21 @@ def test_nothing_from_the_board_is_kept_by_the_browser(as_):
 
 
 def test_a_store_that_cannot_be_opened_is_a_503_not_an_empty_board(as_, monkeypatch, tmp_path):
-    monkeypatch.setenv("SKEWNONO_BOARD_DB", str(tmp_path / "missing" / "board.db"))
-    response = as_(AUTHOR).get("/api/board/posts")
-    assert response.status_code == 503
-    assert "missing" not in response.get_json()["error"]["message"]
+    blocked = tmp_path / "a-file"
+    blocked.write_text("")
+    reader = as_(AUTHOR)
+
+    monkeypatch.setenv("SKEWNONO_BOARD_DB", str(blocked / "board.db"))
+    answers = [reader.get("/api/board/posts")]
+    # On the cloud the folder is made on first use, and that can fail as well.
+    monkeypatch.delenv("SKEWNONO_BOARD_DB")
+    monkeypatch.setattr(store, "is_cloud", lambda: True)
+    monkeypatch.setattr(store, "CLOUD_BOARD_DB", blocked / "board_data" / "board.db")
+    answers.append(reader.get("/api/board/posts"))
+
+    for answer in answers:
+        assert answer.status_code == 503
+        assert "a-file" not in str(answer.get_json())
 
 
 def test_the_operators_words_are_marked_as_theirs(as_):

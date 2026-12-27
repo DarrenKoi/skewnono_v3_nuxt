@@ -15,33 +15,43 @@ const editing = ref(false)
 const comment = ref('')
 const busy = ref(false)
 
-/** Every change goes to the server and the page is read again, so what is on screen is
- *  what everyone else would see. Resolves to whether it worked. */
-const run = async (change: () => Promise<unknown>): Promise<boolean> => {
-  if (busy.value) return false
+let left = false
+onBeforeUnmount(() => {
+  left = true
+})
+
+/** Every change goes to the server and the page is read again, worked or not, so what is on
+ *  screen is what everyone else would see. Busy until then: a second click in between would
+ *  post the same comment twice. */
+const change = async (action: () => Promise<unknown>) => {
+  if (busy.value) return
   busy.value = true
   try {
-    await change()
-    return true
+    await action()
   } catch (e) {
     toast.add({ title: boardErrorMessage(e), color: 'error' })
-    return false
-  } finally {
-    busy.value = false
   }
-}
-const change = async (action: () => Promise<unknown>) => {
-  const ok = await run(action)
-  await refresh()
-  return ok
+  if (!left) await refresh()
+  busy.value = false
 }
 
-const removePost = async () => {
-  if (await run(() => api.deletePost(id))) await navigateTo('/board')
-}
-const submitComment = async () => {
-  if (comment.value.trim() && await change(() => api.addComment(id, comment.value))) comment.value = ''
-}
+const removePost = () => change(async () => {
+  await api.deletePost(id)
+  // Not if the reader has already gone to another page while this was under way.
+  if (!left) await navigateTo('/board')
+  left = true
+})
+const submitComment = () => change(async () => {
+  const sent = comment.value
+  await api.addComment(id, sent)
+  if (comment.value === sent) comment.value = ''
+})
+
+// However the dialog closed: a save that failed because the post is gone leaves the draft
+// there to copy, and closing it shows that the post is gone.
+watch(editing, (open) => {
+  if (!open) refresh()
+})
 
 const privateNote = computed(() => {
   if (post.value?.private_by === 'author') return '작성자가 비공개로 둔 글입니다. 작성자와 운영자만 봅니다.'
@@ -231,7 +241,6 @@ const privateNote = computed(() => {
       <BoardPostModal
         v-model:open="editing"
         :post="post"
-        @saved="refresh()"
       />
     </template>
   </div>
