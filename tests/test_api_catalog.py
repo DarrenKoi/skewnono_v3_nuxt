@@ -91,3 +91,5 @@ def test_drift_sees_a_renamed_key_but_not_a_changed_value():
     assert drift(old, {"rows": [{"a": 9, "b": {"2026-02-02": {"n": 5}, "...": "외 7개"}}], "note": {"x": 1}}) == []
     assert drift(old, {"rows": [], "note": None}) == []
     assert drift(old, {"rows": [{"a": 1, "c": 2}], "note": None}) == ["$.rows[].b", "$.rows[].c"]
+    assert drift(old, {"rows": {"a": 1}, "note": None}) == ["$.rows"]
+    assert drift(old, None) == ["$"]  # a file or an HTML page where JSON was

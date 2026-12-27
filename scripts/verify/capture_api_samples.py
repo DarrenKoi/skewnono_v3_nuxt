@@ -22,8 +22,11 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 from urllib.parse import quote
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -44,9 +47,13 @@ console.log(JSON.stringify(apiGroups.flatMap(group => group.endpoints.map(endpoi
 })))))
 """
 
-# The AFM mock dates its measurements from today, so no file name written in the
-# catalog can exist tomorrow. The documented one is swapped for a live one on the
-# way in, and back on the way out so a recapture does not rewrite every AFM sample.
+# Two mocks answer by the clock: AFM lists the files up to today, and some of its
+# files carry fewer `information` keys; the alarm board is empty one minute in four.
+# Unpinned, the same code passes one day and fails the next.
+_PINNED_NOW = datetime(2026, 12, 28, 9, 1, tzinfo=timezone(timedelta(hours=9)))
+
+# The catalog names one AFM file the mock never rolls. It is swapped for a listed one on
+# the way in, and back on the way out.
 _DOC_AFM_STEM = "#261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#"
 _DOC_AFM_POINT = "0001_X000_Y000_0001"
 
@@ -75,6 +82,14 @@ def run_examples(entries: list[dict[str, Any]]) -> Iterator[tuple[dict[str, Any]
     """
     from backend import create_app
 
+    with (
+        patch("backend.afm.providers.mock._today", _PINNED_NOW.date),
+        patch("backend.ebeam.live_alarm.providers.mock.time", SimpleNamespace(time=_PINNED_NOW.timestamp)),
+    ):
+        yield from _run(entries, create_app)
+
+
+def _run(entries: list[dict[str, Any]], create_app) -> Iterator[tuple[dict[str, Any], Any, Any]]:
     afm: dict[str, str] = {}
     for index, entry in enumerate(entries):
         if index % 30 == 0:
@@ -123,7 +138,11 @@ def shorten(value: Any) -> Any:
 def drift(old: Any, new: Any, at: str = "$") -> list[str]:
     """Where two shortened payloads differ in KEYS. Values are not the contract, and
     neither is how many rows the mock rolls today: an empty list or a null on either
-    side says nothing about the shape, so it is not a difference."""
+    side says nothing about the shape, so it is not a difference. A list that became an
+    object is one, and so is an answer that stopped being JSON (None at the root)."""
+    if type(old) is not type(new) and (at == "$" or None not in (old, new)):
+        if at == "$" or isinstance(old, (dict, list)) or isinstance(new, (dict, list)):
+            return [at]
     if isinstance(old, list) and isinstance(new, list):
         return drift(old[0], new[0], f"{at}[]") if old and new else []
     if isinstance(old, dict) and isinstance(new, dict):

@@ -22,7 +22,7 @@ export type ApiPrompt = {
 
 export const LLM_WORKING_RULES = [
   '〈 〉 안의 값이 비어 있거나 예시 그대로이면 코드를 쓰기 전에 저에게 물어봐 주세요.',
-  'Python 3와 requests, pandas, openpyxl, matplotlib만 써 주세요. 사내 PC라 다른 패키지는 설치가 안 될 수 있으니 필요하면 먼저 물어봐 주세요.',
+  'Python 3와 requests, pandas, openpyxl, matplotlib만 써 주세요. 시작할 때 설치되어 있는지 확인하고, 없으면 설치 명령을 알려 주세요. 사내 PC라 다른 패키지는 설치가 안 될 수 있으니 필요하면 먼저 물어봐 주세요.',
   '처음부터 전부 받지 말고, 범위를 좁혀 한 번만 호출해 실제 응답의 필드 이름과 건수를 확인한 뒤 나머지를 작성해 주세요. 직접 실행할 수 없는 환경이면 확인용 짧은 코드를 먼저 주세요. 제가 실행해서 결과를 알려 드리겠습니다.',
   '아래 문서에 없는 endpoint, 인자, 필드 이름을 지어내지 마세요. 필요한 데이터가 문서에 없으면 없다고 말해 주세요.',
   '결과 맨 앞에 조회 조건, 조회한 시각, 받은 건수, 빠지거나 실패한 건수를 적어 주세요.',
@@ -34,13 +34,14 @@ export const LLM_WORKING_RULES = [
 export const LLM_API_RULES = [
   'BASE_URL에 이미 /api가 들어 있습니다. 문서의 경로 /api/sem-list는 f"{BASE_URL}/sem-list"로 부릅니다. /api를 두 번 붙이지 마세요. 사내망에서만 접속되고 https가 아니라 http입니다.',
   '토큰은 환경 변수 SKEWNONO_TOKEN에서 읽습니다. 코드, 로그, 결과 파일에 토큰을 적거나 출력하지 마세요.',
-  '대부분의 endpoint는 모르는 인자를 오류 없이 무시합니다. 인자 이름은 문서에 적힌 그대로 쓰고, 응답에 돌아온 조건(fab_names, start_date, end_date, lot_cd 등)이 요청과 같은지 확인하세요. 응답의 필드 이름과 요청 인자의 이름은 다를 수 있습니다.',
-  'fab은 fab_name(M16A, R3)으로 지정합니다. fac_id(M16)는 상위 묶음이라 다른 값입니다. 어떤 fab과 장비가 있는지 모르면 GET /api/sem-list로 확인하세요.',
+  '대부분의 endpoint는 모르는 인자를 오류 없이 무시합니다. 인자 이름은 문서에 적힌 그대로 쓰세요. 응답의 필드 이름과 다를 수 있습니다. 적용된 조건(fab_names, start_date, end_date, range 등)이 응답에 들어 있으면 요청과 같은지 확인하고, 없으면 받은 row의 값으로 확인하세요.',
+  '선택 인자를 생략하면 그 조건으로 거르지 않습니다. 예외는 인자 설명에 적혀 있습니다. 날짜 기본값은 오늘이 아니라 데이터가 있는 마지막 날을 기준으로 하므로, "최근 7일"처럼 기간이 정해진 일에는 시작일과 종료일을 직접 넣으세요.',
+  'fab은 fab_name(M16A, R3)으로 지정합니다. fac_id(M16)는 상위 묶음이라 다른 값입니다. 어떤 fab과 장비가 있는지 모르면 GET /api/sem-list(인자 없음, 장비마다 eqp_id, fab_name, eqp_model_cd)로 확인하세요.',
   'lot_id(RJKT259738)는 Lot 하나의 번호이고 lot_cd(RJKT)는 제품 코드입니다. 서로 바꿔 쓰지 마세요.',
   '측정과 장비의 시각은 한국 시각(KST)입니다. 오프셋이 없는 시각은 KST로 읽고, 측정 이력의 timestamp, start_time, end_time은 끝에 Z가 붙어 있어도 KST이니 9시간을 더하지 마세요. +09:00이나 +00:00이 적힌 시각은 적힌 대로 읽습니다. checked_at과 generated_at의 Z는 실제 UTC입니다.',
   '호출은 사용자당 5초에 50회까지입니다. 반복 호출 사이에 0.2초를 쉬고, 여러 건을 한 번에 받는 endpoint가 있으면 그것을 쓰세요. 429가 오면 Retry-After 헤더의 초만큼 기다린 뒤 다시 보냅니다.',
-  '400, 401, 403, 404는 다시 보내도 같은 답이 옵니다. 재시도하지 말고 본문의 error를 읽어 원인을 고치세요. 503은 장비나 저장소에 접속하지 못한 것이니 잠시 뒤 두세 번만 다시 시도합니다. 502는 원본 데이터 문제이고, recipe-search에서는 recipe 이름이나 fab이 틀렸을 때도 502입니다.',
-  '오류 본문의 error는 문자열일 때도 있고 {"code", "message"} 객체일 때도 있습니다. 둘 다 처리하세요.',
+  '400, 401, 403, 404, 410은 다시 보내도 같은 답이 옵니다. 재시도하지 말고 본문을 읽어 원인을 고치세요. 403은 토큰으로 열 수 없는 데이터이거나 계정이 차단된 경우입니다. 502와 503은 두 번까지만 간격을 두고 다시 시도하고, 그래도 같으면 메시지를 보여 주고 멈추세요. 접속 장애일 수도 있고 서버 설정 문제일 수도 있습니다. recipe-search는 recipe 이름이나 fab이 틀렸을 때도 502입니다.',
+  '오류 본문은 세 가지입니다. JSON의 error가 문자열이거나, {"code", "message"} 객체이거나, JSON이 아닌 글입니다. JSON으로 읽지 못하면 상태 코드와 본문 앞부분을 그대로 보여 주세요.',
   '0건은 "없었다"는 증거가 아닙니다. 조건이 틀렸는지, 보관 기간을 벗어났는지 먼저 확인하세요. null은 0이 아니라 "값이 없거나 판단할 수 없음"입니다.',
   '응답이 수백 KB에서 몇 MB인 endpoint가 있습니다. 응답을 통째로 출력하지 말고 파일로 저장한 뒤 건수와 첫 row만 출력하세요.',
   '문서의 응답 예시는 필드 이름을 보여 주려고 줄인 것이고 값은 지어낸 값입니다. "... 외 N개"는 생략 표시이며 실제 응답에는 없습니다. 예시의 장비 ID, recipe, MSR 이름을 실제 값으로 쓰지 마세요.'
@@ -53,9 +54,9 @@ export const API_PROMPTS: ApiPrompt[] = [
     ask: `SKEWNONO API에 연결되는지 확인하는 스크립트를 만들어 주세요.
 
 1. 제 토큰이 유효한지 확인하고, 안 되면 무엇이 문제인지 한국어로 알려 주세요.
-2. 장비 목록을 받아 fab별, 장비군별(CD-SEM, HV-SEM, VeritySEM, Provision) 대수를 표로 출력해 주세요.
-3. 전체 장비 목록을 Excel 파일로 저장해 주세요.`,
-    endpoints: ['GET /api/me', 'GET /api/sem-list']
+2. 장비 목록을 받아 fab별, 장비군별(CD-SEM, HV-SEM, VeritySEM, Provision) 대수를 표로 출력해 주세요. 아직 연결되지 않은 장비는 옆에 따로 세어 주세요.
+3. 두 목록을 시트로 나눠 Excel 파일 하나로 저장해 주세요.`,
+    endpoints: ['GET /api/me', 'GET /api/sem-list', 'GET /api/sem-list/pending']
   },
   {
     title: 'Lot 하나의 CD 값 모아 보기',
@@ -65,7 +66,7 @@ export const API_PROMPTS: ApiPrompt[] = [
 1. 측정마다, parameter마다 측정 시각, 장비, recipe, 측정점 수, 평균, 표준편차, 최솟값, 최댓값을 표로 만들어 Excel로 저장해 주세요.
 2. parameter마다 가로축은 시각, 세로축은 CD 평균인 그래프를 장비별로 색을 나눠 PNG로 저장해 주세요.
 3. recipe가 여러 개면 값을 합치지 말고 recipe별로 나눠 주세요.
-4. 측정에 실패한 건(msr_check가 No)과 데이터를 받지 못한 MSR이 몇 건인지 따로 알려 주세요.`,
+4. align fail과 measurement fail(fail_ratio가 15% 초과)이 몇 건인지, 데이터를 받지 못한 MSR이 몇 건인지 따로 알려 주세요.`,
     endpoints: ['GET /api/meas-hist/search', 'POST /api/msr-files']
   },
   {
@@ -88,9 +89,9 @@ export const API_PROMPTS: ApiPrompt[] = [
   {
     title: '측정 이미지 저장하기',
     result: 'Lot의 측정 이미지를 측정별 폴더로 정리해 저장합니다.',
-    ask: `Lot 〈lot_id, 예: RJKT259738〉의 측정 이미지를 내려받는 스크립트를 만들어 주세요.
+    ask: `〈CD-SEM〉으로 측정한 Lot 〈lot_id, 예: RJKT259738〉의 측정 이미지를 내려받는 스크립트를 만들어 주세요.
 
-1. 측정(MSR)마다 폴더를 만들고 그 안에 이미지를 저장해 주세요. 형식은 〈jpg〉만 받아 주세요.
+1. 측정(MSR)마다 폴더를 만들고 그 안에 이미지를 저장해 주세요. 형식은 〈jpg〉만 받아 주세요. Provision은 형식을 고르지 말고 있는 그대로 받아 주세요.
 2. 이미지는 장비에서 직접 읽어 오므로 동시에 여러 장을 받지 말고 한 장씩 받아 주세요.
 3. 받기 전에 전체 이미지가 몇 장인지 먼저 보여 주고 계속할지 물어봐 주세요.
 4. 이미 받은 이미지는 건너뛰고, 실패한 이미지는 목록으로 남겨 주세요.`,
@@ -99,11 +100,11 @@ export const API_PROMPTS: ApiPrompt[] = [
   {
     title: '주간 TAT · Fail 보고서 만들기',
     result: '이번 주와 지난주를 비교한 보고서를 HTML 한 장으로 만듭니다.',
-    ask: `〈R3〉 fab 〈CD-SEM〉의 지난 7일 현황을 그 앞 7일과 비교하는 보고서를 만들어 주세요.
+    ask: `〈R3〉 fab 〈CD-SEM〉의 최근 7일(어제까지) 현황을 그 앞 7일과 비교하는 보고서를 만들어 주세요.
 
 1. 측정 횟수, 총 측정 시간, align fail, measurement fail이 얼마나 늘고 줄었는지 요약표를 만들어 주세요.
 2. 날짜별 추이 그래프를 넣어 주세요.
-3. 측정 시간이 많은 recipe 10개와 fail이 많은 recipe 10개를 표로 넣어 주세요.
+3. 총 측정 시간이 많은 recipe 10개와 fail이 많은 recipe 10개를 표로 넣어 주세요.
 4. 같은 일을 다른 장비보다 오래 하는 장비와 fail이 예상보다 많은 장비를 뽑아 주세요. 표본이 적어 판단할 수 없는 장비는 따로 적어 주세요.
 5. 인터넷 연결 없이 열리는 HTML 파일 하나로 저장해 주세요.`,
     endpoints: [
@@ -124,10 +125,10 @@ export const API_PROMPTS: ApiPrompt[] = [
     ask: `〈R3, M16A〉 fab의 CD-SEM과 HV-SEM 가운데 저장 공간을 〈85〉% 이상 쓴 장비를 찾아 주세요.
 
 1. 사용률이 높은 순서로 장비 ID, fab, 모델, 사용률, 남은 용량, recipe 개수, 수집 날짜를 Excel로 저장해 주세요.
-2. 저장 공간 정보를 수집하지 못한 장비는 빼지 말고 따로 표로 만들어 주세요.
-3. 파일 이름에 날짜를 넣어 실행할 때마다 쌓이게 하고, 이전 파일이 있으면 그때보다 얼마나 늘었는지도 적어 주세요.
+2. 장비 목록에는 있는데 저장 공간 정보가 없거나 비어 있는 장비는 빼지 말고 따로 표로 만들어 주세요.
+3. 기준보다 적게 쓴 장비까지 전부 날짜별 CSV로 따로 쌓아 두고, 이전 기록이 있으면 그때보다 얼마나 늘었는지도 적어 주세요.
 4. Windows 작업 스케줄러로 매일 아침 8시에 실행하는 방법도 알려 주세요.`,
-    endpoints: ['GET /api/{tool_slug}/storage']
+    endpoints: ['GET /api/{tool_slug}/storage', 'GET /api/sem-list']
   },
   {
     title: '실시간 알람 기록하기',
@@ -143,12 +144,12 @@ export const API_PROMPTS: ApiPrompt[] = [
   },
   {
     title: 'recipe 내용과 장비별 버전 점검하기',
-    result: 'parameter와 측정 위치, 최신 버전이 없는 장비를 Excel로 정리합니다.',
+    result: 'parameter와 측정 위치, 버전이 뒤처져 보이는 장비를 Excel로 정리합니다.',
     ask: `〈R3〉 fab 〈CD-SEM〉의 recipe 〈ADI/ADI_CD_BIAS_001, DEF/DEF_REVIEW_001〉을 점검해 주세요.
 
 1. recipe마다 parameter 목록과 parameter별 측정 위치 개수를 정리해 주세요.
 2. 측정 위치 좌표는 별도 시트에 넣어 주세요.
-3. fab의 장비 가운데 이 recipe가 없거나 최신 버전이 아닌 장비를 뽑아 주세요. 접속하지 못해 확인되지 않은 장비는 "없음"과 구분해 주세요.
+3. fab의 장비를 최신 버전, 구버전, 없음, 버전 모름, 확인 못 함으로 나눠 주세요. 구버전과 없음은 확정이 아니라 "장비에서 확인할 후보"라고 적어 주세요.
 4. recipe마다 시트를 나눠 Excel 파일 하나로 저장해 주세요.`,
     endpoints: [
       'GET /api/{tool_slug}/recipe-search/measurement-locations',

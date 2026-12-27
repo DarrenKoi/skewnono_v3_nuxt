@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, request
 
+from backend._core.request_args import resolve_fab_name
 from backend.ebeam._analysis_window import (
     bad_window_weeks_response,
     resolve_window_weeks,
@@ -38,7 +39,7 @@ def _args(name: str) -> tuple[str, ...]:
 def tttm_check(tool_slug: str):
     if not is_sem_tool_slug(tool_slug):
         return bad_tool_slug_response()
-    fab_name = _arg("fab_name")
+    fab_name = resolve_fab_name()
     if fab_name is None:
         return jsonify({"error": "fab_name is required"}), 400
     recipe_id = _arg("recipe_id")
@@ -75,7 +76,7 @@ def tttm_recipes(tool_slug: str):
     """
     if not is_sem_tool_slug(tool_slug):
         return bad_tool_slug_response()
-    fab_name = _arg("fab_name")
+    fab_name = resolve_fab_name()
     if fab_name is None:
         return jsonify({"error": "fab_name is required"}), 400
     window_weeks = resolve_window_weeks()

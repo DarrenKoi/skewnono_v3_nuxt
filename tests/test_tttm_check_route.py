@@ -29,6 +29,10 @@ class TestTttmCheckScopeArgs(unittest.TestCase):
     def _get(self, query: str):
         return self.client.get(f"/api/cdsem/tttm/check?fab_name={FAB}&{query}")
 
+    def test_a_list_of_fabs_is_refused_and_not_answered_with_an_empty_fleet(self):
+        for page in ("check", "recipes"):
+            self.assertEqual(self.client.get(f"/api/cdsem/tttm/{page}?fab_name=R3,M16A").status_code, 400)
+
     def _measured_recipe(self) -> str:
         """A recipe THIS FAB HAS MEASURED, taken from the picker's own endpoint.
 

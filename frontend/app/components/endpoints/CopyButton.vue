@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { copyTextToClipboard } from '~/utils/tableExport'
+import { copyTextToClipboard, downloadBlob } from '~/utils/tableExport'
 
 // `text` may be a function: the LLM documents are tens of KB each, built when asked for.
 const props = withDefaults(defineProps<{
@@ -15,7 +15,9 @@ let reset: ReturnType<typeof setTimeout> | undefined
 const copy = async () => {
   const text = typeof props.text === 'function' ? props.text() : props.text
   if (!(await copyTextToClipboard(text))) {
-    toast.add({ title: '복사하지 못했습니다', description: '글을 직접 선택해 복사해 주십시오.', color: 'warning' })
+    // Most of these texts are not on the screen to be selected by hand.
+    downloadBlob('skewnono-copy.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    toast.add({ title: '복사하지 못해 파일로 저장했습니다', description: 'skewnono-copy.txt를 열어 쓰십시오.', color: 'warning' })
     return
   }
   copied.value = true

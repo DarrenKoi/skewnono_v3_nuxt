@@ -91,7 +91,7 @@ export const authNotes = [
   '토큰을 코드나 LLM 대화창에 직접 적지 마십시오. 환경 변수 SKEWNONO_TOKEN에 넣고 코드에서는 os.environ["SKEWNONO_TOKEN"]으로 읽습니다.',
   'API는 사용자당 5초에 50회로 rate limit이 걸려 있습니다. 배치 스크립트에서 반복 호출할 때는 호출 사이에 간격을 두십시오. 한도를 넘으면 429가 오고, Retry-After 헤더에 적힌 초만큼 기다린 뒤 다시 보내면 됩니다. 이미지와 AFM처럼 한 화면이 많은 요청을 보내는 일부 경로는 이 한도에서 빠져 있습니다.',
   '토큰 인증 요청은 사용자 활동 점수에는 반영되지 않지만, 운영 로그에는 api_token_id와 함께 남습니다.',
-  '토큰 발급과 폐기는 사람 세션 전용이라 API로는 할 수 없습니다. 새 토큰을 만들거나 쓰던 토큰을 없앨 때는 세팅의 API Tokens를 직접 여십시오.'
+  '토큰으로는 토큰을 발급하거나 폐기할 수 없습니다. 새 토큰을 만들거나 쓰던 토큰을 없앨 때는 세팅의 API Tokens를 직접 여십시오.'
 ]
 
 export const SETUP_CODE = `import os
@@ -237,7 +237,7 @@ const LIMIT_ARG: ApiArg = {
 }
 
 const MSR_PAYLOAD_NOTES = [
-  '측정값은 rows[].cd_value이고 parameters에는 count, mean, std, min, max가 미리 계산되어 있습니다. 요약만 필요하면 parameters만 쓰십시오.',
+  '측정값은 rows[].cd_value이고 parameters에는 count, mean, std(표본 표준편차, n-1), min, max가 미리 계산되어 있습니다. 요약만 필요하면 parameters만 쓰십시오.',
   'cd_value가 null인 row는 측정값이 없는 점입니다. 0으로 바꾸지 말고 빼십시오.',
   'parameter 이름이 빈 문자열인 것은 본 측정 전의 준비 측정입니다. 통계에서 빼십시오. count가 1일 때의 std 0은 "안정적"이라는 뜻이 아닙니다.',
   'MSR 한 건이 수백 KB입니다. 응답을 통째로 화면에 출력하거나 LLM 대화에 붙여 넣지 마십시오.'
@@ -282,29 +282,31 @@ export const apiGroups: ApiGroup[] = [
         args: [
           { name: 'feature', kind: 'query', required: true, note: '기능 이름 (예: sem_list, meas_hist, msr_file, storage, recipe_tat, fail_issue, afm). 없는 이름은 404' }
         ],
-        response: '{ feature, provider } — provider가 office이면 실제 데이터, mock이면 지어낸 데이터',
+        response: '{ feature, provider } — mock이면 지어낸 데이터, office이면 사내 데이터에 연결된 기능',
+        notes: ['기능 단위의 답입니다. hardware는 office여도 연결되지 않은 service만 mock으로 답할 수 있으니, 보고서에 쓰기 전에 화면의 값과 비교하십시오.'],
         example: { path: '/health/data-mode', query: { feature: 'meas_hist' } }
       },
       {
         method: 'GET',
         path: '/api/sem-list',
-        summary: 'E-Beam 장비 전체 목록입니다. CD-SEM, HV-SEM, VeritySEM, Provision이 모두 들어 있고 장비마다 fab, model, vendor, IP, 접속 상태를 담습니다.',
+        summary: '스큐노노가 데이터를 받는 E-Beam 장비 목록입니다. CD-SEM, HV-SEM, VeritySEM, Provision이 모두 들어 있고 장비마다 fab, model, vendor, IP, 접속 상태를 담습니다.',
         args: [],
         response: 'SemListRow[]',
         notes: [
           'fab_name(M16A, R3)이 세부 fab이고 fac_id(M16, R3)는 그 상위 묶음입니다. 다른 endpoint의 fab_name에는 fab_name 값을 넣으십시오.',
           '장비군은 eqp_model_cd 앞부분으로 구분합니다. CG·GT는 CD-SEM, TP는 HV-SEM, VERITY는 VeritySEM, PROVISION은 Provision입니다. eqp_id로는 구분할 수 없습니다.',
-          'available은 접속 여부(On, Off)입니다. updt_dt는 갱신 시각이 아니라 장비가 fab에 처음 들어온 시각입니다.'
+          '아직 연결되지 않은 장비는 여기에 없고 /api/sem-list/pending에 있습니다. fab의 전체 장비 수가 필요하면 둘을 더하되 나눠서 적으십시오.',
+          'available은 스큐노노가 장비 데이터에 접속할 수 있는지(On, Off)입니다. 장비의 가동 여부가 아닙니다. updt_dt는 갱신 시각이 아니라 장비가 fab에 처음 들어온 시각입니다.'
         ],
         example: { path: '/sem-list' }
       },
       {
         method: 'GET',
         path: '/api/sem-list/pending',
-        summary: '장비 대장에는 있지만 방화벽이 아직 열리지 않아 스큐노노가 접속하지 못하는 장비 목록입니다.',
+        summary: '장비 대장에는 있지만 스큐노노와 아직 연결되지 않은 장비 목록입니다. 방화벽이 열리지 않았거나 데이터 경로가 확인되지 않은 경우입니다.',
         args: [],
         response: 'PendingToolRow[]',
-        notes: ['고장이 아니라 새로 설치된 장비의 정상적인 초기 상태입니다. 여기 있는 장비는 sem-list에 나오지 않습니다.'],
+        notes: ['장비 고장이라는 뜻이 아닙니다. 새로 설치된 장비는 처음에 여기에 있습니다. 여기 있는 장비는 sem-list에 나오지 않습니다.'],
         example: { path: '/sem-list/pending' }
       },
       {
@@ -347,7 +349,7 @@ export const apiGroups: ApiGroup[] = [
           TOOL_SLUG_ARG,
           { name: 'fab_name', kind: 'query', required: true, note: '쉼표로 여러 fab 지정 (예: M16A,R3). 생략하면 400' }
         ],
-        response: 'LiveAlarmPayload — 알람은 events 배열',
+        response: 'LiveAlarmPayload — 알람은 events 배열. 알람마다 id, occurred_at(+09:00), eqp_id, kind, alid, alarm_name, recipe_id, lot_id. 없는 값은 빈 문자열',
         notes: [
           '지난 알람을 조회하는 endpoint가 아닙니다. 20분이 지난 알람은 사라지므로 기록이 필요하면 주기적으로 호출해 직접 저장하십시오. id가 같으면 같은 알람입니다.',
           '서버가 결과를 20초 동안 재사용하므로 그보다 자주 호출해도 새 알람은 오지 않습니다. 30초에서 60초 간격이면 충분합니다.',
@@ -363,13 +365,14 @@ export const apiGroups: ApiGroup[] = [
         args: [
           TOOL_SLUG_ARG,
           { name: 'eqp_id', kind: 'path', required: true, note: '장비 ID (sem-list의 eqp_id)' },
-          { name: 'service', kind: 'path', required: true, note: 'bsm, reso-center, fdc, fdc-fleet(fab 전체 장비의 FDC 요약), mdc, sce, bm-pm, sharpness 중 하나' },
+          { name: 'service', kind: 'path', required: true, note: 'bsm, reso-center, fdc, fdc-fleet(fab 전체 장비의 FDC 요약), mdc, sce, bm-pm, sharpness 중 하나. HV-SEM은 fdc, mdc, bm-pm만 됩니다' },
           ONE_FAB_ARG,
           { name: 'start', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 end의 30일 전' },
           { name: 'end', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 현재 시각' }
         ],
         response: 'HardwarePayload — 시계열 원본은 docs 배열, mdc와 sce의 설정값은 settings, bm-pm 이력은 tables',
         notes: [
+          '제공하지 않는 service도 200으로 답합니다. available이 false이면 데이터가 없는 것이 아니라 제공하지 않는 것이고, 이유는 summary에 있습니다.',
           'docs에 담기는 필드는 service마다 다릅니다. 처음 한 번은 기간을 짧게 잡아 실제 필드를 확인하십시오.',
           'fdc는 30일이면 만 건이 넘습니다. start와 end로 기간을 나눠 받으십시오.'
         ],
@@ -421,13 +424,16 @@ export const apiGroups: ApiGroup[] = [
           RECIPE_FAB_ARG
         ],
         response: 'RecipeDetailResponse — wafer_mp_info(측정 위치), wafer_align_info(align point), idp_image_info(parameter), locator(장비 안의 위치)',
-        notes: ['recipe 이름이나 fab이 틀렸거나 한 번도 측정된 적이 없는 recipe는 404가 아니라 502(No .idp location)로 답합니다. 서버 장애가 아니므로 재시도하지 말고 이름과 fab을 확인하십시오. parameters, measurement-points, param-info도 같습니다.'],
+        notes: [
+          '장비에서 recipe 파일을 직접 받아 옵니다. 여러 recipe를 살펴볼 때는 장비에 접속하지 않는 measurement-locations를 쓰십시오.',
+          '실패하면 404가 아니라 502로 답하며 메시지로 구분합니다. "No .idp location"은 recipe를 찾지 못한 것이니 이름과 fab을 확인하고, "none served the .idp"는 장비에서 파일을 받지 못한 것이니 나중에 다시 하십시오. parameters, measurement-points, param-info도 같습니다.'
+        ],
         example: { path: '/cdsem/recipe-search/recipe-detail', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-search/parameters',
-        summary: 'recipe의 parameter(idp_image_info) row 목록과 row·parameter 개수를 반환합니다. 장비에 접속하지 않으므로 가볍게 반복 호출할 수 있습니다.',
+        summary: 'recipe의 parameter(idp_image_info) row 목록과 row·parameter 개수를 반환합니다. 호출할 때마다 장비에서 recipe 파일을 받으므로 반복 호출하지 마십시오. 여러 recipe는 measurement-locations로 받으십시오.',
         args: [
           TOOL_SLUG_ARG,
           RECIPE_NAME_ARG,
@@ -439,7 +445,7 @@ export const apiGroups: ApiGroup[] = [
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-search/measurement-points',
-        summary: '해당 parameter의 측정 위치(wafer_mp_info) row만 필터링해 반환합니다. 장비에 접속하지 않습니다.',
+        summary: '해당 parameter의 측정 위치(wafer_mp_info) row만 필터링해 반환합니다. 호출할 때마다 장비에서 recipe 파일을 받습니다. parameter마다 부르지 말고 recipe-detail이나 measurement-locations를 한 번 불러 직접 거르십시오.',
         args: [
           TOOL_SLUG_ARG,
           RECIPE_NAME_ARG,
@@ -593,7 +599,7 @@ export const apiGroups: ApiGroup[] = [
           { name: 'idp', kind: 'query', required: true, note: 'locator의 idp' },
           { name: 'name', kind: 'query', required: true, note: '이미지 파일명 (최대 256자)' }
         ],
-        response: 'image/jpeg',
+        response: 'image/jpeg | image/tiff — 응답의 Content-Type을 보고 확장자를 정하십시오',
         example: {
           path: '/cdsem/recipe-search/recipe-image',
           query: {
@@ -614,7 +620,11 @@ Path("IMMP0004.jpeg").write_bytes(resp.content)`
           RECIPE_FAB_ARG
         ],
         response: 'LateralRecipeResponse — rows가 장비 한 대씩',
-        notes: ['recipe_ready가 false이고 recipe_unverified가 true이면 "없다"가 아니라 마지막 점검에서 장비에 접속하지 못해 "확인하지 못했다"는 뜻입니다.'],
+        notes: [
+          'recipe_ready가 false이고 recipe_unverified가 true이면 "없다"가 아니라 마지막 점검에서 장비에 접속하지 못해 "확인하지 못했다"는 뜻입니다.',
+          'recipe_version은 추정값일 수 있습니다. 버전 기록이 없어도 최근에 이 recipe로 측정한 장비는 최신 버전으로 채워지고, 그 표시는 응답에 없습니다. 최신 버전인지 확정해야 하면 장비에서 직접 확인하십시오.',
+          'recipe_ready가 true인데 recipe_version이 null이면 갖고 있지만 버전을 모르는 장비입니다.'
+        ],
         example: { path: '/cdsem/recipe-search/lateral', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
@@ -726,11 +736,13 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
           { name: 'offset', kind: 'query', required: false, note: '건너뛸 row 수. 기본 0' },
           { name: 'limit', kind: 'query', required: false, note: '페이지 크기. 기본 50, 최대 500' }
         ],
-        response: '{ total, capped, offset, limit, range, out_of_retention, rows: MeasHistRow[] } — row에 msr, class_name, total_images, eqp_ip, eqp_id, lot_id, recipe_name, timestamp, msr_check 등이 담깁니다',
+        response: '{ total, capped, offset, limit, range, out_of_retention, recipe_names, rows: MeasHistRow[] } — row에 msr, class_name, total_images, eqp_ip, eqp_id, lot_id, recipe_name, timestamp, msr_check 등이 담깁니다. recipe_names는 recipe를 넣어 검색했을 때만 채워지는, 조건에 맞은 recipe 이름 목록입니다',
         notes: [
-          'timestamp, start_time, end_time은 끝에 Z가 붙어 있어도 한국 시각(KST)입니다. 9시간을 더하지 마십시오.',
+          'timestamp, start_time, end_time은 끝에 Z가 붙어 있어도 한국 시각(KST)입니다. 9시간을 더하지 마십시오. 측정 시각 하나만 필요하면 대표 시각인 timestamp를 쓰십시오(보통 end_time과 같습니다).',
           'fail_ratio는 퍼센트입니다. 4.57은 4.57%이고 457%가 아닙니다.',
-          'msr_check가 No인 row는 msr이 빈 문자열이고 원본 파일이 없습니다. 측정 건수에는 넣고, 파일을 받을 때는 빼십시오.',
+          '측정 실패는 msr_check가 아니라 fail_ratio로 판단합니다. fail_ratio가 15를 넘으면 measurement fail이고, align_fail이 Fail이면 align fail입니다. msr이 빈 row가 있으면 파일을 받을 때 빼십시오.',
+          'capped가 true이면 10,000건까지만 꺼낼 수 있고 그 뒤 offset은 total이 남아 있어도 빈 페이지입니다. 기간이나 장비를 나눠 다시 검색하고, 그래도 넘으면 "일부만 받았다"고 적으십시오.',
+          '기간을 나눠 받은 결과를 합칠 때는 msr이 같은 row를 하나로 줄이십시오. 자정 정각의 측정은 앞뒤 기간에 모두 나옵니다.',
           'recipe는 부분 일치라 ADI_CD_BIAS_00을 넣으면 ..._001과 ..._009가 함께 옵니다. recipe 하나만 필요하면 받은 row의 full_name을 정확히 비교하십시오.',
           'total이 0이면 "측정이 없었다"고 쓰기 전에 range와 out_of_retention을 확인하십시오. out_of_retention이 true이면 보관 기간을 벗어난 조회입니다.'
         ],
@@ -784,7 +796,7 @@ print(page["total"], msrs[:5])`
         args: [
           { name: 'items', kind: 'body', required: true, note: '[{ msr, class_name?, total_images? }] — /api/meas-hist/search row의 값을 그대로 담습니다. 최대 200건' }
         ],
-        response: '{ results: MsrFileResponse[] } — /api/msr-file 응답과 같은 모양의 배열',
+        response: '{ results: MsrFileResponse[] } — MSR 하나가 배열의 항목 하나. rows가 측정점 하나씩, parameters가 parameter별 통계',
         notes: ['없는 MSR은 오류 없이 빠집니다. 요청한 개수와 results 개수를 비교해 빠진 것을 함께 보고하십시오.', ...MSR_PAYLOAD_NOTES],
         example: {
           path: '/msr-files',
@@ -795,7 +807,7 @@ print(page["total"], msrs[:5])`
       {
         method: 'GET',
         path: '/api/msr-file/download',
-        summary: 'MinIO에 저장된 원본 파일을 그대로 내려받습니다 — raw .MSR 텍스트 또는 후처리 pickle. 보존 기간이 지난 파일은 410 으로 답하므로 404(없는 측정)와 구분해 처리하십시오. 파싱된 값이 필요하면 /api/msr-file 을 쓰십시오.',
+        summary: 'MinIO에 저장된 원본 파일을 그대로 내려받습니다 — raw .MSR 텍스트 또는 후처리 pickle. 보존 기간이 지난 파일은 410 으로 답하므로 404(측정을 찾지 못했거나 이 종류의 파일이 기록되지 않음)와 구분해 처리하십시오. 파싱된 값이 필요하면 /api/msr-file 을 쓰십시오.',
         args: [
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
           {
@@ -856,7 +868,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
           { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
-          { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관' }
+          { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관. Provision 이미지는 이름이 .webp로 끝나므로 넣지 마십시오(넣으면 0장)' }
         ],
         response: '{ msr, class_name, images: string[], total }',
         example: {
@@ -1089,7 +1101,8 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS],
         response: 'EquipmentsPayload — equipments가 장비 한 대씩, fleet은 비교 기준이 되는 장비 그룹 전체 값',
         notes: [
-          'tat_index 1.25는 같은 recipe 구성을 25% 더 오래 측정했다는 뜻입니다. 표본이 적으면 null이며 0으로 바꾸면 안 됩니다.',
+          'tat_index 1.25는 같은 recipe 구성을 25% 더 오래 측정했다는 뜻입니다. 측정 횟수(exec_count)가 fleet.min_sample보다 적은 장비는 null이며 0으로 바꾸면 안 됩니다. 신뢰구간이 없으므로 "후보"로만 쓰십시오.',
+          'fleet은 조건에 맞는 측정 기록이 한 건이라도 있는 장비 전체입니다. 기간 안에 측정하지 않은 장비는 목록에 없으니 fab의 전체 장비 수와 다릅니다. usage_ratio는 총 측정 시간을 fleet 중앙값으로 나눈 값입니다.',
           'occupancy는 측정 시간의 합을 기간으로 나눈 값이라 로딩과 대기가 빠져 있습니다. MES 가동률로 쓰지 마십시오.'
         ],
         example: { path: '/cdsem/recipe-tat/equipments', query: { fab_name: 'R3' } }
@@ -1106,7 +1119,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
   },
   {
     name: 'Fail Issue',
-    description: 'CD-SEM/HV-SEM의 align fail과 measurement fail 집계입니다. *_fail_rate는 0~1 사이 비율이고 avg_fail_ratio와 meas_fail_threshold는 0~100 퍼센트이니 섞지 마십시오.',
+    description: 'CD-SEM/HV-SEM의 align fail과 measurement fail 집계입니다. measurement fail은 측정 한 건에서 실패한 이미지의 비율(fail_ratio)이 meas_fail_threshold(15%)를 넘은 경우입니다. *_fail_rate는 전체 측정 횟수 가운데 fail인 비율로 0~1 사이 값이고, avg_fail_ratio와 meas_fail_threshold는 0~100 퍼센트이니 섞지 마십시오.',
     icon: 'i-lucide-triangle-alert',
     endpoints: [
       {
@@ -1157,7 +1170,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         response: 'EquipmentsPayload — equipments가 장비 한 대씩, fleet은 비교 기준이 되는 장비 그룹 전체 값',
         notes: [
           'align_index와 meas_index는 실제 fail 건수를 예상 건수(align_expected, meas_expected)로 나눈 값입니다. 1보다 크면 예상보다 많습니다.',
-          '지수가 1보다 커도 *_index_low(95% 하한)가 1 이하이면 우연일 수 있습니다. 하한이 1을 넘는 장비만 "fail이 많다"고 쓰십시오. 표본이 적으면 null입니다.'
+          '지수가 1보다 커도 *_index_low(95% 하한)가 1 이하이면 우연일 수 있습니다. 하한이 1을 넘는 장비만 "fail이 많다"고 쓰십시오. 예상 건수가 1건보다 적으면 판단할 수 없어 null입니다.'
         ],
         example: { path: '/cdsem/fail-issue/equipments', query: { fab_name: 'R3' } }
       },
