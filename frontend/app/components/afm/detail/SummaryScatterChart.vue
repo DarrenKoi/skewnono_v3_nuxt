@@ -1,39 +1,27 @@
 <template>
   <div>
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <UIcon
-          name="i-lucide-scatter-chart"
-          class="size-4 text-(--sk-ink-muted)"
-        />
-        <h2 class="sk-title">
-          블록별 요약
-        </h2>
-      </div>
-      <USelect
-        v-model="selectedStatistic"
-        size="xs"
-        :items="AFM_SUMMARY_ITEMS"
-        class="min-w-28"
-        aria-label="통계 항목"
-      />
-    </div>
-
     <p
       v-if="!summary.length"
-      class="flex h-64 items-center justify-center sk-body"
+      class="flex h-44 items-center justify-center sk-body"
     >
       통계 데이터가 없습니다.
     </p>
     <template v-else>
-      <div class="mt-2.5 flex flex-wrap items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         <SkChip
           v-for="col in columns"
           :key="col"
           size="sm"
-          :label="col"
+          :label="columnLabel(col)"
           :active="selectedColumns.includes(col)"
           @click="toggleColumn(col)"
+        />
+        <USelect
+          v-model="selectedStatistic"
+          size="xs"
+          :items="AFM_SUMMARY_ITEMS"
+          class="ml-auto min-w-24"
+          aria-label="통계 항목"
         />
       </div>
       <p class="mt-2 flex flex-wrap gap-x-3 sk-meta">
@@ -42,7 +30,7 @@
       </p>
       <div
         ref="chartEl"
-        class="h-64 w-full"
+        class="h-44 w-full"
       />
     </template>
   </div>

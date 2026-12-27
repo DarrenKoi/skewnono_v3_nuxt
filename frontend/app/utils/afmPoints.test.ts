@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AfmDetailRow, AfmSummaryRow } from '~/composables/useAfmDetailApi'
-import { blocksOfPoint, comparePoints, imagePoint, pointState, siteDots, tagBlocks, tagLaps } from './afmPoints.ts'
+import { blocksOfPoint, comparePoints, imagePoint, pointState, tagBlocks, tagLaps } from './afmPoints.ts'
 
 const row = (point: string, state: string, extra: Record<string, string | number> = {}): AfmDetailRow => ({
   'measurement_point': point,
@@ -82,25 +82,6 @@ test('pointState: the worst block wins', () => {
   assert.equal(pointState([row('0001', 'STOPPED'), row('0001', 'FAILED')]), 'FAILED')
   assert.equal(pointState([row('0001', 'COMPLETED')]), 'COMPLETED')
   assert.equal(pointState([]), null)
-})
-
-test('siteDots: one dot per site, index 0 at 50/50, larger Site Y at the top', () => {
-  const site = (id: string, x: number, y: number, point: string) =>
-    row(point, 'COMPLETED', { 'Site ID': id, 'Site X': x, 'Site Y': y })
-  const dots = siteDots([
-    site('0001_X000_Y000', 0, 0, '0001_X000_Y000_0001'),
-    site('0001_X000_Y000', 0, 0, '0001_X000_Y000_0002'),
-    site('0002_X-002_Y001', -2, 1, '0002_X-002_Y001_0001')
-  ])
-  assert.deepEqual(dots, [
-    { siteId: '0001_X000_Y000', point: '0001_X000_Y000_0001', left: 50, top: 50 },
-    { siteId: '0002_X-002_Y001', point: '0002_X-002_Y001_0001', left: 10, top: 14 }
-  ])
-  // Index 0 stays at 50/50 when no site sits on it and every index is on one
-  // side: that is where the rail draws its two index-0 lines.
-  assert.deepEqual(siteDots([site('A', 4, 2, 'a'), site('B', 2, -4, 'b')]).map(d => [d.left, d.top]), [[90, 32], [70, 86]])
-  // A recipe that records no Site ID has no map.
-  assert.deepEqual(siteDots([row('0001', 'COMPLETED')]), [])
 })
 
 test('imagePoint: read at the end of the name, longest key wins', () => {

@@ -1,69 +1,52 @@
 <template>
-  <AfmCard
-    icon="i-lucide-bar-chart-3"
-    title="Z값 분포"
-  >
-    <AppLoadingState
-      v-if="loading"
-      variant="inline"
-      class="h-60"
-      title="분포를 불러오는 중입니다."
-    />
-    <p
-      v-else-if="profile.length === 0"
-      class="flex h-60 items-center justify-center sk-body"
-    >
-      분포 데이터가 없습니다.
+  <div>
+    <p class="mb-2 flex flex-wrap gap-x-3 gap-y-0.5 sk-meta">
+      <span
+        v-for="item in statItems"
+        :key="item.label"
+      >{{ item.label }} <b class="sk-value-num">{{ item.value }}</b></span>
     </p>
-    <template v-else>
-      <p class="mb-3 flex flex-wrap gap-x-3 gap-y-1 sk-meta">
-        <span
-          v-for="item in statItems"
-          :key="item.label"
-        >{{ item.label }} <b class="sk-value-num">{{ item.value }}</b></span>
-      </p>
-      <div class="mb-3 flex flex-wrap items-center gap-2">
-        <USelect
-          v-model="binMethod"
-          :items="binMethodItems"
-          size="xs"
-          class="min-w-28"
-          aria-label="구간 방식"
-        />
-        <UInput
-          v-if="binMethod === 'custom'"
-          v-model.number="customBins"
-          type="number"
-          size="xs"
-          class="w-20"
-          :min="5"
-          :max="200"
-          aria-label="구간 수"
-        />
-        <USelect
-          v-model="displayMode"
-          :items="displayModeItems"
-          size="xs"
-          class="min-w-28"
-          aria-label="표시 방식"
-        />
-        <UCheckbox
-          v-model="showNormal"
-          label="정규분포"
-          size="xs"
-        />
-        <UCheckbox
-          v-model="showPercentiles"
-          label="사분위"
-          size="xs"
-        />
-      </div>
-      <div
-        ref="chartEl"
-        class="h-60 w-full"
+    <div class="mb-1 flex flex-wrap items-center gap-2">
+      <USelect
+        v-model="binMethod"
+        :items="binMethodItems"
+        size="xs"
+        class="min-w-28"
+        aria-label="구간 방식"
       />
-    </template>
-  </AfmCard>
+      <UInput
+        v-if="binMethod === 'custom'"
+        v-model.number="customBins"
+        type="number"
+        size="xs"
+        class="w-20"
+        :min="5"
+        :max="200"
+        aria-label="구간 수"
+      />
+      <USelect
+        v-model="displayMode"
+        :items="displayModeItems"
+        size="xs"
+        class="min-w-28"
+        aria-label="표시 방식"
+      />
+      <UCheckbox
+        v-model="showNormal"
+        label="정규분포"
+        size="xs"
+      />
+      <UCheckbox
+        v-model="showPercentiles"
+        label="사분위"
+        size="xs"
+      />
+    </div>
+    <div
+      ref="chartEl"
+      class="h-36 w-full"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -74,7 +57,6 @@ import type { BinMethod, HistogramMode } from '~/utils/afmHistogram'
 const props = defineProps<{
   profile: AfmProfilePoint[]
   meta?: AfmProfileMeta | null
-  loading?: boolean
   exportName?: string
 }>()
 
@@ -149,13 +131,13 @@ const chartOption = computed<EChartsOption>(() => {
   }
 
   return {
-    grid: { left: 56, right: 12, top: 28, bottom: 48 },
+    grid: { left: 56, right: 12, top: 28, bottom: 38 },
     tooltip: { trigger: 'axis' },
     xAxis: {
       type: 'category',
       name: axisTitle('Z', props.meta?.z_unit),
       nameLocation: 'middle',
-      nameGap: 30,
+      nameGap: 22,
       nameTextStyle: CHART_LEGEND_LABEL,
       data: centers.map(c => formatZ(c, props.meta?.z_unit)),
       axisLabel: { ...CHART_AXIS_LABEL, interval: Math.max(0, Math.ceil(centers.length / 6) - 1), hideOverlap: true }

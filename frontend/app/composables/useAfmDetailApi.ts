@@ -125,12 +125,6 @@ export interface AfmProfileResponse {
   tool: string
 }
 
-export interface AfmImageResponse {
-  success: boolean
-  data: { filename: string, relative_path: string, url: string }
-  tool: string
-}
-
 export type AfmImageType = 'align' | 'tip' | 'capture' | 'tiff'
 
 export interface AfmAnalysisImage {
@@ -191,9 +185,6 @@ export const useAfmDetailApi = () => {
   const fetchProfile = (tool: string, filename: string, point: string, full = false) =>
     get<AfmProfileResponse>(tool, filename, `/profile/${encodeURIComponent(point)}`, full ? { full: '1' } : {})
 
-  const fetchImage = (tool: string, filename: string, point: string) =>
-    get<AfmImageResponse>(tool, filename, `/image/${encodeURIComponent(point)}`)
-
   const fetchAnalysisImages = (tool: string, filename: string, imageType: AfmImageType) =>
     get<AfmAnalysisImagesResponse>(tool, filename, `/images/${imageType}`)
 
@@ -206,5 +197,5 @@ export const useAfmDetailApi = () => {
   const imagesZipUrl = (tool: string, filename: string, imageType: AfmImageType) =>
     `${filePath(filename, '/images.zip')}?type=${imageType}&tool=${encodeURIComponent(tool)}`
 
-  return { useAfmFiles, useAfmTipRows, useAfmTools, useAfmDetail, fetchDetail, fetchProfile, fetchImage, fetchAnalysisImages, originalsZipUrl, imagesZipUrl }
+  return { useAfmFiles, useAfmTipRows, useAfmTools, useAfmDetail, fetchDetail, fetchProfile, fetchAnalysisImages, originalsZipUrl, imagesZipUrl }
 }

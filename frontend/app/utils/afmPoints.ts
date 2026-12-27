@@ -1,5 +1,5 @@
-// Pure helpers for the AFM 측정 상세 point rail: which block a row belongs to, a
-// point's state, where its site sits, which point an image shows. No DOM/Nuxt
+// Pure helpers for the AFM 측정 상세 points: which block a row belongs to, a
+// point's state, which point an image shows. No DOM/Nuxt
 // imports so they run under `node --test`.
 import type { AfmDetailRow, AfmSummaryRow } from '~/composables/useAfmDetailApi'
 
@@ -86,40 +86,6 @@ export const STATE_BADGE: Record<string, 'success' | 'error' | 'warning'> = {
   COMPLETED: 'success',
   FAILED: 'error',
   STOPPED: 'warning'
-}
-
-interface SiteDot {
-  siteId: string
-  // The first point measured at the site — what clicking the dot selects.
-  point: string
-  // Position inside the map, in percent. The larger Site Y is at the top
-  // (user-confirmed 2026-10-09); an index layout, not a wafer outline. Each
-  // axis is scaled about index 0, so 50 / 50 is index (0, 0) — where the rail
-  // draws its two lines — and never a wafer centre.
-  left: number
-  top: number
-}
-
-// Only a recipe that records Site ID has `Site X` / `Site Y`; every other
-// recipe returns no dots and the rail shows its list alone.
-export const siteDots = (data: AfmDetailRow[]): SiteDot[] => {
-  const sites = new Map<string, { x: number, y: number, point: string }>()
-  for (const row of data) {
-    const id = row['Site ID']
-    const x = row['Site X']
-    const y = row['Site Y']
-    if (id == null || typeof x !== 'number' || typeof y !== 'number') continue
-    if (!sites.has(String(id))) sites.set(String(id), { x, y, point: row.measurement_point })
-  }
-  const all = [...sites.values()]
-  const spanX = Math.max(1, ...all.map(site => Math.abs(site.x)))
-  const spanY = Math.max(1, ...all.map(site => Math.abs(site.y)))
-  return [...sites].map(([siteId, site]) => ({
-    siteId,
-    point: site.point,
-    left: 50 + (site.x / spanX) * 40,
-    top: 50 - (site.y / spanY) * 36
-  }))
 }
 
 // Point-number order. The office hands rows and image names over in the order

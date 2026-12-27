@@ -708,7 +708,7 @@ const pageGuides: PageGuide[] = [
     icon: 'i-lucide-file-chart-column',
     section: 'afm',
     purpose: '선택한 AFM measurement file의 상세 분석 결과를 확인합니다.',
-    description: 'recipe/lot 정보, measurement point 목록, summary scatter, profile data와 profile image를 함께 조회합니다.',
+    description: '고른 포인트의 이미지(Align · Tip · Capture · Result)를 가운데에 가장 크게 놓고, 왼쪽에 포인트의 위치와 목록, 오른쪽에 높이 맵 · 단면 · 전체 포인트 값을 둡니다. 가운데는 한 장, Site 배열, 포인트 표로 바꿔 봅니다.',
     users: 'AFM 결과 분석자',
     notes: ['filename route로 진입하며, 검색 화면에서 선택한 file context를 사용합니다.']
   },

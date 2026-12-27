@@ -431,9 +431,13 @@ A page moves to a wider row only by agreement. The header follows the page: shel
 - A wrapper that becomes a grid needs `grid-cols-1`: a bare `grid` has an `auto` track that grows to its widest child and pushes the page sideways.
 - A breakpoint between Tailwind's own is written in rem (`min-[112.5rem]:`). In px it loses the cascade to `lg:`.
 
+### One-screen pages
+
+AFM 측정 상세 fits the window from `lg` up: the page is `h-full` over a `min-h-[760px]` floor, its cards share the height, and each card scrolls inside itself (`AfmCard fill`). Under the floor the shell scrolls. **The thing people come to see gets the middle and the most room** — there the measurement image, in full frame (`object-contain`, never cropped), with values and the height map beside it. What is said about an image stands under or beside it, never on it.
+
 ### Pages that ask before they answer
 
-**The rail rule.** On a list-plus-detail page, every control that changes *what is being analysed* lives in the rail, and the results column may only switch *which view of the same answer* it shows. A results column that re-filters the data is not list-plus-detail and goes back to one column; a filter that only narrows one table's own rows stays in that table. Members: Mag/Pixel 가이드 (392px rail), AFM 측정 상세 (300px point rail).
+**The rail rule.** On a list-plus-detail page, every control that changes *what is being analysed* lives in the rail, and the results column may only switch *which view of the same answer* it shows. A results column that re-filters the data is not list-plus-detail and goes back to one column; a filter that only narrows one table's own rows stays in that table. Members: Mag/Pixel 가이드 (392px rail), AFM 측정 상세 (point rail, about 340px at FHD; the block, lap and measured column its cards read sit in the summary bar above all three columns).
 
 **The scope-bar rule.** Where results mean nothing until the user has chosen, the choice is one full-width card *above* the results, its parts in the order the data flows: what to fetch, which tools, then the request. Members: 장비간 스큐 관리 (`ebeam/LabView.vue`) and H/W 관리 (장비 선택, gated on the model).
 
@@ -487,7 +491,7 @@ When a control has a selected state it is one of these three, not a `UButton`.
 
 **`sk-tab`** (`.sk-tabs` around `.sk-tab`, or `<SkNavPillGroup>` for a panel's own switch) — NAVIGATE within a place: sub-tabs, lenses, the items of one panel. The class reads its state from the markup, `aria-current="page"` on a link and `aria-selected` on a real tab, so there is no active class to keep in step.
 
-**`sk-chip`** (`<SkChip>`) — FILTER: Fab, Category, Lot, Tech, Status. With `tone="ink"` it picks the one subject the page is about — the tool on H/W 관리, the point on AFM 측정 상세.
+**`sk-chip`** (`<SkChip>`) — FILTER: Fab, Category, Lot, Tech, Status. With `tone="ink"` it picks the one subject the page is about — the tool on H/W 관리, the measured column on AFM 측정 상세.
 
 ### Buttons (NuxtUI)
 

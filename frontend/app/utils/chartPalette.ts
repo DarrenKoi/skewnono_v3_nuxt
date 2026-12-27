@@ -21,6 +21,10 @@
 /** 5-stop diverging ramp, cool → paper → warm. Wafer heat, histograms, any low→high scale. */
 export const SK_SCALE = ['#5C86AE', '#9BB6CD', '#E4D9C4', '#DB9A6B', '#C75A3C'] as const
 
+/** Text on an SK_SCALE fill. The ramp does not invert in dark mode, so neither
+ *  does the ink on it. */
+export const SK_SCALE_INK = '#15110D'
+
 /** 3-stop SEQUENTIAL ramp, paper → cool: the cool half of SK_SCALE. For a
  *  quantity with no known centre and no good/bad direction — it has no warm
  *  stop, so no end of it can read as 주의/이상. */

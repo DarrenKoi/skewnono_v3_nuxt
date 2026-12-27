@@ -1,126 +1,129 @@
 <template>
-  <AfmCard
-    v-if="!pending"
-    icon="i-lucide-history"
+  <USlideover
     title="같은 Lot·Slot 측정"
-    :count="history ? listed.length - 1 : undefined"
-    flush
+    :description="history ? `Lot ${history.current.lotId} · Slot ${history.current.slotNumber}` : '목록에서 같은 Lot·Slot 을 찾습니다.'"
+    :ui="{ content: 'w-[96vw] sm:max-w-[820px]', body: 'p-0 sm:p-0' }"
   >
-    <template
-      v-if="history && listed.length > 1"
-      #actions
-    >
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          v-if="lotPick.otherRecipe"
-          class="sk-meta"
-        >
-          다른 Recipe {{ lotPick.otherRecipe }}건
-        </span>
-        <SkChip
-          size="sm"
-          label="같은 Recipe만"
-          :active="sameRecipeOnly"
-          @click="sameRecipeOnly = !sameRecipeOnly"
-        />
-        <UButton
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-plus"
-          :label="`이 Slot 담기 · ${waferPick.add.length}건`"
-          :disabled="!waferPick.add.length"
-          @click="add(waferPick)"
-        />
-        <UButton
-          v-if="history.otherSlots.length"
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-plus"
-          :label="`Lot 전체 담기 · ${lotPick.add.length}건`"
-          :disabled="!lotPick.add.length"
-          @click="add(lotPick)"
-        />
-        <UButton
-          v-if="cart.groupedData.value.length"
-          size="sm"
-          color="primary"
-          icon="i-lucide-line-chart"
-          :label="`함께 보기 · ${cart.groupedData.value.length}건`"
-          :to="`/afm/${toolId}/see-together`"
-        />
-      </div>
-    </template>
-
-    <p
-      v-if="!history"
-      class="px-4 py-4 sk-body"
-    >
-      {{ error
-        ? '측정 목록을 불러오지 못해 같은 Lot·Slot 측정을 찾지 못했습니다.'
-        : '이 측정의 Lot·Slot 을 목록에서 확인할 수 없어 자동으로 연결하지 않았습니다. 측정 검색에서 Lot 으로 찾아 주십시오.' }}
-    </p>
-    <p
-      v-else-if="listed.length === 1"
-      class="px-4 py-4 sk-body"
-    >
-      목록(최근 3개월)에 같은 Lot 의 다른 측정이 없습니다.
-    </p>
-    <div
-      v-else
-      class="max-h-[296px] overflow-y-auto"
-    >
-      <template
-        v-for="section in sections"
-        :key="section.label"
+    <UButton
+      size="sm"
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-history"
+      :loading="pending"
+      :label="history ? `같은 Lot·Slot 측정 ${listed.length - 1}` : '같은 Lot·Slot 측정'"
+    />
+    <template #body>
+      <div
+        v-if="history && listed.length > 1"
+        class="border-b border-(--sk-border) px-4 py-3"
       >
-        <p class="border-b border-(--sk-border-soft) bg-(--sk-muted-surface) px-4 py-1.5 sk-label">
-          {{ section.label }} · {{ section.rows.length }}건
-        </p>
-        <ul class="divide-y divide-(--sk-border-soft) border-b border-(--sk-border-soft)">
-          <li
-            v-for="item in section.rows"
-            :key="item.filename"
-            class="flex items-center gap-2.5 px-4 py-2.5 transition-colors duration-200 hover:bg-(--sk-muted-surface)"
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            v-if="lotPick.otherRecipe"
+            class="sk-meta"
           >
-            <AfmGroupCheck
-              :checked="cart.isInGroup(item.filename)"
-              label="그룹에 담기"
-              :disabled="!cart.groupRoom.value && !cart.isInGroup(item.filename)"
-              @toggle="cart.toggleGroup(item)"
-            />
-            <AfmMeasurementLine :item="item">
-              <span
-                v-if="item.recipeName !== history.current.recipeName"
-                class="sk-meta"
-              >
-                다른 Recipe
-              </span>
-            </AfmMeasurementLine>
-            <UBadge
-              v-if="item.filename === filename"
-              label="현재 측정"
-              color="neutral"
-              variant="subtle"
-              class="shrink-0"
-            />
-            <UButton
-              v-else
-              size="sm"
-              color="neutral"
-              variant="outline"
-              trailing-icon="i-lucide-arrow-up-right"
-              label="상세"
-              class="shrink-0"
-              :to="`/afm/${toolId}/${encodeURIComponent(item.filename)}`"
-              @click="cart.addToHistory(item)"
-            />
-          </li>
-        </ul>
+            다른 Recipe {{ lotPick.otherRecipe }}건
+          </span>
+          <SkChip
+            size="sm"
+            label="같은 Recipe만"
+            :active="sameRecipeOnly"
+            @click="sameRecipeOnly = !sameRecipeOnly"
+          />
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
+            :label="`이 Slot 담기 · ${waferPick.add.length}건`"
+            :disabled="!waferPick.add.length"
+            @click="add(waferPick)"
+          />
+          <UButton
+            v-if="history.otherSlots.length"
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
+            :label="`Lot 전체 담기 · ${lotPick.add.length}건`"
+            :disabled="!lotPick.add.length"
+            @click="add(lotPick)"
+          />
+          <UButton
+            v-if="cart.groupedData.value.length"
+            size="sm"
+            color="primary"
+            icon="i-lucide-line-chart"
+            :label="`함께 보기 · ${cart.groupedData.value.length}건`"
+            :to="`/afm/${toolId}/see-together`"
+          />
+        </div>
+      </div>
+      <p
+        v-if="!history"
+        class="px-4 py-4 sk-body"
+      >
+        {{ error
+          ? '측정 목록을 불러오지 못해 같은 Lot·Slot 측정을 찾지 못했습니다.'
+          : '이 측정의 Lot·Slot 을 목록에서 확인할 수 없어 자동으로 연결하지 않았습니다. 측정 검색에서 Lot 으로 찾아 주십시오.' }}
+      </p>
+      <p
+        v-else-if="listed.length === 1"
+        class="px-4 py-4 sk-body"
+      >
+        목록(최근 3개월)에 같은 Lot 의 다른 측정이 없습니다.
+      </p>
+      <template v-else>
+        <template
+          v-for="section in sections"
+          :key="section.label"
+        >
+          <p class="border-b border-(--sk-border-soft) bg-(--sk-muted-surface) px-4 py-1.5 sk-label">
+            {{ section.label }} · {{ section.rows.length }}건
+          </p>
+          <ul class="divide-y divide-(--sk-border-soft) border-b border-(--sk-border-soft)">
+            <li
+              v-for="item in section.rows"
+              :key="item.filename"
+              class="flex items-center gap-2.5 px-4 py-2.5 transition-colors duration-200 hover:bg-(--sk-muted-surface)"
+            >
+              <AfmGroupCheck
+                :checked="cart.isInGroup(item.filename)"
+                label="그룹에 담기"
+                :disabled="!cart.groupRoom.value && !cart.isInGroup(item.filename)"
+                @toggle="cart.toggleGroup(item)"
+              />
+              <AfmMeasurementLine :item="item">
+                <span
+                  v-if="item.recipeName !== history.current.recipeName"
+                  class="sk-meta"
+                >
+                  다른 Recipe
+                </span>
+              </AfmMeasurementLine>
+              <UBadge
+                v-if="item.filename === filename"
+                label="현재 측정"
+                color="neutral"
+                variant="subtle"
+                class="shrink-0"
+              />
+              <UButton
+                v-else
+                size="sm"
+                color="neutral"
+                variant="outline"
+                trailing-icon="i-lucide-arrow-up-right"
+                label="상세"
+                class="shrink-0"
+                :to="`/afm/${toolId}/${encodeURIComponent(item.filename)}`"
+                @click="cart.addToHistory(item)"
+              />
+            </li>
+          </ul>
+        </template>
       </template>
-    </div>
-
+    </template>
     <template
       v-if="history"
       #footer
@@ -141,13 +144,13 @@
         </p>
       </div>
     </template>
-  </AfmCard>
+  </USlideover>
 </template>
 
 <script setup lang="ts">
 import type { AfmHistoryPick } from '~/utils/afmLotHistory'
 
-// 측정 상세's link to the opened measurement's neighbours: the tool's list
+// 측정 상세's way to the opened measurement's neighbours: the tool's list
 // (the search page's own fetch, by its shared key) narrowed to the same lot,
 // split by slot. Candidates, not a confirmed wafer history — the list has no
 // Sample ID. All matching and picking is utils/afmLotHistory.ts.
