@@ -63,10 +63,11 @@ const toneTextClass = (tone: MetaBarStatTone = 'neutral') => ({
       </div>
     </div>
 
-    <!-- -mb-px puts the active tab's underline on the title line itself. -->
+    <!-- -mb-px puts the active tab's underline on the title line itself. Pills
+         have no underline to put there: they stand clear of it, level with the title. -->
     <div
       v-if="$slots.toggle"
-      class="-mb-px"
+      class="-mb-px has-[.sk-nav-pill]:mb-2"
     >
       <slot name="toggle" />
     </div>
