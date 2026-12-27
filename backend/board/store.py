@@ -65,7 +65,7 @@ CREATE INDEX IF NOT EXISTS ix_images_comment ON images(comment_id);
 """
 
 # How long a pasted picture waits for its post.
-DRAFT_IMAGE_LIFE = timedelta(days=1)
+DRAFT_IMAGE_LIFE = timedelta(days=7)
 
 
 def _db_path() -> str:

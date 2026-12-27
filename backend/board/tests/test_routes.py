@@ -398,6 +398,7 @@ def test_a_picture_is_seen_only_by_those_who_see_its_post(app, as_):
     # Pasted but not posted yet: nobody else's business.
     assert (_see(author, image_id), _see(reader, image_id), _see(admin, image_id)) == (200, 404, 404)
     assert _see(_declared(as_, AUTHOR), image_id) == 404
+    assert _see(_with_token(app, AUTHOR), image_id) == 404
 
     post_id = _write(author, images=[image_id])["id"]
     comment_image = _image(reader)
@@ -438,6 +439,14 @@ def test_a_picture_belongs_to_the_one_place_its_owner_put_it(as_):
     detail = author.get(f"/api/board/posts/{first}").get_json()
     assert (detail["post"]["images"], detail["comments"]) == ([posted], [])
 
+    # An edit that names one bad picture changes nothing, the good one included.
+    second = _write(author, images=[draft])["id"]
+    fresh = _image(author)
+    edit = {**POST, "title": "고침", "images": [fresh, posted]}
+    assert author.patch(f"/api/board/posts/{second}", json=edit).status_code == 400
+    after = author.get(f"/api/board/posts/{second}").get_json()["post"]
+    assert (after["title"], after["images"]) == (POST["title"], [draft])
+
 
 def test_pictures_go_with_the_post_or_comment_that_held_them(as_):
     author = as_(AUTHOR)
@@ -453,7 +462,7 @@ def test_pictures_go_with_the_post_or_comment_that_held_them(as_):
     assert _see(author, in_post) == 404
 
 
-def test_only_small_real_pictures_are_taken(as_):
+def test_only_png_jpeg_and_webp_up_to_1mb_are_taken(as_):
     author = as_(AUTHOR)
     for data in (b"", b"<svg onload=alert(1)>", b"<html>", b"GIF89a", PNG + b"x" * 1024 * 1024):
         assert _send_image(author, data).status_code == 400
@@ -466,12 +475,16 @@ def test_only_small_real_pictures_are_taken(as_):
     assert _titles(author) == []
 
 
-def test_a_picture_never_posted_is_dropped_after_a_day(as_, monkeypatch):
+def test_a_picture_never_posted_is_dropped_after_a_week(as_, monkeypatch):
     author = as_(AUTHOR)
     forgotten, posted = _image(author), _image(author)
     _write(author, images=[posted])
 
     now = datetime.now(timezone.utc)
-    monkeypatch.setattr(store, "_utcnow", lambda: now + timedelta(hours=25))
+    monkeypatch.setattr(store, "_utcnow", lambda: now + timedelta(days=8))
     fresh = _image(author)
     assert [_see(author, i) for i in (forgotten, posted, fresh)] == [404, 200, 200]
+    # A draft left open that long is told so, and keeps what is still there.
+    late = author.post("/api/board/posts", json={**POST, "images": [fresh, forgotten]})
+    assert late.status_code == 400
+    _write(author, images=[fresh])

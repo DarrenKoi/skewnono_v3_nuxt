@@ -46,7 +46,8 @@ const submitComment = () => change(async () => {
   const { body, images } = comment.value
   await api.addComment(id, { body, images })
   if (comment.value.body === body) comment.value.body = ''
-  if (comment.value.images === images) comment.value.images = []
+  // Only the ones sent: a picture pasted meanwhile is for the next comment.
+  comment.value.images = comment.value.images.filter(i => !images.includes(i))
 })
 
 // However the dialog closed: a save that failed because the post is gone leaves the draft

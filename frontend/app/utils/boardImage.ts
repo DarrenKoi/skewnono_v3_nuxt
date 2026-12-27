@@ -8,6 +8,15 @@ const MAX_BASE64 = 900_000
 /** Rejects when the browser cannot read the file as a picture. */
 export const toBoardImage = async (file: Blob): Promise<string> => {
   const picture = await createImageBitmap(file)
+  try {
+    return shrink(picture)
+  } finally {
+    // A phone photo is hundreds of MB once decoded; do not wait for the garbage collector.
+    picture.close()
+  }
+}
+
+const shrink = (picture: ImageBitmap): string => {
   const canvas = document.createElement('canvas')
   const longest = Math.max(picture.width, picture.height)
   for (let side = Math.min(MAX_SIDE, longest); ; side *= 0.8) {

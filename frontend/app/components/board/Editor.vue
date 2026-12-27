@@ -4,8 +4,13 @@ import { toBoardImage } from '~/utils/boardImage'
 
 // The text box of a post or a comment, and the pictures that go with it. A picture is sent as
 // soon as it is pasted, dropped or picked, so what fails, fails here and not when the text is
-// posted. One that is never posted is dropped by the server after a day.
+// posted. One that is never posted is dropped by the server after a week.
 defineOptions({ inheritAttrs: false })
+
+const props = defineProps<{
+  /** While the text is being posted: a picture added now would not be in it. */
+  locked?: boolean
+}>()
 
 const MAX_IMAGES = 5
 
@@ -19,7 +24,9 @@ const error = ref('')
 const dragging = ref(false)
 const picker = ref<HTMLInputElement | null>(null)
 
+let closed = false
 const addOne = async (file: File) => {
+  if (closed) return
   if (images.value.length >= MAX_IMAGES) {
     error.value = `사진은 ${MAX_IMAGES}장까지 넣을 수 있습니다.`
     return
@@ -31,6 +38,7 @@ const addOne = async (file: File) => {
     error.value = '사진을 읽지 못했습니다. PNG나 JPEG 파일인지 확인해 주세요.'
     return
   }
+  if (closed) return
   try {
     const { id } = await addImage(data)
     images.value = [...images.value, id]
@@ -45,6 +53,7 @@ const addOne = async (file: File) => {
 let queue = Promise.resolve()
 let waiting = 0
 const addFiles = (files: Iterable<File>) => {
+  if (props.locked) return
   error.value = ''
   for (const file of files) {
     waiting += 1
@@ -55,10 +64,6 @@ const addFiles = (files: Iterable<File>) => {
     })
   }
 }
-onBeforeUnmount(() => {
-  uploading.value = false
-})
-
 const isPicture = (file: File) => file.type.startsWith('image/')
 
 const onPaste = (event: ClipboardEvent) => {
@@ -93,6 +98,8 @@ onMounted(() => {
   window.addEventListener('drop', keepPage)
 })
 onBeforeUnmount(() => {
+  closed = true
+  uploading.value = false
   window.removeEventListener('dragover', keepPage)
   window.removeEventListener('drop', keepPage)
 })

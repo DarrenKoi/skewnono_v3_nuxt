@@ -104,6 +104,7 @@ const save = async () => {
               v-model="draft.body"
               v-model:images="draft.images"
               v-model:uploading="uploading"
+              :locked="saving"
               :rows="10"
             />
           </UFormField>
