@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AfmMeasurement } from '~/composables/useAfmCart'
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
-import { dateWindow, filterMeasurements, latestToAdd, repeatCounts, sortMeasurements, toMeasurement, toMeasurements } from './afmSearch.ts'
+import { dateWindow, filterMeasurements, latestToAdd, repeatCounts, sortMeasurements, toMeasurement, uniqueFiles } from './afmSearch.ts'
 
 const row = (recipeName: string, lotId: string, formattedDate: string): AfmMeasurement => ({
   filename: `#${formattedDate}#${recipeName}#${lotId}#.csv`,
@@ -116,10 +116,10 @@ test('a measurement with no recipe name can be picked by what the list calls it'
   assert.deepEqual(filterMeasurements(list, { query: '', recipes: ['이름 없음'], days: null, today: '2026-12-27' }).map(r => r.lotId), ['L1'])
 })
 
-test('toMeasurements keeps one row per file name, which the pages key by', () => {
+test('uniqueFiles keeps one row per file name, which the pages key by', () => {
   const file = (filename: string, lot_id: string) => ({ filename, recipe_name: 'R', lot_id }) as AfmFileRow
   // The first, which is the one the measurement's own page reads.
-  assert.deepEqual(toMeasurements([file('a', '1'), file('b', '2'), file('a', '3')]).map(r => r.lotId), ['1', '2'])
+  assert.deepEqual(uniqueFiles([file('a', '1'), file('b', '2'), file('a', '3')]).map(r => r.lot_id), ['1', '2'])
 })
 
 test('repeatCounts reads a slot the way 측정 상세 does: 07 is 7, and a blank one is unknown', () => {

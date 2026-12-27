@@ -457,7 +457,8 @@ export const healthSeries = (entries: TrendEntry[]): HealthPoint[] =>
 // alone is not taken as a change (office 확인 2026-10-07; nothing records the
 // change itself). A measurement with no Tip ID neither is nor hides a change.
 // `health` is in time order.
-const changedTip = (health: HealthPoint[]): Set<HealthPoint> => {
+type TipReading = Pick<HealthPoint, 'tip' | 'mileage' | 'pickUp'>
+const changedTip = (health: TipReading[]): Set<TipReading> => {
   const named = health.filter(h => h.tip !== null)
   return new Set(named.filter((h, i) => {
     const last = named[i - 1]
@@ -468,10 +469,6 @@ const changedTip = (health: HealthPoint[]): Set<HealthPoint> => {
   }))
 }
 
-// The times of those changes, whatever order the points come in.
-export const tipChanges = (health: HealthPoint[]): number[] =>
-  [...changedTip([...health].sort((a, b) => a.time - b.time))].map(h => h.time)
-
 export interface TipRun {
   // Indexes into `health`, both included.
   from: number
@@ -481,7 +478,7 @@ export interface TipRun {
 
 // The measurements one tip made in a row. `health` is in time order
 // (healthSeries). A measurement that names no tip stays in the run around it.
-export const tipRuns = (health: HealthPoint[]): TipRun[] => {
+export const tipRuns = (health: TipReading[]): TipRun[] => {
   const changed = changedTip(health)
   const runs: TipRun[] = []
   health.forEach((h, i) => {

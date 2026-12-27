@@ -157,17 +157,17 @@ export const useAfmDetailApi = () => {
   // Both list reads go through here, so no page can forget `compact`: the
   // rows' seven `*_dir_list` arrays are most of the response and AfmFileRow
   // has none of them.
-  const fetchFiles = (tool: string) => get<AfmFilesResponse>(tool, '', '', { compact: '1' })
+  const fetchFiles = async (tool: string) => uniqueFiles((await get<AfmFilesResponse>(tool, '', '', { compact: '1' })).data)
 
   // `defer`: a page and its parts call this together, and the default would ask
   // again for the list that is already on its way.
   const useAfmFiles = (tool: string) =>
-    useAsyncData(`afm-files:${tool}`, async () => toMeasurements((await fetchFiles(tool)).data), { dedupe: 'defer' })
+    useAsyncData(`afm-files:${tool}`, async () => (await fetchFiles(tool)).map(toMeasurement), { dedupe: 'defer' })
 
   // The same list, kept as the backend's rows: the tip's measured values are read
   // by 팁 모니터링 alone, so they stay out of the measurement the cart persists.
   const useAfmTipRows = (tool: string) =>
-    useAsyncData(`afm-tip-rows:${tool}`, async () => (await fetchFiles(tool)).data)
+    useAsyncData(`afm-tip-rows:${tool}`, () => fetchFiles(tool))
 
   // The tools the server can read right now (a bare array, no envelope) — the
   // landing page's System Status counts the catalog's tools against it.

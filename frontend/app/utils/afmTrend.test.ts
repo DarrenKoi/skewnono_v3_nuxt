@@ -18,7 +18,6 @@ import {
   repeatPairs,
   robustSd,
   shortTime,
-  tipChanges,
   tipRuns,
   trendAnswer,
   trendBandName,
@@ -233,7 +232,8 @@ test('healthSeries counts every block\'s rows', () => {
   assert.equal(healthSeries([empty!])[0]!.approach, null)
 })
 
-test('healthSeries reads the tip from Info; tipChanges marks where ID or seat differs', () => {
+test('healthSeries reads the tip from Info; tipRuns breaks where its ID or seat differs', () => {
+  const tipChanges = (of: HealthPoint[]) => tipRuns(of).slice(1).map(run => of[run.from]!.time)
   const at = (name: string, minute: number, info: Record<string, string | null>) => {
     const p = payload([], [row('1', 1)])
     return { source: source(name), payload: { ...p, information: { ...p.information, 'Start Time': `2026-10-06 06:${String(minute).padStart(2, '0')}:00`, ...info } } }

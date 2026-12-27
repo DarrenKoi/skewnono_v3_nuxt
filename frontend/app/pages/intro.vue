@@ -729,8 +729,8 @@ const pageGuides: PageGuide[] = [
     path: '/afm/{tool}/tips',
     icon: 'i-lucide-pen-tool',
     section: 'afm',
-    purpose: '장비의 팁마다 지금 상태가 어떤지 판정합니다.',
-    description: '측정 목록의 팁 값(Tip Width, Approach Count, Mileage, FAILED·STOPPED 포인트)을 같은 종류 팁(Tip ID)의 기준 범위와 비교해 팁마다 이상·주의·정상을 매기고, 고른 팁의 근거(차트·측정)를 보여 줍니다. recipe로 범위를 좁힐 수 있습니다.',
+    purpose: '어느 팁을 먼저 확인해야 하는지와 그 근거를 보여 줍니다.',
+    description: '측정 목록의 팁 값(Approach Count, Tip Width, 미완료 행)을 같은 종류 팁(Tip ID)의 기준 범위와 비교해 팁마다 이상·주의·정상을 매기고, 확인이 필요한 팁부터 판정에 쓴 최근 5건과 추이, Recipe 별 이탈 건수를 보여 줍니다. Recipe 를 고르면 그 측정만으로 다시 판정합니다.',
     users: 'AFM 담당 엔지니어',
     notes: ['장비를 고른 뒤 상단 탭(측정 결과 · 팁 모니터링 · 가동 현황 · Recipe 현황)에서 이동합니다.', 'spec은 아직 없고 중앙값 ± 3σ 로 판정합니다. 이 범위는 관리 한계나 규격이 아닌 참고 범위입니다.']
   },

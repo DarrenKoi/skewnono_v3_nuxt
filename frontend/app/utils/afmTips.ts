@@ -6,12 +6,33 @@
 // counter that only runs up until the tip is changed, so it has no limits at
 // all, and an MCNT tip's Tip Width is held against that one tip's own readings.
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
+import { tipLabel } from './afmInfo.ts'
 import { measuredAt } from './afmSearch.ts'
-import { isOutside, robustSd, type ControlLimits, type HealthPoint } from './afmTrend.ts'
+import { isOutside, robustSd, tipRuns, type ControlLimits } from './afmTrend.ts'
 import { median } from './stats.ts'
 
 export const TIP_PARAMS = ['tipWidth', 'mileage', 'approach', 'notCompleted'] as const
 export type TipParam = typeof TIP_PARAMS[number]
+
+export const TIP_PARAM_LABEL: Record<TipParam, string> = {
+  tipWidth: 'Tip Width',
+  mileage: 'Mileage',
+  approach: 'Approach Count',
+  notCompleted: '미완료 행'
+}
+
+// One value as every part of the page prints it.
+export const tipValue = (param: TipParam, value: number | null): string =>
+  value === null ? '–' : param === 'notCompleted' ? String(value) : param === 'mileage' ? Math.round(value).toLocaleString() : value.toFixed(2)
+
+// Limits in the same digits. A count is whole, so its limits are the whole
+// numbers inside them.
+export const tipRange = (param: TipParam, limits: ControlLimits | null): string =>
+  !limits
+    ? '기준 범위 없음'
+    : param === 'notCompleted'
+      ? `${Math.ceil(limits.lcl)} – ${Math.floor(limits.ucl)}`
+      : `${tipValue(param, limits.lcl)} – ${tipValue(param, limits.ucl)}`
 
 export interface TipPoint extends Record<TipParam, number | null> {
   // The filename.
@@ -19,7 +40,8 @@ export interface TipPoint extends Record<TipParam, number | null> {
   time: number
   recipe: string
   lot: string
-  // `Tip ID`: the tip's type, and the category its limits are drawn over.
+  slot: string
+  // `Tip ID`: the tip's type, which its limits are drawn over.
   type: string
   // The one physical tip: the ID and where it sits (cassette/port/slot).
   tip: string
@@ -27,45 +49,40 @@ export interface TipPoint extends Record<TipParam, number | null> {
   pickUp: string | null
 }
 
+// Newest last, and a time nobody could read before them all: the last few speak
+// for a tip, and it must not.
+const when = (time: number) => Number.isNaN(time) ? -Infinity : time
+
 // The measurements that name their tip, oldest first.
 export const tipPoints = (rows: AfmFileRow[]): TipPoint[] =>
   rows.flatMap((row) => {
     const type = (row.tip_id ?? '').trim()
-    if (!type) return []
-    const seat = [row.tip_cassette_id, row.tip_port_no, row.tip_slot_no].map(v => (v ?? '').trim() || '?')
+    const tip = tipLabel([type, row.tip_cassette_id, row.tip_port_no, row.tip_slot_no])
+    if (!tip) return []
     return [{
       key: row.filename,
       time: Date.parse(measuredAt(row)),
-      recipe: row.recipe_name ?? '',
+      recipe: row.recipe_name || '이름 없음',
       lot: row.lot_id ?? '',
+      slot: String(row.slot_number ?? ''),
       type,
-      tip: `${type} · ${seat.join('/')}`,
+      tip,
       pickUp: (row.last_pick_up_time ?? '').trim() || null,
       tipWidth: row.tip_width ?? null,
       approach: row.approach_count_mean ?? null,
       mileage: row.mileage_mean ?? null,
       notCompleted: row.not_completed_count ?? null
     }]
-  }).sort((a, b) => a.time - b.time)
-
-// What 시계열 비교's health strip draws. A count the measurement has no rows
-// for is drawn as 0 there: a bar chart has no way to say "none".
-export const tipHealth = (points: TipPoint[]): HealthPoint[] =>
-  points.map(p => ({ ...p, notCompleted: p.notCompleted ?? 0 }))
+  }).sort((a, b) => when(a.time) - when(b.time) || 0)
 
 // Fewer measurements than this say too little about a type's spread to call
 // one of them an outlier.
 export const TIP_MIN_SAMPLES = 5
 
-export interface TipParamStat {
-  param: TipParam
-  // Measurements that recorded the value.
-  n: number
-  limits: ControlLimits | null
-  outliers: number
-}
-
 export type TipState = 'bad' | 'warn' | 'ok' | 'hold'
+
+// In the order to look at them.
+export const TIP_STATE_LABEL: Record<TipState, string> = { bad: '이상', warn: '주의', ok: '정상', hold: '보류' }
 
 // A tip's state speaks for now, so it reads this many of its latest
 // measurements: two or more outside a limit is 이상, one is 주의.
@@ -76,32 +93,19 @@ export interface TipUnit {
   type: string
   // Its measurements, oldest first.
   points: TipPoint[]
-  // The recipes it measured, most used first.
-  recipes: { recipe: string, count: number }[]
-  // What its Tip Width is held against: the type's limits, or its own on MCNT.
-  widthLimits: ControlLimits | null
-  // Measurements of this tip with a value outside its limits.
-  flagged: number
-  // The same, among its last TIP_RECENT — and which values those were.
+  // What each value is held against: the type's limits, or its own for an MCNT
+  // tip's width. Null where the value is not judged.
+  limits: Record<TipParam, ControlLimits | null>
+  // Measurement → its values outside those limits.
+  outside: Map<string, TipParam[]>
+  // Of its last TIP_RECENT: how many had a value to hold against a range, how
+  // many were outside, and with which values.
+  recentJudged: number
   recentOut: number
   recentParams: TipParam[]
-  // 'hold' where the type has too few measurements to draw any limit.
+  // 'hold' where none of those could be judged: too few measurements to draw a
+  // range, or no value to hold against it.
   state: TipState
-}
-
-export interface TipFlag {
-  point: TipPoint
-  params: TipParam[]
-}
-
-export interface TipCategory {
-  type: string
-  points: TipPoint[]
-  stats: TipParamStat[]
-  // Worst state first, then the tip used last.
-  tips: TipUnit[]
-  // Newest measurement first.
-  flags: TipFlag[]
 }
 
 // Median ± 3σ, σ from the MAD. Not 시계열 비교's controlLimits, whose centre is
@@ -134,61 +138,76 @@ export const tipRecipes = (points: TipPoint[]): { recipe: string, count: number 
     .sort((a, b) => b.count - a.count || a.recipe.localeCompare(b.recipe))
 }
 
-// The tip on the tool now: the one that made its latest measurement.
-export const mountedTip = (points: TipPoint[]): string | null => points.at(-1)?.tip ?? null
+// The recipes one tip measured, all of its measurements counted: where the ones
+// outside its limits fall, the most first.
+export const recipeSpread = ({ points, outside }: TipUnit): { recipe: string, count: number, out: number }[] => {
+  const out = new Map(tipRecipes(points.filter(p => outside.has(p.key))).map(r => [r.recipe, r.count]))
+  return tipRecipes(points)
+    .map(r => ({ ...r, out: out.get(r.recipe) ?? 0 }))
+    .sort((a, b) => b.out - a.out)
+}
 
-export const tipCategories = (points: TipPoint[]): TipCategory[] => {
-  const byType = new Map<string, TipPoint[]>()
-  for (const point of points) {
-    const group = byType.get(point.type)
-    if (group) group.push(point)
-    else byType.set(point.type, [point])
-  }
-  return [...byType.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([type, group]) => {
-    const byTip = new Map<string, TipPoint[]>()
-    for (const point of group) {
-      const own = byTip.get(point.tip)
-      if (own) own.push(point)
-      else byTip.set(point.tip, [point])
+// The tip that made the tool's latest measurement; null when that one names none.
+// Nothing records what is mounted now.
+export const lastTip = (rows: AfmFileRow[]): string | null => {
+  const latest = rows.reduce<AfmFileRow | null>((last, row) => {
+    const time = Date.parse(measuredAt(row))
+    return Number.isNaN(time) || (last && Date.parse(measuredAt(last)) >= time) ? last : row
+  }, null)
+  return latest && tipLabel([latest.tip_id, latest.tip_cassette_id, latest.tip_port_no, latest.tip_slot_no])
+}
+
+// Where its measurements pass to a new tip in the same seat, as indexes into its
+// `points`: one ID and seat can name one tip after another. Read from `all` of
+// the tool's: a unit narrowed to a recipe misses the measurements in between.
+export const tipReseats = ({ tip, points }: TipUnit, all: TipPoint[]): number[] => {
+  const own = all.filter(p => p.tip === tip)
+  const place = new Map(own.map((p, i) => [p.key, i]))
+  const at = tipRuns(own).slice(1).map(run => points.filter(p => place.get(p.key)! < run.from).length)
+  return [...new Set(at)].filter(i => i > 0 && i < points.length)
+}
+
+// The value to open a tip on: one outside among its latest, else one outside
+// before that, else the first it has a reading of.
+export const leadParam = ({ recentParams, outside, points }: TipUnit): TipParam => {
+  const judged = ['approach', 'tipWidth', 'notCompleted'] as const
+  return recentParams[0]
+    ?? judged.find(param => [...outside.values()].some(params => params.includes(param)))
+    ?? [...judged, 'mileage' as const].find(param => points.some(p => p[param] !== null))
+    ?? 'approach'
+}
+
+// Every tip, judged: the worst state first, then the one used last.
+export const tipUnits = (points: TipPoint[]): TipUnit[] => {
+  const byType = Map.groupBy(points, p => p.type)
+  return [...byType].flatMap(([type, group]) => {
+    const readings = (of: TipPoint[], param: TipParam) => limitsOf(of.flatMap(p => p[param] ?? []))
+    const typeLimits = {
+      tipWidth: widthIsPerTip(type) ? null : readings(group, 'tipWidth'),
+      mileage: null,
+      approach: readings(group, 'approach'),
+      notCompleted: readings(group, 'notCompleted')
     }
-    const perTip = widthIsPerTip(type)
-    const limits = TIP_PARAMS.map((param) => {
-      const values = group.flatMap(p => p[param] ?? [])
-      const unjudged = param === 'mileage' || (param === 'tipWidth' && perTip)
-      return { param, n: values.length, limits: unjudged ? null : limitsOf(values) }
-    })
-    const typeWidth = limits.find(stat => stat.param === 'tipWidth')!.limits
-    const widthOf = new Map([...byTip].map(([tip, own]) =>
-      [tip, perTip ? limitsOf(own.flatMap(p => p.tipWidth ?? [])) : typeWidth]))
-    const flags = group.flatMap((point) => {
-      const params = limits.flatMap(({ param, limits }) =>
-        point[param] !== null && isOutside(point[param], param === 'tipWidth' ? widthOf.get(point.tip)! : limits) ? [param] : [])
-      return params.length ? [{ point, params }] : []
-    })
-    const outside = new Map(flags.map(f => [f.point.key, f.params]))
-    // A tip is judged where some limit applies to IT: a type-wide one, or its
-    // own width band. Another tip's private band says nothing about this one.
-    const typeJudged = limits.some(stat => stat.limits !== null)
-    const tips = [...byTip.entries()].map(([tip, own]): TipUnit => {
-      const recent = own.slice(-TIP_RECENT).flatMap(p => outside.get(p.key) ? [outside.get(p.key)!] : [])
+    return [...Map.groupBy(group, p => p.tip)].map(([tip, own]): TipUnit => {
+      const limits = widthIsPerTip(type) ? { ...typeLimits, tipWidth: readings(own, 'tipWidth') } : typeLimits
+      const outside = new Map(own.flatMap((point): [string, TipParam[]][] => {
+        const params = TIP_PARAMS.filter(param => point[param] !== null && isOutside(point[param], limits[param]))
+        return params.length ? [[point.key, params]] : []
+      }))
+      const latest = own.slice(-TIP_RECENT)
+      const recentJudged = latest.filter(p => TIP_PARAMS.some(param => limits[param] && p[param] !== null)).length
+      const recent = latest.flatMap(p => outside.get(p.key) ? [outside.get(p.key)!] : [])
       return {
         tip,
         type,
         points: own,
-        recipes: tipRecipes(own),
-        widthLimits: widthOf.get(tip)!,
-        flagged: own.filter(p => outside.has(p.key)).length,
+        limits,
+        outside,
+        recentJudged,
         recentOut: recent.length,
         recentParams: TIP_PARAMS.filter(param => recent.some(params => params.includes(param))),
-        state: !typeJudged && !widthOf.get(tip) ? 'hold' : recent.length >= 2 ? 'bad' : recent.length === 1 ? 'warn' : 'ok'
+        state: !recentJudged ? 'hold' : recent.length >= 2 ? 'bad' : recent.length === 1 ? 'warn' : 'ok'
       }
     })
-    return {
-      type,
-      points: group,
-      stats: limits.map(stat => ({ ...stat, outliers: flags.filter(f => f.params.includes(stat.param)).length })),
-      tips: tips.sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || b.points.at(-1)!.time - a.points.at(-1)!.time),
-      flags: flags.reverse()
-    }
-  })
+  }).sort((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || (when(b.points.at(-1)!.time) - when(a.points.at(-1)!.time) || 0))
 }

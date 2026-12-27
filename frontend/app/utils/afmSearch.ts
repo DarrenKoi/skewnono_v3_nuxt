@@ -42,11 +42,11 @@ export const toMeasurement = (row: AfmFileRow): AfmMeasurement => ({
   tip: tipLabel([row.tip_id, row.tip_cassette_id, row.tip_port_no, row.tip_slot_no]) ?? ''
 })
 
-// The whole list. The pages key their rows by file name, so one the response
-// repeats is kept once, as the first.
-export const toMeasurements = (rows: AfmFileRow[]): AfmMeasurement[] => {
+// The pages key and count by file name, so one the response repeats is kept
+// once, as the first: the one the measurement's own page reads.
+export const uniqueFiles = (rows: AfmFileRow[]): AfmFileRow[] => {
   const seen = new Set<string>()
-  return rows.filter(row => !seen.has(row.filename) && seen.add(row.filename)).map(toMeasurement)
+  return rows.filter(row => !seen.has(row.filename) && seen.add(row.filename))
 }
 
 // What a recipe is called on screen and in the filter: a menu item cannot have
