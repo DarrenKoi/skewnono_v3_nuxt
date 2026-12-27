@@ -63,6 +63,11 @@ export default defineAppConfig({
     checkbox: {
       slots: { base: 'ring-(--sk-ink-muted)' }
     },
+    // Same for a switch that is off: the default track is a hairline tone and
+    // vanishes on the canvas.
+    switch: {
+      slots: { base: 'data-[state=unchecked]:bg-(--sk-ink-subtle)' }
+    },
     // The default 90% opacity takes status text under 4.5:1 on its own tint.
     alert: {
       slots: { description: 'opacity-100' },

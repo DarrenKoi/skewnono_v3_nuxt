@@ -29,7 +29,6 @@
       <UTooltip text="집계가 끝나지 않은 기준일을 일별 차트에 함께 그립니다. 다른 숫자는 바뀌지 않습니다.">
         <USwitch
           v-model="includeToday"
-          size="sm"
           label="오늘 데이터"
           class="ml-auto shrink-0"
         />

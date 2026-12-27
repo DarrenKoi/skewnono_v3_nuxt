@@ -325,7 +325,7 @@ The published lockup, and what the landing renders from it (light / dark):
 
 - **`--sk-ink`** — headings, body, and all data values (ID, model, vendor, IP, version, measurements). The one exception is `.sk-field-value` on a row card, which steps back so the card's own identifier leads.
 - **`--sk-ink-muted`** — labels, captions, meta text. Never a value in a table: in dark mode it washes out next to full-ink columns.
-- **`--sk-ink-subtle`** — disabled and de-emphasised text.
+- **`--sk-ink-subtle`** — disabled and de-emphasised text, and the track of a switch that is off.
 
 ### Semantic
 
@@ -544,6 +544,8 @@ Two pill groups that answer different questions never share a line without a sep
 ### Inputs & Forms
 
 `<UInput icon="i-lucide-search">`, `<USelect>`, `<USelectMenu>` with no border, radius or focus classes — the theme supplies them. A short multi-select filter is a row of `sk-chip`s, not a dropdown.
+
+**`switch`** (`<USwitch label="…">`) — turns one option on or off at once. The default `md` on a page's control row, `sm` or `xs` in a panel header. The track is `--sk-ink-subtle` when off and ink when on, from `app.config.ts`, so a call site passes no colors; a border tone would vanish on the canvas.
 
 ### Tags / Badges
 
