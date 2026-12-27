@@ -379,15 +379,7 @@ const hasFilters = computed(() =>
 
 // 기간 counts back from today, in the viewer's own time zone. The list itself
 // holds three months.
-const today = ref(todayStamp())
-let clock: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  // A tab left open past midnight counts from the new day.
-  clock = setInterval(() => {
-    today.value = todayStamp()
-  }, 60_000)
-})
-onBeforeUnmount(() => clearInterval(clock))
+const today = useToday()
 const PRESETS = [
   { label: '오늘', days: 1 },
   { label: '7일', days: 7 },

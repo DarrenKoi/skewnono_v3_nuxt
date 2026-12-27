@@ -11,10 +11,9 @@ import {
   pointLabel,
   recipeBoard,
   sortRecipes,
-  sparkHeight,
-  sparkPeak,
   tileCounts,
   tipUsage,
+  usePeak,
   type RecipeSummary
 } from './afmRecipes.ts'
 
@@ -73,7 +72,7 @@ test('first / last read only the dated rows; all-null dates leave them null', ()
 
   const none = one([row('A', null, OFFICE_NULLS), row('A', null, OFFICE_NULLS)])
   assert.deepEqual([none.first, none.last, none.daysAgo, none.dated], [null, null, null, 0])
-  assert.deepEqual(none.spark, Array.from({ length: 14 }, () => 0))
+  assert.deepEqual(none.use, Array.from({ length: 90 }, () => 0))
   assert.deepEqual(dailyCounts(none), [])
   assert.equal(daysAgoLabel(none.daysAgo), '')
 })
@@ -123,28 +122,25 @@ test('distinct lots ignore empty lot ids', () => {
   assert.equal(one([row('A', TODAY, { lot_id: 'X' }), row('A', TODAY, { lot_id: '' }), row('A', TODAY, { lot_id: 'X' }), row('A', TODAY, { lot_id: 'Y' })]).lots, 2)
 })
 
-test('file kinds: only the ones present, in order, with a fraction when partial', () => {
+test('file kinds: only the ones present, in order, with how many when it is not all of them', () => {
   const r = one([
     row('A', TODAY, { has_data: true, has_profile: true, has_tip: true }),
     row('A', TODAY, { has_data: true, has_profile: false, has_tip: true }),
     row('A', TODAY, { has_data: true, has_tip: false })
   ])
-  assert.deepEqual(r.files.map(f => fileLabel(f, r.count)), ['Data', 'Profile 1/3', 'Tip 2/3'])
+  assert.deepEqual(r.files.map(f => fileLabel(f, r.count)), ['Data', '프로파일 1', 'Tip 2'])
 })
 
-test('14-day sparkline: today is the last bar, day −14 is outside', () => {
+test('90 days of use: today is the last one, day −90 is outside', () => {
   const r = one([
     row('A', '2026-10-07'),
     row('A', '2026-10-07'),
-    row('A', '2026-09-24'), // day −13: the first bar
-    row('A', '2026-09-23'), // day −14: out
+    row('A', '2026-07-10'), // day −89: the first one
+    row('A', '2026-07-09'), // day −90: out
     row('A', '2026-10-08'), // tomorrow: out
     row('A', null)
   ])
-  assert.equal(r.spark.length, 14)
-  assert.equal(r.spark[0], 1)
-  assert.equal(r.spark[13], 2)
-  assert.equal(r.spark.reduce((a, b) => a + b, 0), 3)
+  assert.deepEqual([r.use.length, r.use[0], r.use[89], r.use.reduce((a, b) => a + b, 0)], [90, 1, 2, 3])
 })
 
 test('미완료: a / b over the rows that recorded the value; – when none did', () => {
@@ -243,14 +239,10 @@ test('partial nulls are counted as left out: undated, no point count, no tip', (
   assert.deepEqual([office.undated, office.noPoint, office.noTip], [2, 2, 2])
 })
 
-test('sparkline bar heights: share of the peak, a floor for a measured day, a stub for none', () => {
-  assert.equal(sparkHeight(10, 10), '100%')
-  assert.equal(sparkHeight(5, 10), '50%')
-  assert.equal(sparkHeight(1, 10), '15%')
-  assert.equal(sparkHeight(0, 10), '2px')
+test('the busiest day of any recipe is what every strip is drawn against', () => {
   const board = recipeBoard([row('A', TODAY), row('A', TODAY), row('A', TODAY), row('B', '2026-10-06')], TODAY)
-  assert.equal(sparkPeak(board.recipes), 3)
-  assert.equal(sparkPeak(recipeBoard([row('A', null)], TODAY).recipes), 1)
+  assert.equal(usePeak(board.recipes), 3)
+  assert.equal(usePeak(recipeBoard([row('A', null)], TODAY).recipes), 1)
 })
 
 test('sort keys are told apart: first vs last date, lot counts, both directions', () => {

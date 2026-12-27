@@ -437,6 +437,8 @@ AFM 측정 상세 fits the window from `lg` up: the page is `h-full` over a `min
 
 AFM 시계열 비교 fits the same way, with the rail rule below and one question per tab. **Each tab opens with its answer** (`AfmTrendAnswer`): one 16px sentence that states what was computed and never why, its basis in `sk-meta` beside it, the controls that change the view at its right end. Charts that must be read against each other share one x axis in one chart, stacked as lanes, with a rule through all of them where the tip changed.
 
+AFM 측정 검색, 팁 모니터링, 가동 현황 and Recipe 현황 fit it too, over floors of 640–820px. On these pages the conditions, the order and the pick outlive the page (`useState` keyed by tool), so coming back from a measurement finds the list as it was left; and **a pick that a filter hides is let go of with the reason, never swapped for another**. A confirmation goes inside the bar it belongs to when a toast would cover that bar's own buttons.
+
 ### Pages that ask before they answer
 
 **The rail rule.** On a list-plus-detail page, every control that changes *what is being analysed* lives in the rail, and the results column may only switch *which view of the same answer* it shows. A results column that re-filters the data is not list-plus-detail and goes back to one column; a filter that only narrows one table's own rows stays in that table. (One agreed exception: 미완료 · 무효 행 on AFM 시계열 비교 sits on the matrix it fills, though the 조사 묶음 export follows it; the file states the choice.) Members: Mag/Pixel 가이드 (392px rail), AFM 시계열 비교 (344px rail: block, statistic and column over the measurement list), AFM 측정 상세 (point rail, about 340px at FHD; the block, lap and measured column its cards read sit in the summary bar above all three columns).

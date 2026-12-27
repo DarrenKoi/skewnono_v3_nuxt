@@ -1,7 +1,7 @@
 <template>
   <div
     ref="chartEl"
-    class="h-40 w-full"
+    class="h-36 w-full"
   />
 </template>
 

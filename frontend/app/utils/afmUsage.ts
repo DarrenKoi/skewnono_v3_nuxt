@@ -5,7 +5,7 @@
 // and an hour the head of a time code, as text, so no timezone can move a
 // measurement to another day.
 import { inclusiveDayCount, shiftIsoDate } from './dateTime.ts'
-import { clockOf } from './afmSearch.ts'
+import { clockOf, isSessionTime } from './afmSearch.ts'
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
 
 export interface UsageRow {
@@ -39,7 +39,7 @@ export const usageRows = (rows: AfmFileRow[]): UsageRow[] =>
     day: (row.formatted_date ?? '').slice(0, 10) || null,
     hour: hourOf(row.measured_time),
     clock: clockOf(row.measured_time) || clockOf(row.time),
-    session: !clockOf(row.measured_time) && !!clockOf(row.time),
+    session: isSessionTime(row),
     recipe: row.recipe_name ?? '',
     lot: row.lot_id ?? '',
     points: row.point_count ?? null,

@@ -8,14 +8,14 @@ import { inclusiveDayCount, shiftIsoDate } from './dateTime.ts'
 
 export const FILE_KINDS = [
   { flag: 'has_data', label: 'Data' },
-  { flag: 'has_profile', label: 'Profile' },
-  { flag: 'has_image', label: '이미지' },
+  { flag: 'has_profile', label: '프로파일' },
+  { flag: 'has_image', label: 'Result' },
   { flag: 'has_align', label: 'Align' },
   { flag: 'has_tip', label: 'Tip' }
 ] as const
 
-// How many days the list's sparkline covers, ending today.
-export const SPARK_DAYS = 14
+// How many days a recipe's use strip covers, ending today: what the list keeps.
+export const USE_DAYS = 90
 // A recipe measured within this many calendar days, today included, is recent.
 export const RECENT_DAYS = 7
 // A recipe whose last measurement is more than this many days back is stale.
@@ -45,8 +45,8 @@ export interface RecipeSummary {
   pointMax: number | null
   // The kinds at least one measurement has, in FILE_KINDS order.
   files: { label: string, count: number }[]
-  // Daily counts for the SPARK_DAYS days ending today, oldest first.
-  spark: number[]
+  // Daily counts for the USE_DAYS days ending today, oldest first.
+  use: number[]
   // Measurements with not_completed_count > 0, out of the `failedOf` that
   // recorded the value at all. `failed` is null when failedOf is 0.
   failed: number | null
@@ -65,10 +65,10 @@ const summarize = (recipe: string, group: AfmFileRow[], today: string): RecipeSu
   const last = days.at(-1) ?? null
   const points = group.flatMap(row => row.point_count ?? [])
   const judged = group.flatMap(row => row.not_completed_count ?? [])
-  const sparkStart = shiftIsoDate(today, SPARK_DAYS - 1)
-  const spark = Array.from({ length: SPARK_DAYS }, () => 0)
+  const useStart = shiftIsoDate(today, USE_DAYS - 1)
+  const use = Array.from({ length: USE_DAYS }, () => 0)
   for (const day of days) {
-    if (day >= sparkStart && day <= today) spark[daysBetween(sparkStart, day)]!++
+    if (day >= useStart && day <= today) use[daysBetween(useStart, day)]!++
   }
   return {
     recipe,
@@ -88,7 +88,7 @@ const summarize = (recipe: string, group: AfmFileRow[], today: string): RecipeSu
       const count = group.filter(row => row[flag]).length
       return count ? [{ label, count }] : []
     }),
-    spark,
+    use,
     failed: judged.length ? judged.filter(n => n > 0).length : null,
     failedOf: judged.length
   }
@@ -216,17 +216,10 @@ export const tipUsage = (recipe: RecipeSummary): { tip: string, count: number }[
     .sort((a, b) => b.count - a.count || a.tip.localeCompare(b.tip))
 }
 
-// The tallest day on any row's sparkline: every row is drawn against it, so
-// the bars compare between recipes. Never below 1 (a bar needs a scale).
-export const sparkPeak = (recipes: RecipeSummary[]): number =>
-  Math.max(1, ...recipes.flatMap(r => r.spark))
-
-// A sparkline bar's CSS height: its share of the peak, never so short that a
-// measured day disappears; a day with none is a stub that marks the slot.
-export const sparkHeight = (count: number, peak: number): string =>
-  count > 0 ? `${Math.max(Math.round(count / peak * 100), 15)}%` : '2px'
-
-export const sparkTotal = (recipe: RecipeSummary): number => recipe.spark.reduce((a, b) => a + b, 0)
+// The busiest day of any recipe: every strip is shaded against it, so they
+// compare between recipes. Never below 1.
+export const usePeak = (recipes: RecipeSummary[]): number =>
+  Math.max(1, ...recipes.map(r => Math.max(...r.use)))
 
 // --- cell text ---
 
@@ -236,9 +229,9 @@ export const daysAgoLabel = (daysAgo: number | null): string =>
 export const pointLabel = (recipe: RecipeSummary): string =>
   recipe.pointMin === null ? '–' : recipe.pointMin === recipe.pointMax ? String(recipe.pointMin) : `${recipe.pointMin}–${recipe.pointMax}`
 
-// `Profile`, or `Profile 3/6` when only some of the measurements have the kind.
+// `프로파일`, or `프로파일 3` when only some of the measurements have the kind.
 export const fileLabel = (file: { label: string, count: number }, total: number): string =>
-  file.count === total ? file.label : `${file.label} ${file.count}/${total}`
+  file.count === total ? file.label : `${file.label} ${file.count}`
 
 export const failedLabel = (recipe: RecipeSummary): string =>
   recipe.failed === null ? '–' : `${recipe.failed} / ${recipe.failedOf}`

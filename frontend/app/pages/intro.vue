@@ -752,7 +752,7 @@ const pageGuides: PageGuide[] = [
     icon: 'i-lucide-list-tree',
     section: 'afm',
     purpose: '장비에서 쓰는 recipe마다 얼마나, 언제까지 측정됐는지 봅니다.',
-    description: '측정 목록을 recipe별로 묶어 측정 건수, 처음·마지막 측정일, Lot 수, point 수, 남긴 파일 종류, 최근 14일 추이, 미완료 측정을 표로 보여 줍니다. recipe를 고르면 일별 측정 건수, 사용한 팁, 그 recipe의 측정 목록을 함께 봅니다.',
+    description: '최근 3개월의 측정을 Recipe 로 묶어 마지막·처음 측정일, 건수, 90일 사용 띠, 볼 수 있는 자료, 미완료 비율을 표 하나로 보여 줍니다. 칩으로 최근에 쓴 Recipe 와 30일 넘게 쓰지 않은 Recipe 를 나누고, Recipe 를 고르면 일별 건수와 사용한 팁, 측정 목록이 나옵니다.',
     users: 'AFM 담당 엔지니어',
     notes: ['recipe 이름이 없는 측정은 어느 recipe에도 넣지 않고 제목 아래에 건수로 알립니다.', '요약 타일(최근 7일 측정 · 30일 넘게 측정 없음 · 1회만 측정)을 누르면 목록을 그 recipe로 좁힙니다.']
   },

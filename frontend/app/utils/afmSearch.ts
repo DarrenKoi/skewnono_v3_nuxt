@@ -24,6 +24,9 @@ export const measuredAt = (row: AfmFileRow): string => {
   return day && clock ? `${day} ${clock}` : day
 }
 
+// The time measuredAt gives is the session's, not the measurement's own start.
+export const isSessionTime = (row: AfmFileRow): boolean => !clockOf(row.measured_time) && !!clockOf(row.time)
+
 // The one place a backend list row becomes an AfmMeasurement. The row type
 // says every text cell is a string, but nobody has seen an office response at
 // home: a missing cell becomes '' here, so the list, the cart and 시계열 비교
