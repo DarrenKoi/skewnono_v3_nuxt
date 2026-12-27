@@ -305,18 +305,30 @@ def test_copy_keeps_gitignored_files_that_must_ship(tmp_path):
     assert (dest / "backend" / ".env").is_file()
 
 
-def test_copy_keeps_rag_database_but_prunes_chat_threads(tmp_path):
+def test_copy_keeps_rag_database_but_prunes_local_stores(tmp_path):
     repo = _make_repo(tmp_path)
     rag_index = repo / "backend" / "chat" / "_rag" / "skewnono_rag" / "index"
     rag_index.mkdir(parents=True)
     (rag_index / "store.db").write_text("rag index")
     (repo / "backend" / "chat" / "chat.db").write_text("local threads")
+    (repo / "backend" / "board").mkdir()
+    (repo / "backend" / "board" / "board.db").write_text("private posts")
     dest = tmp_path / "bundle"
 
     pack.copy_bundle(repo, dest)
 
     assert (dest / rag_index.relative_to(repo) / "store.db").is_file()
     assert not (dest / "backend" / "chat" / "chat.db").exists()
+    assert not (dest / "backend" / "board" / "board.db").exists()
+
+
+def test_the_cloud_board_lives_outside_every_replaced_folder():
+    """A deploy replaces each bundle root; the posts must sit beside them."""
+    from backend.board.store import CLOUD_BOARD_DB, CLOUD_PREFIX
+
+    assert CLOUD_BOARD_DB.is_relative_to(CLOUD_PREFIX)
+    for root in pack.INCLUDED_ROOTS:
+        assert not CLOUD_BOARD_DB.is_relative_to(CLOUD_PREFIX / root)
 
 
 def test_spa_output_is_copied_verbatim(tmp_path):

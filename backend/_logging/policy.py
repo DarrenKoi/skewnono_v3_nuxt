@@ -26,6 +26,8 @@ _OPERATION_PREFIXES = (
     # keeps the two vocabularies saying the same thing.
     "/api/me",
     "/api/identify",
+    # A page about the app itself, like /notices: not a tool people rank.
+    "/api/board",
 )
 # Requests a person did not ask for, one way or another. They are still LOGGED
 # under their real feature slug — only the usage weight is zero, so the ranking

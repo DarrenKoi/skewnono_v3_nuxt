@@ -1,0 +1,189 @@
+import sqlite3
+from functools import wraps
+
+from flask import Blueprint, current_app, g, request
+
+from backend._auth.admin import TRUSTED_SOURCES, is_admin_request
+from backend._auth.directory import lookup_member
+from backend._auth.errors import error_json
+from backend.board import store
+
+bp = Blueprint("board", __name__)
+
+CATEGORIES = ("issue", "info")
+MAX_TITLE = 100
+MAX_BODY = 5000
+MAX_COMMENT = 1000
+
+
+@bp.after_request
+def _no_store(response):
+    """A private post must not outlive its reader in a shared PC's cache."""
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+class _Invalid(Exception):
+    """The request body is not something this board stores."""
+
+
+@bp.errorhandler(_Invalid)
+def _invalid(err):
+    return error_json("invalid_request", str(err), 400)
+
+
+@bp.errorhandler(sqlite3.OperationalError)
+def _unavailable(err):
+    # Locked past the timeout, or the file cannot be opened. The path stays in
+    # the log.
+    current_app.logger.error("board store unavailable: %s", err)
+    return error_json("unavailable", "게시판을 잠시 사용할 수 없습니다", 503)
+
+
+@bp.errorhandler(store.Missing)
+def _missing(_err):
+    # One answer for "never existed" and "you may not see it": a 403 here would
+    # tell the reader that a hidden post exists.
+    return error_json("not_found", "글을 찾을 수 없습니다", 404)
+
+
+@bp.errorhandler(store.Forbidden)
+def _forbidden(_err):
+    return error_json("forbidden", "이 작업을 할 권한이 없습니다", 403)
+
+
+def _trusted() -> bool:
+    """Is the caller the person their id says they are?
+
+    A declared number is only typed in, and a token may have been minted by a
+    declared session, so neither writes here nor counts as a post's author.
+    """
+    return g.identity_source in TRUSTED_SOURCES
+
+
+def _viewer() -> store.Viewer:
+    return store.Viewer(_user_id() if _trusted() else None, is_admin_request())
+
+
+def _user_id() -> str:
+    """Upper-cased, as the admin allowlist does: one person, one spelling."""
+    return g.user_id.strip().upper()
+
+
+def _body() -> dict:
+    """The JSON object sent, or an empty one.
+
+    ``silent`` without ``force`` is what refuses another site's form: a browser
+    sends a form or text/plain with the reader's cookie and no preflight, and
+    neither parses here, so the required fields below are missing.
+    """
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
+def _text(body: dict, field: str, label: str, limit: int) -> str:
+    value = body.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise _Invalid(f"{label}을 입력해 주세요")
+    if len(value.strip()) > limit:
+        raise _Invalid(f"{label}은 {limit}자까지 쓸 수 있습니다")
+    return value.strip()
+
+
+def _flag(body: dict) -> bool:
+    value = body.get("private")
+    if not isinstance(value, bool):
+        raise _Invalid("private 는 true 또는 false 여야 합니다")
+    return value
+
+
+def _post_fields() -> dict:
+    body = _body()
+    if body.get("category") not in CATEGORIES:
+        raise _Invalid("분류를 골라 주세요")
+    return {
+        "category": body["category"],
+        "title": _text(body, "title", "제목", MAX_TITLE),
+        "body": _text(body, "body", "내용", MAX_BODY),
+    }
+
+
+def _author() -> dict:
+    member = lookup_member(g.user_id)
+    return {
+        "id": _user_id(),
+        "name": member["emp_nm"] or g.user_id,
+        "dept": member["dept_nm"],
+    }
+
+
+def _writer(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not _trusted():
+            return error_json("forbidden", "회사 계정으로 확인된 사용자만 쓸 수 있습니다", 403)
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
+@bp.get("/board/posts")
+def list_posts():
+    return {"posts": store.list_posts(_viewer()), "can_write": _trusted()}
+
+
+@bp.get("/board/posts/<post_id>")
+def read_post(post_id: str):
+    post, comments = store.get_post(post_id, _viewer())
+    return {"post": post, "comments": comments, "can_write": _trusted()}
+
+
+@bp.post("/board/posts")
+@_writer
+def create_post():
+    fields = _post_fields()
+    private = _flag({"private": False, **_body()})
+    post_id = store.create_post(_author(), **fields, private=private)
+    return {"id": post_id}, 201
+
+
+@bp.put("/board/posts/<post_id>/private")
+@_writer
+def set_private(post_id: str):
+    store.set_private(post_id, _viewer(), _flag(_body()))
+    return {"id": post_id}
+
+
+@bp.patch("/board/posts/<post_id>")
+@_writer
+def update_post(post_id: str):
+    store.update_post(post_id, _viewer(), **_post_fields())
+    return {"id": post_id}
+
+
+@bp.delete("/board/posts/<post_id>")
+@_writer
+def delete_post(post_id: str):
+    store.delete_post(post_id, _viewer())
+    return {"id": post_id}
+
+
+@bp.route("/board/posts/<post_id>/like", methods=["PUT", "DELETE"])
+@_writer
+def set_like(post_id: str):
+    return store.set_like(post_id, _viewer(), request.method == "PUT")
+
+
+@bp.post("/board/posts/<post_id>/comments")
+@_writer
+def add_comment(post_id: str):
+    text = _text(_body(), "body", "댓글", MAX_COMMENT)
+    comment_id = store.add_comment(post_id, _viewer(), _author(), text)
+    return {"id": comment_id}, 201
+
+
+@bp.delete("/board/comments/<comment_id>")
+@_writer
+def delete_comment(comment_id: str):
+    store.delete_comment(comment_id, _viewer())
+    return {"id": comment_id}

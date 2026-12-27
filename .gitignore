@@ -117,6 +117,7 @@ backend/ebeam/tool_files/state/
 # Chat feature local store (home/Phase 1)
 backend/chat/chat.db
 backend/chat/*.db
+backend/board/board.db*
 
 # Office data adapters (Phase 2/3): created per-environment by copying
 # providers/office_example.py -> providers/office.py, then implemented at the

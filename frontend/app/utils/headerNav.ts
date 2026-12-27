@@ -68,6 +68,7 @@ export const HEADER_LINKS: HeaderLink[] = [
   // First in App 정보: it is the row that carries the N badge, and the reason a user opens
   // the menu when the trigger shows one.
   { to: '/notices', icon: 'i-lucide-megaphone', label: '공지사항', group: 'account' },
+  { to: '/board', icon: 'i-lucide-clipboard-list', label: '게시판', group: 'account' },
   { to: '/intro', icon: 'i-lucide-panels-top-left', label: '앱 소개', group: 'account' },
   // API 리스트 lists this app's own endpoints — it asks nothing of a CD-SEM or HV-SEM tool,
   // so it belongs with the pages about the app rather than in 실험실. Being here also keeps

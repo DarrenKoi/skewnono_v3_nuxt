@@ -219,6 +219,8 @@ def test_page_to_feature_maps_frontend_paths(path, expected):
         "/identify",
         "/intro",
         "/notices",
+        "/board",
+        "/board/3f2a",
     ],
 )
 def test_ops_pages_are_not_ranked(path):

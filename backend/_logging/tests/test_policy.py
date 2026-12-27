@@ -67,6 +67,7 @@ def test_failed_anonymous_and_internal_requests_are_operation():
         ("u1", None, "GET", "/api/activity/summary", 200),
         ("u1", None, "GET", "/api/admin/logs", 200),
         ("u1", None, "GET", "/api/health/services", 200),
+        ("u1", None, "POST", "/api/board/posts", 201),
         ("u1", None, "GET", "/login", 200),
     ]
     for user_id, token_id, method, path, status in cases:

@@ -102,6 +102,7 @@ SPA 경로가 어긋납니다.
 | `ops_index_mgmt/` | 인덱스 생성 도구로, 런타임에 사용되지 않습니다. |
 | `docs/` | 문서이며 런타임 역할이 없습니다. |
 | `__pycache__/`, `tests/`, `conftest.py`, `*.md` | 실행에 불필요합니다. |
+| `chat.db`, `board.db` | 사무실 PC의 채팅과 게시판 글입니다. 클라우드의 파일은 `/project/workSpace/chat_data/`와 `/project/workSpace/board_data/`에 따로 있으며, 앱이 처음 쓸 때 만듭니다. 게시판 글을 백업하려면 `board_data/board.db`를 복사합니다. |
 
 클라우드용 `preflight.py`는 오버레이가 끝난 최종 `/project/workSpace`에서
 `index.py`와 `wsgi.ini`의 존재 여부를 계속 검사합니다. 두 파일 중 하나라도

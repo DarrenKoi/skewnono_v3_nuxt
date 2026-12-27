@@ -496,7 +496,7 @@ When a control has a selected state it is one of these three, not a `UButton`.
 | The one action a panel exists for (데이터 요청, submit) | `UButton color="primary"` |
 | Plain action (reset, export, close) | `UButton color="neutral"`, `outline` or `subtle` |
 | Incidental action (info, settings) | `UButton color="neutral" variant="ghost"` |
-| Destructive (revoke, delete) | `UButton color="error"` in `ghost` or `soft`, behind an explicit confirm (`AdminConfirmButton` on admin pages) |
+| Destructive (revoke, delete) | `UButton color="error"` in `ghost` or `soft`, behind an explicit confirm (`AdminConfirmButton` on admin pages and 게시판) |
 
 **Table downloads are `.xlsx`, always** — through `utils/xlsx.ts` (`downloadTable`, `downloadWorkbook`), with `Excel` in the label. Do not add a CSV button: CSV needs a BOM for Korean headers and turns `0012` into `12`. The clipboard copy stays TSV (`copyTableToClipboard`) and goes through `guardFormulaCell`.
 

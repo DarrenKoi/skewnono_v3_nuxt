@@ -84,7 +84,10 @@ PRUNE_SUFFIXES = (".pyc", ".pyo", ".md", ".log")
 
 # Exact file names removed anywhere. chat.db is the local thread store:
 # overlaying it onto /project/workSpace/ would replace the cloud's threads.
-PRUNE_NAMES = frozenset({"conftest.py", ".DS_Store", "Thumbs.db", "chat.db"})
+# board.db is the local 게시판: it holds private posts and employee numbers.
+PRUNE_NAMES = frozenset(
+    {"conftest.py", ".DS_Store", "Thumbs.db", "chat.db", "board.db", "board.db-journal"}
+)
 
 # Name prefixes removed anywhere. index_backup_* are the RAG checkout's
 # (backend/chat/_rag/) previous index snapshots - rollback material for the

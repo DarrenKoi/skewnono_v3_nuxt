@@ -363,6 +363,13 @@
     "comment": "Ops page: logged but never ranked"
   },
   {
+    "path": "/board/3f2a",
+    "query": {},
+    "slug": null,
+    "family": null,
+    "comment": "게시판, list and post alike: an ops page like /notices"
+  },
+  {
     "path": "/unknown-page",
     "query": {},
     "slug": null,

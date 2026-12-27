@@ -152,6 +152,7 @@ _OPS_PAGE_PREFIXES = (
     "/identify",
     "/intro",
     "/notices",
+    "/board",
 )
 
 # Page segment (after /ebeam/<tool>/<fab>/) → slug. Longest match wins, so the

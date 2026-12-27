@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import { BOARD_CATEGORIES, boardErrorMessage, useBoardApi, type BoardDraft, type BoardPost } from '~/composables/useBoardApi'
+
+// One form for writing and editing. A new post's draft outlives closing the dialog, so a
+// stray click outside never throws away what was typed; it is cleared once it is posted.
+const props = defineProps<{ post?: BoardPost }>()
+const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ saved: [id: string] }>()
+
+const MAX_TITLE = 100
+const MAX_BODY = 5000
+
+const { createPost, updatePost } = useBoardApi()
+
+const empty = (): BoardDraft => ({ category: 'issue', title: '', body: '' })
+const draft = ref(empty())
+const isPrivate = ref(false)
+const saving = ref(false)
+const error = ref('')
+
+watch(open, (now) => {
+  if (!now) return
+  error.value = ''
+  if (props.post) {
+    const { category, title, body } = props.post
+    draft.value = { category, title, body }
+  }
+})
+
+const tooLong = computed(() => draft.value.body.length > MAX_BODY)
+const canSave = computed(() =>
+  draft.value.title.trim() !== '' && draft.value.body.trim() !== '' && !tooLong.value
+)
+
+const save = async () => {
+  if (!canSave.value || saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    const { id } = props.post
+      ? await updatePost(props.post.id, draft.value)
+      : await createPost({ ...draft.value, private: isPrivate.value })
+    if (!props.post) {
+      draft.value = empty()
+      isPrivate.value = false
+    }
+    open.value = false
+    emit('saved', id)
+  } catch (e) {
+    error.value = boardErrorMessage(e)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    :title="post ? '글 수정' : '글쓰기'"
+    description="이름과 부서가 글에 표시됩니다."
+    :ui="{ content: 'max-w-2xl' }"
+  >
+    <template #body>
+      <form
+        id="board-post-form"
+        class="space-y-4"
+        @submit.prevent="save"
+      >
+        <URadioGroup
+          v-model="draft.category"
+          legend="분류"
+          orientation="horizontal"
+          :items="BOARD_CATEGORIES"
+        />
+        <UFormField
+          label="제목"
+          required
+        >
+          <UInput
+            v-model="draft.title"
+            :maxlength="MAX_TITLE"
+            autofocus
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          label="내용"
+          required
+          :error="tooLong ? `내용은 ${MAX_BODY}자까지 쓸 수 있습니다.` : undefined"
+        >
+          <template #hint>
+            <span class="font-mono text-xs tabular-nums">{{ draft.body.length }} / {{ MAX_BODY }}</span>
+          </template>
+          <UTextarea
+            v-model="draft.body"
+            :rows="10"
+            class="w-full"
+          />
+        </UFormField>
+        <UCheckbox
+          v-if="!post"
+          v-model="isPrivate"
+          label="비공개로 올리기"
+          description="나와 운영자만 봅니다. 올린 뒤에도 바꿀 수 있습니다."
+        />
+        <p
+          v-if="error"
+          role="alert"
+          class="sk-body text-(--sk-bad-ink)"
+        >
+          {{ error }}
+        </p>
+      </form>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          label="취소"
+          @click="open = false"
+        />
+        <UButton
+          type="submit"
+          form="board-post-form"
+          color="primary"
+          :label="post ? '저장' : '올리기'"
+          :loading="saving"
+          :disabled="!canSave"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>

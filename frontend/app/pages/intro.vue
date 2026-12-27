@@ -492,6 +492,17 @@ const pageGuides: PageGuide[] = [
     notes: ['개인 활동과 전체 집계를 나란히 두어 내 사용 패턴을 전체 흐름과 비교할 수 있습니다.']
   },
   {
+    id: 'board',
+    title: '게시판',
+    path: '/board',
+    icon: 'i-lucide-clipboard-list',
+    section: 'common',
+    purpose: '불편한 점이나 건의, 유용한 정보를 올리는 화면입니다.',
+    description: '글에는 작성자의 이름과 부서가 표시됩니다. 글은 기본으로 전체 공개이며, 작성자나 운영자가 비공개로 바꾸면 작성자와 운영자만 봅니다. 추천과 댓글을 남길 수 있고 최신순이나 추천순으로 볼 수 있습니다.',
+    users: '전체 사용자',
+    notes: ['사번을 직접 입력해 들어온 사용자는 공개 글을 읽기만 할 수 있습니다.']
+  },
+  {
     id: 'ebeam-entry',
     title: 'E-Beam 진입',
     path: '/ebeam/cd-sem, /ebeam/hv-sem',

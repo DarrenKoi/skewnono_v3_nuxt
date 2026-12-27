@@ -116,6 +116,7 @@ const FEATURE_LABELS: Record<string, string> = {
   afm_usage: 'AFM 가동 현황',
   announcements: '공지사항',
   api_tokens: 'API 토큰',
+  board: '게시판',
   cdsem: 'CD-SEM',
   chat: 'AI 어시스턴트',
   device_statistics: '디바이스 통계',

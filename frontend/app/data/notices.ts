@@ -40,6 +40,21 @@ export interface Notice {
 
 export const NOTICES: Notice[] = [
   {
+    date: '2026-12-27',
+    category: '기능추가',
+    title: '게시판이 생겼습니다',
+    sections: [
+      {
+        area: '게시판',
+        items: [
+          'App 정보 메뉴의 게시판에 불편한 점이나 건의, 유용한 정보를 올릴 수 있습니다.',
+          '다른 사용자의 글에 추천과 댓글을 남길 수 있습니다.',
+          '글은 기본으로 전체 공개입니다. 비공개로 올리면 작성자와 운영자만 봅니다.'
+        ]
+      }
+    ]
+  },
+  {
     date: '2026-12-23',
     category: '공지',
     title: 'VeritySEM · Provision 스큐보아, 디바이스 통계는 아직 작업 중입니다',
