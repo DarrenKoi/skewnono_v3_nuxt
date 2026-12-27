@@ -155,6 +155,12 @@ ZIP 은 요청 수만으로 비용을 알 수 없으므로 동시 작업 수도 
 
 ### 4.3 Lot 계측 복합 조회와 계약 검사 (M)
 
+> **2026-12-28 구현했습니다** (`backend/meas_hist/lot_parameter.py`). 사내 데이터로는 아직
+> 실행하지 않았습니다. 설계와 다른 점은 네 가지입니다. `view=rows` 는 MSR 이름이 정확하므로
+> 기간을 생략할 수 있습니다. recipe 나 parameter 의 이름을 틀려도 0건이 아니라 후보 목록으로
+> 답합니다. 측정점이 하나뿐이면 `std` 는 0 이 아니라 null 입니다. 파일 읽기가 연달아 세 번
+> 실패하면 `partial` 이 아니라 저장소 장애로 보고 오류를 냅니다.
+
 `meas_hist` 가 `GET /api/meas-hist/lot-parameter` 하나를 소유합니다. 조회 단위가 Lot 과
 기간이고, recipe 선택과 보존 범위를 파일을 읽기 전에 정할 수 있기 때문입니다. 새
 함수가 `search_meas_hist` 와 `get_msr_file` 두 data 함수를 부르고, 기존 응답 전체를

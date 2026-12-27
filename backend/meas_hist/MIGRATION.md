@@ -214,6 +214,18 @@
 - OFFICE-VERIFY: whether msr_check "No" docs keep `start_time`/`end_time`
   (they fall back to `timestamp` when not), and the real per-hour density.
 
+## Endpoint: GET /api/meas-hist/lot-parameter
+
+- Handler: `routes.py` → `lot_parameter.get_lot_parameter(...)`, which calls
+  `data.search_meas_hist` and `msr_file`'s `data.get_msr_file`.
+- **Nothing to write or copy at the office.** It has no provider of its own; it
+  works as soon as `meas_hist` and `msr_file` are both on office. With
+  `msr_file` still on mock every measurement comes back as `file_missing`,
+  never with invented values.
+- OFFICE-VERIFY: how long 25 and 200 files take to read (each one is a parent
+  lookup plus a MinIO read), how often one Lot is measured in a week, and
+  whether AMAT parameter names and units come through as expected.
+
 ## Verify
 
     SKEWNONO_MEAS_HIST_PROVIDER=office .venv/bin/pytest backend/meas_hist

@@ -477,6 +477,53 @@ def _all_rows() -> tuple[MeasHistRow, ...]:
     # stay byte-identical (their fixtures and downstream seeds do not move).
     rows.extend(_recipe_status_rows())
     rows.extend(_amat_rows())
+    rows.extend(_lot_history_rows())
+    return tuple(rows)
+
+
+# (days before NOW, tool family, which tool of that family in R3, recipe)
+LOT_HISTORY_LOT = "RJKT259738"
+_LOT_HISTORY: tuple[tuple[int, ToolType, int, str], ...] = (
+    (2, "cd-sem", 0, "ADI/ADI_CD_BIAS_001"),
+    (3, "cd-sem", 1, "ADI/ADI_CD_BIAS_001"),
+    (4, "cd-sem", 0, "ADI/ADI_CD_BIAS_001"),
+    (5, "cd-sem", 1, "ADI/ADI_CD_BIAS_001"),
+    (3, "hv-sem", 0, "CNT/CNT_HOLE_001"),
+    (4, "provision", 0, "P2B/P2B_CT_02_HR/HOLE_CD"),
+    (20, "cd-sem", 0, "ADI/ADI_CD_BIAS_001"),
+)
+
+
+@lru_cache(maxsize=1)
+def _lot_history_rows() -> tuple[MeasHistRow, ...]:
+    """One Lot measured the way a real one is: several times, by several recipes, on
+    more than one tool and family. Every other lot id here is drawn at random, so
+    6,673 of 6,789 were measured exactly once and no question about "this Lot" had
+    an interesting answer at home. How often a real Lot is measured in a week is
+    not known (OFFICE-VERIFY).
+    """
+    rng = random.Random(_seed("meas_hist", "lot-history", "v1"))
+    tools: dict[ToolType, list[SemListRow]] = {}
+    for eqp in (*_eligible_sem_rows(), *_amat_sem_rows()):
+        family = model_to_tool_type(eqp["eqp_model_cd"])
+        if family is not None and eqp["fab_name"] == "R3":
+            tools.setdefault(family, []).append(eqp)
+
+    rows: list[MeasHistRow] = []
+    for days, family, nth, recipe in _LOT_HISTORY:
+        # Hours apart, so no two runs of the Lot overlap.
+        end_at = NOW - timedelta(days=days, hours=2 * len(rows) + 1)
+        base = _build_row(tools[family][nth], rng, len(rows), end_at=end_at)
+        assert base is not None
+        lot = {"lot_cd": LOT_HISTORY_LOT[:4], "lot_id": LOT_HISTORY_LOT, "msr_check": "Yes"}
+        if family in AMAT_RECIPES:
+            msr = f"{base['eqp_id']}_{LOT_HISTORY_LOT}_{end_at:%Y%m%d_%H%M%S}"
+            rows.append({
+                **base, **lot, "id": msr, "msr": msr,
+                "class_name": recipe.rsplit("/", 1)[0], "recipe_name": recipe, "full_name": recipe,
+            })
+        else:
+            rows.append(_with_recipe({**base, **lot}, *recipe.split("/", 1)))
     return tuple(rows)
 
 

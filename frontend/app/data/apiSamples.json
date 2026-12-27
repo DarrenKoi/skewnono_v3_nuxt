@@ -18,7 +18,7 @@
  "GET /api/health/services": {
   "url": "/api/health/services",
   "sample": {
-   "checked_at": "2026-12-27T23:02:10Z",
+   "checked_at": "2026-12-27T23:17:24Z",
    "services": [
     {
      "detail": "mock · 6.2.7 · 1 node",
@@ -249,7 +249,7 @@
    ],
    "eqp_id": "ECDX172",
    "fab_name": "R3",
-   "fetched_at": "2026-12-27T23:02:10+00:00",
+   "fetched_at": "2026-12-27T23:17:24+00:00",
    "service": "bsm",
    "summary": "beam_shape(type:total) 원시 문서를 시간순으로 제공합니다. filter/축을 선택해 추세와 360° 빔 형상을 확인하세요.",
    "tables": [],
@@ -276,18 +276,18 @@
     "... 외 5개"
    ],
    "family": "Mec.GunVacuum",
-   "fetched_at": "2026-12-27T23:02:10+00:00",
+   "fetched_at": "2026-12-27T23:17:24+00:00",
    "param": "ChamberPressure",
    "points": [
     {
-     "avg": 0.000314221,
+     "avg": 0.000312925,
      "changes": null,
      "last": null,
-     "max": 0.000314882,
-     "min": 0.000313559,
+     "max": 0.000314569,
+     "min": 0.00031128,
      "n_bad": 0,
-     "n_lines": 59,
-     "ts": "2026-12-21T08:10:00"
+     "n_lines": 58,
+     "ts": "2026-12-21T08:20:00"
     },
     "... 외 983개"
    ],
@@ -343,7 +343,7 @@
     "idw": "IDW_7923"
    },
    "recipe_id": "ADI/ADI_CD_BIAS_001",
-   "timestamp": "2026-12-28T08:02:10.967592",
+   "timestamp": "2026-12-28T08:17:24.592412",
    "tool_category": "cd-sem",
    "wafer_align_info": [
     {
@@ -820,10 +820,74 @@
      "total_images": 190,
      "vendor_nm": "HITACHI"
     },
-    "... 외 3개"
+    "... 외 8개"
    ],
    "tool_type": "cd-sem",
-   "total": 4
+   "total": 9
+  }
+ },
+ "GET /api/meas-hist/lot-parameter": {
+  "url": "/api/meas-hist/lot-parameter?lot=RJKT259738&from=2026-05-04&to=2026-05-10&recipe=ADI/ADI_CD_BIAS_001&parameter=CD_BOTTOM",
+  "sample": {
+   "coverage": {
+    "file_missing": 0,
+    "history": 5,
+    "msr": 5,
+    "no_valid_value": 0,
+    "parameter_missing": 0,
+    "read": 5,
+    "unreadable": 0
+   },
+   "eq": null,
+   "fab": "R3",
+   "fetched_at": "2026-12-28T08:17:24+09:00",
+   "items": [
+    {
+     "count": 35,
+     "eqp_id": "ECDX729",
+     "eqp_model_cd": "GT2000",
+     "fab_name": "R3",
+     "max": 38.11,
+     "mean": 29.18,
+     "measured_at": "2026-05-09T13:13:00+09:00",
+     "min": 18.97,
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "parameter": "CD_BOTTOM",
+     "recipe": "ADI/ADI_CD_BIAS_001",
+     "std": 2.386,
+     "tool_type": "cd-sem",
+     "unit": "nm"
+    },
+    "... 외 4개"
+   ],
+   "limit": 25,
+   "lot": "RJKT259738",
+   "next_offset": null,
+   "offset": 0,
+   "page_url": "/ebeam/cd-sem/skewvoir?q=lot%3ARJKT259738",
+   "parameter": "CD_BOTTOM",
+   "parameters": [],
+   "ranges": [
+    {
+     "data_until": "2026-05-10",
+     "searched_from": "2026-05-04",
+     "searched_to": "2026-05-10",
+     "state": "searched",
+     "tool_type": "cd-sem"
+    },
+    "... 외 3개"
+   ],
+   "recipe": "ADI/ADI_CD_BIAS_001",
+   "recipes": [],
+   "requested": {
+    "from": "2026-05-04",
+    "to": "2026-05-10"
+   },
+   "rows": [],
+   "status": "ok",
+   "tool_type": "cd-sem",
+   "view": "summary",
+   "warnings": []
   }
  },
  "GET /api/meas-hist/search": {
@@ -873,9 +937,9 @@
      "total_images": 190,
      "vendor_nm": "HITACHI"
     },
-    "... 외 3개"
+    "... 외 8개"
    ],
-   "total": 4
+   "total": 9
   }
  },
  "GET /api/meas-hist/facets": {
@@ -2033,9 +2097,9 @@
    "rows": [
     {
      "fab_name": "R3",
-     "recipe_id": "AEI/AEI_OVERLAY_041",
-     "runs": 4,
-     "tools": 4
+     "recipe_id": "ADI/ADI_CD_BIAS_001",
+     "runs": 9,
+     "tools": 5
     },
     "... 외 61개"
    ],
@@ -2759,10 +2823,10 @@
   "sample": {
    "tokens": [
     {
-     "created_at": "2026-12-27T23:02:10+00:00",
-     "id": "24678ab1af5f",
+     "created_at": "2026-12-27T23:17:24+00:00",
+     "id": "e871fde2a897",
      "label": "api-samples",
-     "last_used_at": "2026-12-27T23:02:10+00:00"
+     "last_used_at": "2026-12-27T23:17:24+00:00"
     },
     "... 외 2개"
    ]
@@ -2772,7 +2836,7 @@
   "url": "/api/activity/summary",
   "sample": {
    "dau": 5,
-   "generated_at": "2026-12-27T23:02:12Z",
+   "generated_at": "2026-12-27T23:17:26Z",
    "mau": 9,
    "top_features_30d": [
     {

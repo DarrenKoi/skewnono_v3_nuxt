@@ -61,13 +61,13 @@ export const API_PROMPTS: ApiPrompt[] = [
   {
     title: 'Lot 하나의 CD 값 모아 보기',
     result: 'parameter별 통계표(Excel)와 시간순 그래프(PNG)를 만듭니다.',
-    ask: `Lot 〈lot_id, 예: RJKT259738〉을 최근 〈7〉일 동안 측정한 결과를 모아 주세요. 장비군 네 가지(cd-sem, hv-sem, veritysem, provision)를 모두 검색해 주세요.
+    ask: `Lot 〈lot_id, 예: RJKT259738〉을 최근 〈7〉일 동안 측정한 결과를 모아 주세요. 7일이 넘으면 7일씩 나눠 받아 합쳐 주세요.
 
 1. 측정마다, parameter마다 측정 시각, 장비, recipe, 측정점 수, 평균, 표준편차, 최솟값, 최댓값을 표로 만들어 Excel로 저장해 주세요.
 2. parameter마다 가로축은 시각, 세로축은 CD 평균인 그래프를 장비별로 색을 나눠 PNG로 저장해 주세요.
-3. recipe가 여러 개면 값을 합치지 말고 recipe별로 나눠 주세요.
-4. align fail과 measurement fail(fail_ratio가 15% 초과)이 몇 건인지, 데이터를 받지 못한 MSR이 몇 건인지 따로 알려 주세요.`,
-    endpoints: ['GET /api/meas-hist/search', 'POST /api/msr-files']
+3. recipe와 parameter가 여러 개면 목록을 먼저 보여 주고 무엇을 받을지 물어봐 주세요. 서로 다른 recipe의 값은 합치지 말고 나눠 주세요.
+4. 값을 받지 못한 측정이 몇 건이고 왜 못 받았는지, 아직 수집되지 않은 날짜가 있는지 따로 알려 주세요.`,
+    endpoints: ['GET /api/meas-hist/lot-parameter']
   },
   {
     title: 'MSR 원본 파일 한꺼번에 받기',

@@ -658,7 +658,7 @@ Path("IMMP0004.jpeg").write_bytes(resp.content)`
         },
         {
           title: '필요한 형태로 받기',
-          detail: '숫자 값만 필요하면 /api/msr-files(파싱된 JSON, 최대 200건), 장비가 쓴 원본 파일이 필요하면 /api/msr-files/download(zip, 최대 100건)를 씁니다. 목록이 더 길면 그 크기로 나눠 호출합니다. row의 class_name, total_images를 함께 넘기면 조회가 정확해지지만 생략해도 됩니다.'
+          detail: 'Lot 하나의 CD 통계만 필요하면 이 순서 대신 /api/meas-hist/lot-parameter 하나로 됩니다. 측정점 전체나 FDC까지 필요하면 /api/msr-files(파싱된 JSON, 최대 200건), 장비가 쓴 원본 파일이 필요하면 /api/msr-files/download(zip, 최대 100건)를 씁니다. 목록이 더 길면 그 크기로 나눠 호출합니다. row의 class_name, total_images를 함께 넘기면 조회가 정확해지지만 생략해도 됩니다.'
         },
         {
           title: '받지 못한 MSR 확인하기',
@@ -718,6 +718,40 @@ for i in range(0, len(msrs), 100):
 print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
     },
     endpoints: [
+      {
+        method: 'GET',
+        path: '/api/meas-hist/lot-parameter',
+        summary: 'Lot 하나를 측정한 CD 값을 측정마다 한 줄로 반환합니다. 측정 이력 검색과 MSR 파일 읽기를 서버가 대신하므로, 숫자만 필요하면 search와 msr-files 대신 이것 하나로 됩니다. 장비군 네 가지를 모두 찾습니다.',
+        args: [
+          { name: 'lot', kind: 'query', required: true, note: 'Lot 번호(lot_id) 전체 하나 (예: RJKT259738). 제품 코드(lot_cd)는 안 됩니다' },
+          { name: 'from', kind: 'query', required: false, note: 'YYYY-MM-DD (KST). 생략하면 to까지 7일' },
+          { name: 'to', kind: 'query', required: false, note: 'YYYY-MM-DD (KST), 그날 포함. 생략하면 오늘. 한 번에 최대 7일이고 넘으면 400' },
+          { name: 'recipe', kind: 'query', required: false, note: 'class까지 적은 전체 이름, 정확히 일치. 생략했는데 여러 개면 choose_recipe로 목록이 옵니다' },
+          { name: 'parameter', kind: 'query', required: false, note: 'parameter 이름, 정확히 일치. 생략했는데 여러 개면 choose_parameter로 목록이 옵니다' },
+          { name: 'fab', kind: 'query', required: false, note: ONE_FAB_NOTE },
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 네 가지 모두 (search와 다릅니다)' },
+          { name: 'eq', kind: 'query', required: false, note: '장비 ID 하나' },
+          { name: 'view', kind: 'query', required: false, note: 'summary(기본, 측정마다 통계 한 줄) 또는 rows(측정 하나의 측정점). rows에는 msr이 필요하고 기간은 생략해도 됩니다' },
+          { name: 'msr', kind: 'query', required: false, note: 'view=rows일 때만. summary 응답 items의 msr' },
+          { name: 'offset', kind: 'query', required: false, note: '건너뛸 수. 앞 응답의 next_offset을 그대로 넣습니다' },
+          { name: 'limit', kind: 'query', required: false, note: 'summary는 기본 25, 최대 200건. rows는 기본이자 최대가 500점' }
+        ],
+        response: '{ status, recipe, parameter, items, rows, recipes, parameters, ranges, coverage, next_offset, warnings, … } — items는 측정마다 한 줄(measured_at, eqp_id, count, mean, std, min, max), rows는 view=rows일 때의 측정점({ sequence, chip_number, cd_value }), recipes는 { fab_name, tool_type, recipe, measurements }[], parameters는 { parameter, msr_count, valid_count }[]',
+        notes: [
+          'status를 먼저 보십시오. ok가 아니면 숫자가 없거나 빠진 것이 있고, 이유는 warnings에 한국어로 있습니다.',
+          'choose_recipe, choose_parameter는 오류가 아니라 되묻는 답입니다. recipes나 parameters에서 골라 다시 호출하십시오. 이름이 비슷한 것을 대신 쓰지 않습니다.',
+          'no_measurement는 찾아본 기간에 측정이 없다는 뜻, retention_expired는 60일 보관 기간이 지났다는 뜻, not_yet_available은 아직 수집되지 않았다는 뜻입니다. 장비군마다 어디까지 수집됐는지는 ranges의 data_until에 있습니다.',
+          'partial은 일부 측정의 파일을 읽지 못했다는 뜻입니다. coverage의 file_missing, unreadable, parameter_missing, no_valid_value를 보고서에 함께 적으십시오. coverage의 history와 msr은 전체 건수이고 나머지는 이번 페이지의 건수입니다.',
+          'next_offset이 null이 아니면 남은 측정이 있습니다. null이 될 때까지 반복하십시오.',
+          'std는 표본 표준편차(n-1)이고 측정점이 하나면 null입니다. unit은 parameter 이름으로 정한 값이며 모르는 이름은 nm로 나옵니다.',
+          '측정마다 파일을 하나씩 읽으므로 limit이 크면 오래 걸립니다. timeout을 넉넉히 두십시오.'
+        ],
+        example: {
+          path: '/meas-hist/lot-parameter',
+          query: { lot: 'RJKT259738', from: '2026-05-04', to: '2026-05-10', recipe: 'ADI/ADI_CD_BIAS_001', parameter: 'CD_BOTTOM' },
+          timeout: 120
+        }
+      },
       {
         method: 'GET',
         path: '/api/meas-hist/search',

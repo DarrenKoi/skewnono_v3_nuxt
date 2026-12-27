@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 
@@ -12,6 +13,14 @@ from backend.meas_hist.data import (
     get_meas_hist,
     get_meas_hist_facets,
     search_meas_hist,
+)
+from backend.meas_hist.lot_parameter import (
+    DEFAULT_ITEMS,
+    MAX_DAYS,
+    MAX_ITEMS,
+    MAX_POINTS,
+    get_lot_parameter,
+    resolve_period,
 )
 
 
@@ -45,6 +54,40 @@ def _reject_unknown_tool_type(exc: _UnknownToolType):
         "error": f"unknown tool_type {exc.args[0]!r}; "
                  f"expected one of {sorted(VALID_TOOL_TYPES)}"
     }), 400
+
+
+class _BadArgument(Exception):
+    """A 400 whose message says what was expected."""
+
+
+@bp.errorhandler(_BadArgument)
+def _reject_bad_argument(exc: _BadArgument):
+    return jsonify({"error": exc.args[0]}), 400
+
+
+def _check_names(allowed: Iterable[str], single: Iterable[str]) -> None:
+    """A misspelt filter that is ignored answers a wider question than was asked."""
+    unknown = sorted(set(request.args) - set(allowed))
+    if unknown:
+        raise _BadArgument(f"unknown parameter {unknown}; expected one of {sorted(allowed)}")
+    repeated = [name for name in single if len(request.args.getlist(name)) > 1]
+    if repeated:
+        raise _BadArgument(f"{repeated} may be given only once")
+
+
+def _period_args() -> tuple[date | None, date | None]:
+    """``from`` and ``to``. The format must stay the adapters' ``_parse_date``."""
+    bounds: list[date | None] = []
+    for name in ("from", "to"):
+        raw = (request.args.get(name) or "").strip()
+        try:
+            bounds.append(datetime.strptime(raw, "%Y-%m-%d").date() if raw else None)
+        except ValueError:
+            raise _BadArgument(f"{name}={raw!r} is not a date; expected YYYY-MM-DD") from None
+    first, last = bounds
+    if first and last and first > last:
+        raise _BadArgument("from is after to; expected from <= to")
+    return first, last
 
 
 def _resolve_recipe_name() -> str | None:
@@ -83,29 +126,11 @@ _SEARCH_ARGS = frozenset(_LIST_ARGS + _SINGLE_ARGS)
 
 @bp.get("/meas-hist/search")
 def meas_hist_search():
-    unknown = sorted(set(request.args) - _SEARCH_ARGS)
-    if unknown:
-        return jsonify({
-            "error": f"unknown parameter {unknown}; "
-                     f"expected one of {sorted(_SEARCH_ARGS)}"
-        }), 400
-    repeated = [name for name in _SINGLE_ARGS if len(request.args.getlist(name)) > 1]
-    if repeated:
-        return jsonify({"error": f"{repeated} may be given only once"}), 400
+    _check_names(_SEARCH_ARGS, _SINGLE_ARGS)
     # 날짜로 읽을 수 없는 값과 뒤집힌 기간만 400 입니다. 형식이 맞고 보관 기간만
     # 벗어난 조회는 adapter 가 200 + out_of_retention 으로 답합니다(화면의 "보존
-    # 기간 밖입니다" 안내가 기댑니다). 형식은 adapter 의 _parse_date 와 같아야 합니다.
-    bounds = {}
-    for name in ("from", "to"):
-        raw = (request.args.get(name) or "").strip()
-        if not raw:
-            continue
-        try:
-            bounds[name] = datetime.strptime(raw, "%Y-%m-%d")
-        except ValueError:
-            return jsonify({"error": f"{name}={raw!r} is not a date; expected YYYY-MM-DD"}), 400
-    if len(bounds) == 2 and bounds["from"] > bounds["to"]:
-        return jsonify({"error": "from is after to; expected from <= to"}), 400
+    # 기간 밖입니다" 안내가 기댑니다).
+    _period_args()
     return jsonify(search_meas_hist(
         tool_type=_resolve_tool_type(),
         fab=_list_arg("fab"),
@@ -119,6 +144,53 @@ def meas_hist_search():
         date_to=request.args.get("to"),
         offset=_int_arg("offset", 0),
         limit=_int_arg("limit", DEFAULT_LIMIT)
+    ))
+
+
+_LOT_ARGS = (
+    "lot", "from", "to", "recipe", "parameter", "fab", "tool_type", "eq", "view", "msr", "offset", "limit")
+
+
+def _text_arg(name: str) -> str | None:
+    return (request.args.get(name) or "").strip() or None
+
+
+def _whole_number(name: str, default: int, low: int, high: int | None = None) -> int:
+    """Unlike _int_arg: a typo must not quietly start again from the first page."""
+    raw = _text_arg(name)
+    if raw is None:
+        return default
+    if not (raw.isascii() and raw.isdigit()) or int(raw) < low or (high is not None and int(raw) > high):
+        raise _BadArgument(f"{name}={raw!r}; expected a whole number, {low} to {high or '...'}")
+    return int(raw)
+
+
+@bp.get("/meas-hist/lot-parameter")
+def meas_hist_lot_parameter():
+    _check_names(_LOT_ARGS, _LOT_ARGS)
+    lot, msr, view = _text_arg("lot"), _text_arg("msr"), _text_arg("view") or "summary"
+    if lot is None:
+        raise _BadArgument("lot is required: one lot_id, e.g. lot=RJKT259738")
+    if view not in ("summary", "rows"):
+        raise _BadArgument(f"view={view!r}; expected summary or rows")
+    if (view == "rows") != (msr is not None):
+        raise _BadArgument("view=rows and msr go together: rows are the points of one msr")
+    first, last = _period_args()
+    if view == "summary":  # an MSR name is exact, so its points need no period
+        first, last = resolve_period(first, last)
+        if (last - first).days >= MAX_DAYS:
+            raise _BadArgument(f"at most {MAX_DAYS} days at once (from and to included); split the period")
+    most = MAX_POINTS if msr else MAX_ITEMS
+    return jsonify(get_lot_parameter(
+        lot.upper(), first, last,
+        recipe=_text_arg("recipe"),
+        parameter=_text_arg("parameter"),
+        fab=resolve_fab_name("fab"),
+        tool_type=_resolve_tool_type(),
+        eq=_text_arg("eq"),
+        msr=msr,
+        offset=_whole_number("offset", 0, 0),
+        limit=_whole_number("limit", MAX_POINTS if msr else DEFAULT_ITEMS, 1, most),
     ))
 
 
