@@ -40,6 +40,22 @@ export interface Notice {
 
 export const NOTICES: Notice[] = [
   {
+    date: '2026-12-28',
+    category: '기능추가',
+    title: '코드를 몰라도 LLM에게 시켜 데이터를 받을 수 있습니다',
+    sections: [
+      {
+        area: 'API 리스트',
+        items: [
+          '"LLM에게 시키기"에서 하려는 일을 골라 복사하고, 쓰고 있는 LLM에 붙여 넣으면 됩니다. Lot의 CD 값 모으기, 원본 파일 받기, 주간 보고서 등 10가지가 있습니다.',
+          'API마다 응답 예시와 주의할 점을 넣었고, 실행되지 않던 예시를 모두 고쳤습니다.',
+          '실시간 알람, VeritySEM · Provision recipe, 장비별 fail, 장비간 스큐 등 25개 API를 새로 안내합니다.',
+          'H/W 관리 API에서 기간을 생략하면 2026년 5월 데이터가 오던 문제를 고쳤습니다. 이제 최근 30일이 옵니다.'
+        ]
+      }
+    ]
+  },
+  {
     date: '2026-12-27',
     category: '기능추가',
     title: '게시판이 생겼습니다',

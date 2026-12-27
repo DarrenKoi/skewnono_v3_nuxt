@@ -12,7 +12,7 @@ hours into the past; the symptom is the most recent ~9h of data missing from
 the tab, with no error anywhere.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from backend.ebeam.hardware.routes import _parse_iso, _resolve_window
 from backend import create_app
@@ -70,3 +70,15 @@ def test_resolve_window_returns_naive_for_z_suffixed_pair():
     ):
         start, end = _resolve_window()
     assert (start, end) == (datetime(2026, 8, 20, 5, 38), datetime(2026, 8, 20, 6, 38))
+
+
+def test_an_omitted_window_is_the_last_30_days_and_not_a_fixed_month():
+    """A script that sends no dates asks for "now". Until 2026-12-28 it got the
+    month before 2026-05-24, as a 200 with nothing to say so."""
+    app = create_app()
+    app.testing = True
+    with app.test_request_context("/"):
+        start, end = _resolve_window()
+    now = datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None)
+    assert abs(now - end) < timedelta(minutes=1)
+    assert end - start == timedelta(days=30)

@@ -14,6 +14,10 @@ export const toQueryString = (query?: Record<string, string>): string => {
   return parts.length ? `?${parts.join('&')}` : ''
 }
 
+/** The example as a path on this server, e.g. `/api/cdsem/storage?fab_name=R3`. */
+export const exampleUrl = (endpoint: ApiEndpoint): string =>
+  `/api${endpoint.example.path}${toQueryString(endpoint.example.query)}`
+
 export const curlExample = (endpoint: ApiEndpoint): string => {
   const url = `$BASE_URL${endpoint.example.path}${toQueryString(endpoint.example.query)}`
   if (endpoint.method === 'POST') {

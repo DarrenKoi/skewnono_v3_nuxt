@@ -1,0 +1,2769 @@
+{
+ "GET /api/me": {
+  "url": "/api/me",
+  "sample": {
+   "identity_source": "token",
+   "is_admin": false,
+   "member": {
+    "dept_nm": "계측기술팀",
+    "emp_nm": "홍길동(local-dev)",
+    "empno": "local-dev",
+    "organ_cd": "MOCK-ORG",
+    "upper_organ_nm": "제조기술"
+   },
+   "user_id": "local-dev",
+   "verified": false
+  }
+ },
+ "GET /api/health/services": {
+  "url": "/api/health/services",
+  "sample": {
+   "checked_at": "2026-12-27T22:44:07Z",
+   "services": [
+    {
+     "detail": "mock · 6.2.7 · 1 node",
+     "id": "redis",
+     "label": "Redis",
+     "latency_ms": 2,
+     "status": "up"
+    },
+    "... 외 2개"
+   ]
+  }
+ },
+ "GET /api/health/data-mode": {
+  "url": "/api/health/data-mode?feature=meas_hist",
+  "sample": {
+   "feature": "meas_hist",
+   "provider": "mock"
+  }
+ },
+ "GET /api/sem-list": {
+  "url": "/api/sem-list",
+  "sample": [
+   {
+    "available": "On",
+    "eqp_grp_id": "G-ACD-01",
+    "eqp_id": "MCD242",
+    "eqp_ip": "197.229.140.23",
+    "eqp_model_cd": "TP3500",
+    "fab_name": "R4",
+    "fac_id": "R3",
+    "updt_dt": "2019-09-05T00:00:00Z",
+    "vendor_nm": "HITACHI",
+    "version": ""
+   },
+   "... 외 303개"
+  ]
+ },
+ "GET /api/sem-list/pending": {
+  "url": "/api/sem-list/pending",
+  "sample": [
+   {
+    "eqp_grp_id": "G-MCD-02",
+    "eqp_id": "ECDX139",
+    "eqp_ip": "177.95.172.179",
+    "eqp_model_cd": "CG6380",
+    "fab_name": "M16A",
+    "fac_id": "M16",
+    "updt_dt": "2026-04-11T00:00:00Z",
+    "vendor_nm": "HITACHI"
+   },
+   "... 외 19개"
+  ]
+ },
+ "GET /api/announcements": {
+  "url": "/api/announcements",
+  "sample": [
+   {
+    "body": "토큰으로 API 를 호출하는 스크립트가 있다면 확인해 주세요. 측정 이력 검색에 목록에 없는 인자(예: lot_id)나 틀린 날짜를 보내면 400 이 돌아옵니다. 자세한 내용은 공지사항을 확인해 주세요.",
+    "dismissible": true,
+    "ends_at": "2027-01-19T23:59:59",
+    "id": "2026-12-22-api-strict-requests",
+    "level": "warning",
+    "title": "API 변경 — 틀린 요청은 이제 400 으로 거절합니다"
+   }
+  ]
+ },
+ "GET /api/{tool_slug}/storage": {
+  "url": "/api/cdsem/storage?fab_name=M16A,R3",
+  "sample": [
+   {
+    "avail": "1.1T",
+    "eqp_id": "ECDX641",
+    "eqp_ip": "197.3.175.185",
+    "eqp_model_cd": "CG6380",
+    "fab_name": "M16A",
+    "fac_id": "M16",
+    "percent": "35%",
+    "rcp_counts": 18043,
+    "rcp_counts_mt": "2026-04-23T17:07:35.821370Z",
+    "storage_mt": "2026-04-23T17:27:47.174505Z",
+    "storage_mt_date": "2026-04-23",
+    "total": "1.7T",
+    "used": "615G"
+   },
+   "... 외 33개"
+  ]
+ },
+ "GET /api/{tool_slug}/ppid-unavailable": {
+  "url": "/api/hvsem/ppid-unavailable",
+  "sample": {
+   "latest_date": "2026-05-26",
+   "rows": [
+    {
+     "eqp_id": "VCD629",
+     "eqp_ip": "177.17.87.6",
+     "eqp_model_cd": "TP4000",
+     "fab_name": "R3",
+     "fac_id": "R3",
+     "missing_days_streak": 27
+    },
+    "... 외 13개"
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/live-alarm": {
+  "url": "/api/cdsem/live-alarm?fab_name=R3",
+  "sample": {
+   "board_window_sec": 1200,
+   "covered_since": "2026-12-28 07:24:07+09:00",
+   "events": [],
+   "fab_names": [
+    "R3"
+   ],
+   "feed_status": "live",
+   "fetched_at": "2026-12-28 07:44:07+09:00",
+   "not_configured_fabs": [],
+   "server_now": "2026-12-28 07:44:07+09:00",
+   "tool_type": "cd-sem",
+   "unmatched_count": 0
+  }
+ },
+ "GET /api/{tool_slug}/hardware/{eqp_id}/{service}": {
+  "url": "/api/cdsem/hardware/ECDX172/bsm?fab_name=R3",
+  "sample": {
+   "available": true,
+   "cards": [
+    {
+     "key": "doc_count",
+     "label": "문서 수",
+     "tone": "neutral",
+     "unit": "건",
+     "value": 180
+    },
+    "... 외 1개"
+   ],
+   "docs": [
+    {
+     "Apature angle factor": [
+      0.001345,
+      0.001324,
+      0.001348,
+      "... 외 13개"
+     ],
+     "Area": 200.0142,
+     "Ave. Apature angle factor": 0.001143,
+     "Ave. Noise": 6.2316,
+     "Ave. Reso Detector": 0.003402,
+     "Ellipticity": 1.0468,
+     "Focus offset": [
+      6.8565,
+      6.1362,
+      5.9469,
+      "... 외 13개"
+     ],
+     "Major Axis": 8.0708,
+     "Minor Axis": 7.998,
+     "Noise": [
+      6.2356,
+      6.3238,
+      6.3421,
+      "... 외 13개"
+     ],
+     "Reso Detector": [
+      0.00484,
+      0.00486,
+      0.004888,
+      "... 외 13개"
+     ],
+     "Reso EB": [
+      8.0947,
+      8.1084,
+      8.0557,
+      "... 외 13개"
+     ],
+     "Reso EB Focus": [
+      8.5821,
+      8.5962,
+      8.3939,
+      "... 외 13개"
+     ],
+     "Reso EB Focus Range": 7.501,
+     "Tilt": -43.2176,
+     "X range": 8.0089,
+     "Y range": 7.9933,
+     "beam_condition": "HR0500_IP0080",
+     "category": "I-diff_lp",
+     "degree": [
+      0.0,
+      22.5,
+      45.0,
+      "... 외 13개"
+     ],
+     "eqp_id": "ECDX172",
+     "eqp_ip": "197.9.184.28",
+     "fab_name": "R3",
+     "fac_id": "R3",
+     "fdc_category": "bsi_beam_shape",
+     "timestamp": "2026-11-28T14:30:00",
+     "timestamp_date": "2026-11-28",
+     "type": "total"
+    },
+    "... 외 179개"
+   ],
+   "eqp_id": "ECDX172",
+   "fab_name": "R3",
+   "fetched_at": "2026-12-27T22:44:07+00:00",
+   "service": "bsm",
+   "summary": "beam_shape(type:total) 원시 문서를 시간순으로 제공합니다. filter/축을 선택해 추세와 360° 빔 형상을 확인하세요.",
+   "tables": [],
+   "tool_slug": "cdsem"
+  }
+ },
+ "GET /api/{tool_slug}/hardware/{eqp_id}/hw-monitor": {
+  "url": "/api/veritysem/hardware/MCD158/hw-monitor",
+  "sample": {
+   "available": true,
+   "eqp_id": "MCD158",
+   "fab_name": null,
+   "families": [
+    {
+     "family": "Mec.GunVacuum",
+     "params": [
+      {
+       "kind": "numeric",
+       "name": "ChamberPressure"
+      },
+      "... 외 4개"
+     ]
+    },
+    "... 외 5개"
+   ],
+   "family": "Mec.GunVacuum",
+   "fetched_at": "2026-12-27T22:44:07+00:00",
+   "param": "ChamberPressure",
+   "points": [
+    {
+     "avg": 0.00031429,
+     "changes": null,
+     "last": null,
+     "max": 0.000314514,
+     "min": 0.000314067,
+     "n_bad": 0,
+     "n_lines": 59,
+     "ts": "2026-12-21T07:50:00"
+    },
+    "... 외 983개"
+   ],
+   "summary": "10분 단위로 집계된 H/W 모니터 값을 family · 항목별로 제공합니다.",
+   "tool_slug": "veritysem",
+   "truncated": false
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/recipes": {
+  "url": "/api/cdsem/recipe-search/recipes?fab_name=R3",
+  "sample": {
+   "fab_names": [
+    "R3"
+   ],
+   "rows": [
+    {
+     "fab_name": "R3",
+     "recipe_name": "RACE/DEAE_ABC123_PROD_00001"
+    },
+    "... 외 49999개"
+   ],
+   "tool_type": "cd-sem",
+   "total": 50000
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/recipe-detail": {
+  "url": "/api/cdsem/recipe-search/recipe-detail?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3",
+  "sample": {
+   "fab_name": "R3",
+   "idp_image_info": [
+    {
+     "Addressing": true,
+     "Double_Addressing": true,
+     "Last_SEQ": 6,
+     "Meas_Counting": 2,
+     "Mother_Para": true,
+     "Parameter": "Para_18",
+     "Region": 5,
+     "SEQ": 1,
+     "dnumber_removed": true,
+     "image_add3": "I2MP0001",
+     "img_add1": "IMMP0001",
+     "img_add2": "PRMP0001",
+     "img_meas1": "IMMS0001",
+     "img_meas2": "PRMS0001"
+    },
+    "... 외 20개"
+   ],
+   "locator": {
+    "class_name": "MOCKCLS",
+    "eqp_ip": "10.51.115.232",
+    "idp": "IDP_7923",
+    "idw": "IDW_7923"
+   },
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "timestamp": "2026-12-28T07:44:07.771721",
+   "tool_category": "cd-sem",
+   "wafer_align_info": [
+    {
+     "Align_No": 1,
+     "Chip.X": 5,
+     "Chip.Y": 3,
+     "Coordinate.X": 25.226,
+     "Coordinate.Y": -42.843,
+     "P.No": 1
+    },
+    "... 외 9개"
+   ],
+   "wafer_mp_info": [
+    {
+     "ChipNo_X": 9,
+     "ChipNo_Y": 9,
+     "Coordinate_X": -31.764,
+     "Coordinate_X_r": 41.857,
+     "Coordinate_Y": 41.798,
+     "Coordinate_Y_r": 11.026,
+     "D_No": -1,
+     "Diff": true,
+     "P_No": 1,
+     "Parameter": "Para_18",
+     "Rel": false,
+     "Rel_MoveX": 4.936,
+     "Rel_MoveY": -1.222,
+     "img_meas2": 1
+    },
+    "... 외 49개"
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/parameters": {
+  "url": "/api/cdsem/recipe-search/parameters?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3",
+  "sample": {
+   "addressing_rows": 13,
+   "distinct_parameters": 12,
+   "fab_name": "R3",
+   "locator": {
+    "class_name": "MOCKCLS",
+    "eqp_ip": "10.51.115.232",
+    "idp": "IDP_7923",
+    "idw": "IDW_7923"
+   },
+   "mother_rows": 4,
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "rows": [
+    {
+     "Addressing": true,
+     "Double_Addressing": true,
+     "Last_SEQ": 6,
+     "Meas_Counting": 2,
+     "Mother_Para": true,
+     "Parameter": "Para_18",
+     "Region": 5,
+     "SEQ": 1,
+     "dnumber_removed": true,
+     "image_add3": "I2MP0001",
+     "img_add1": "IMMP0001",
+     "img_add2": "PRMP0001",
+     "img_meas1": "IMMS0001",
+     "img_meas2": "PRMS0001"
+    },
+    "... 외 20개"
+   ],
+   "tool_type": "cd-sem",
+   "total_rows": 21
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/measurement-points": {
+  "url": "/api/cdsem/recipe-search/measurement-points?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3&parameter=Para_18",
+  "sample": {
+   "parameter": "Para_18",
+   "points": [
+    {
+     "ChipNo_X": 9,
+     "ChipNo_Y": 9,
+     "Coordinate_X": -31.764,
+     "Coordinate_X_r": 41.857,
+     "Coordinate_Y": 41.798,
+     "Coordinate_Y_r": 11.026,
+     "D_No": -1,
+     "Diff": true,
+     "P_No": 1,
+     "Parameter": "Para_18",
+     "Rel": false,
+     "Rel_MoveX": 4.936,
+     "Rel_MoveY": -1.222,
+     "img_meas2": 1
+    },
+    "... 외 2개"
+   ],
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "total": 3
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/measurement-locations": {
+  "url": "/api/cdsem/recipe-search/measurement-locations?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3",
+  "sample": {
+   "fab_name": "R3",
+   "modified": "2026-01-10T17:00:00",
+   "parameter_rows": [
+    {
+     "Addressing": true,
+     "Double_Addressing": true,
+     "Last_SEQ": 6,
+     "Meas_Counting": 2,
+     "Mother_Para": true,
+     "Parameter": "Para_18",
+     "Region": 5,
+     "SEQ": 1,
+     "dnumber_removed": true,
+     "image_add3": "I2MP0001",
+     "img_add1": "IMMP0001",
+     "img_add2": "PRMP0001",
+     "img_meas1": "IMMS0001",
+     "img_meas2": "PRMS0001"
+    },
+    "... 외 20개"
+   ],
+   "points": [
+    {
+     "ChipNo_X": 9,
+     "ChipNo_Y": 9,
+     "Coordinate_X": -31.764,
+     "Coordinate_X_r": 41.857,
+     "Coordinate_Y": 41.798,
+     "Coordinate_Y_r": 11.026,
+     "D_No": -1,
+     "Diff": true,
+     "P_No": 1,
+     "Parameter": "Para_18",
+     "Rel": false,
+     "Rel_MoveX": 4.936,
+     "Rel_MoveY": -1.222,
+     "img_meas2": 1
+    },
+    "... 외 49개"
+   ],
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "tool_type": "cd-sem",
+   "version": 7
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/param-info": {
+  "url": "/api/cdsem/recipe-search/param-info?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3&parameter=Para_18&include=amp",
+  "sample": {
+   "fab_name": "R3",
+   "include": [
+    "amp"
+   ],
+   "locator": {
+    "class_name": "MOCKCLS",
+    "eqp_ip": "10.51.115.232",
+    "idp": "IDP_7923",
+    "idw": "IDW_7923"
+   },
+   "occurrences": [
+    {
+     "amp": [
+      {
+       "key": "Measurement",
+       "value": "Width"
+      },
+      "... 외 19개"
+     ],
+     "amp_source": "PRMS0001",
+     "idp": {
+      "Addressing": true,
+      "Double_Addressing": true,
+      "Last_SEQ": 6,
+      "Meas_Counting": 2,
+      "Mother_Para": true,
+      "Parameter": "Para_18",
+      "Region": 5,
+      "SEQ": 1,
+      "dnumber_removed": true,
+      "image_add3": "I2MP0001",
+      "img_add1": "IMMP0001",
+      "img_add2": "PRMP0001",
+      "img_meas1": "IMMS0001",
+      "img_meas2": "PRMS0001"
+     }
+    }
+   ],
+   "parameter": "Para_18",
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "tool_type": "cd-sem",
+   "total_occurrences": 1,
+   "truncated": false
+  }
+ },
+ "POST /api/{tool_slug}/recipe-search/param-detail": {
+  "url": "/api/cdsem/recipe-search/param-detail",
+  "body": {
+   "items": [
+    {
+     "locator": {
+      "eqp_ip": "10.1.2.3",
+      "class_name": "CLS",
+      "idw": "IDW_A",
+      "idp": "IDP_B"
+     },
+     "parameter": "Para_18",
+     "slots": {
+      "img_meas2": "PRMS0000"
+     }
+    }
+   ]
+  },
+  "sample": [
+   {
+    "af_pr": null,
+    "amp": {
+     "rows": [
+      {
+       "key": "Measurement",
+       "value": "Width"
+      },
+      "... 외 19개"
+     ],
+     "source": "PRMS0000"
+    },
+    "images": [],
+    "parameter": "Para_18"
+   }
+  ]
+ },
+ "POST /api/{tool_slug}/recipe-search/registry-check": {
+  "url": "/api/cdsem/recipe-search/registry-check",
+  "body": {
+   "recipes": [
+    {
+     "recipe_name": "ADI/ADI_CD_BIAS_001",
+     "fab_name": "R3"
+    }
+   ]
+  },
+  "sample": {
+   "results": [
+    {
+     "fab_name": "R3",
+     "in_registry": true,
+     "reason": "",
+     "recipe_name": "ADI/ADI_CD_BIAS_001"
+    }
+   ],
+   "tool_type": "cd-sem"
+  }
+ },
+ "POST /api/{tool_slug}/recipe-search/compare": {
+  "url": "/api/cdsem/recipe-search/compare",
+  "body": {
+   "recipes": [
+    {
+     "recipe_name": "ADI/ADI_CD_BIAS_001",
+     "fab_name": "R3"
+    },
+    {
+     "recipe_name": "DEF/DEF_REVIEW_001",
+     "fab_name": "R3"
+    }
+   ]
+  },
+  "sample": {
+   "fab_names": [
+    "R3"
+   ],
+   "missing": [],
+   "recipes": [
+    {
+     "fab_name": "R3",
+     "locator": {
+      "class_name": "MOCKCLS",
+      "eqp_ip": "10.51.115.232",
+      "idp": "IDP_7923",
+      "idw": "IDW_7923"
+     },
+     "parameters": [
+      {
+       "Parameter": "Para_18",
+       "idp": {
+        "Addressing": true,
+        "Double_Addressing": true,
+        "Meas_Counting": 2,
+        "Mother_Para": true,
+        "Region": 5,
+        "dnumber_removed": true
+       },
+       "images": {
+        "image_add3": "I2MP0001",
+        "img_add1": "IMMP0001",
+        "img_add2": "PRMP0001",
+        "img_meas1": "IMMS0001",
+        "img_meas2": "PRMS0001"
+       }
+      },
+      "... 외 12개"
+     ],
+     "recipe_id": "ADI/ADI_CD_BIAS_001"
+    },
+    "... 외 1개"
+   ],
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/align-images": {
+  "url": "/api/cdsem/recipe-search/align-images?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3",
+  "sample": {
+   "eqp_id": "",
+   "fab_name": "R3",
+   "from_requested_tool": true,
+   "images": [
+    {
+     "cond": {
+      "rows": [
+       {
+        "key": "Magnification",
+        "value": "200"
+       },
+       "... 외 5개"
+      ],
+      "source": ".IMAP0001.jpeg/cond.txt"
+     },
+     "marks": {
+      "box": [
+       0.351953125,
+       0.4177734375,
+       0.637109375,
+       "... 외 1개"
+      ],
+      "crosshair": [
+       0.49453125,
+       0.5603515625
+      ],
+      "pixel": [
+       1024,
+       1024
+      ]
+     },
+     "name": "IMAP0001.jpeg",
+     "optic": "OM",
+     "p_no": 1
+    },
+    "... 외 1개"
+   ],
+   "locator": {
+    "class_name": "MOCKCLS",
+    "eqp_ip": "10.51.115.232",
+    "idp": "IDP_7923",
+    "idw": "IDW_7923"
+   },
+   "recipe_name": "ADI/ADI_CD_BIAS_001",
+   "requested_eqp_id": ""
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/align-detail": {
+  "url": "/api/cdsem/recipe-search/align-detail?eqp_ip=10.1.2.3&class_name=CLS&idw=IDW_A&idp=IDP_B&p_numbers=1,2",
+  "sample": {
+   "points": [
+    {
+     "P_No": 1,
+     "cond": {
+      "rows": [
+       {
+        "key": "Magnification",
+        "value": "104"
+       },
+       "... 외 5개"
+      ],
+      "source": ".IMAP0001.jpeg/cond.txt"
+     },
+     "image": "IMAP0001.jpeg",
+     "marks": {
+      "box": [
+       0.4201171875,
+       0.3015625,
+       0.6978515625,
+       "... 외 1개"
+      ],
+      "crosshair": [
+       0.558984375,
+       0.4404296875
+      ],
+      "pixel": [
+       512,
+       512
+      ]
+     },
+     "setting": {
+      "rows": [
+       {
+        "key": "Acceptance",
+        "value": "100"
+       },
+       "... 외 1개"
+      ],
+      "source": "ENAP0001"
+     }
+    },
+    "... 외 1개"
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/recipe-search/recipe-image": {
+  "url": "/api/cdsem/recipe-search/recipe-image?eqp_ip=10.1.2.3&class_name=CLS&idw=IDW_A&idp=IDP_B&name=IMMP0004.jpeg",
+  "sample": null
+ },
+ "GET /api/{tool_slug}/recipe-search/lateral": {
+  "url": "/api/cdsem/recipe-search/lateral?recipe_name=ADI/ADI_CD_BIAS_001&fab_name=R3",
+  "sample": {
+   "fab_name": "R3",
+   "latest_generated_at": "2026-05-20T05:29:00+09:00",
+   "latest_recipe_version": 7,
+   "not_ready_count": 11,
+   "ready_count": 8,
+   "recipe_name": "ADI/ADI_CD_BIAS_001",
+   "rows": [
+    {
+     "available": "On",
+     "eqp_id": "ECDX172",
+     "eqp_model_cd": "CG6300",
+     "recipe_generated_at": "2026-05-15T05:14:00+09:00",
+     "recipe_ready": true,
+     "recipe_unverified": false,
+     "recipe_version": 6,
+     "vendor_nm": "HITACHI"
+    },
+    "... 외 18개"
+   ],
+   "tool_type": "cd-sem",
+   "total_tools_in_fab": 19,
+   "versions": [
+    {
+     "generated_at": "2026-05-20T05:29:00+09:00",
+     "ready_count": 1,
+     "recipe_version": 7
+    },
+    "... 외 5개"
+   ]
+  }
+ },
+ "GET /api/meas-hist": {
+  "url": "/api/meas-hist?tool_type=cd-sem&fab_name=R3&recipe_name=ADI/ADI_CD_BIAS_001",
+  "sample": {
+   "fab_name": "R3",
+   "recipe_name": "ADI/ADI_CD_BIAS_001",
+   "rows": [
+    {
+     "align_fail": "Fail",
+     "class_name": "ADI",
+     "end_time": "2026-05-09T13:13:00Z",
+     "eqp_id": "ECDX729",
+     "eqp_ip": "197.203.243.15",
+     "eqp_model_cd": "GT2000",
+     "fab_name": "R3",
+     "fac_id": "R3",
+     "fail_images": 39,
+     "fail_ratio": 20.5263,
+     "full_name": "ADI/ADI_CD_BIAS_001",
+     "id": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "idp_name": "/Recipe/ADI/ADI_CD_BIAS_001.idp",
+     "idw_name": "/Recipe/ADI/ADI_CD_BIAS_001.idw",
+     "lot_cd": "RJKT",
+     "lot_id": "RJKT259738",
+     "meastime": 256,
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "msr_check": "Yes",
+     "recipe_name": "ADI_CD_BIAS_001",
+     "start_time": "2026-05-09T13:08:44Z",
+     "timestamp": "2026-05-09T13:13:00Z",
+     "tool_type": "cd-sem",
+     "total_images": 190,
+     "vendor_nm": "HITACHI"
+    },
+    "... 외 3개"
+   ],
+   "tool_type": "cd-sem",
+   "total": 4
+  }
+ },
+ "GET /api/meas-hist/search": {
+  "url": "/api/meas-hist/search?tool_type=cd-sem&fab=R3&recipe=ADI/ADI_CD_BIAS_001&limit=500",
+  "sample": {
+   "capped": false,
+   "limit": 500,
+   "offset": 0,
+   "out_of_retention": false,
+   "range": {
+    "anchor": "2026-05-10",
+    "from": "2026-03-11",
+    "to": "2026-05-10"
+   },
+   "recipe_names": [
+    {
+     "fab_name": "R3",
+     "full_name": "ADI/ADI_CD_BIAS_001"
+    }
+   ],
+   "recipe_names_complete": true,
+   "rows": [
+    {
+     "align_fail": "Fail",
+     "class_name": "ADI",
+     "end_time": "2026-05-09T13:13:00Z",
+     "eqp_id": "ECDX729",
+     "eqp_ip": "197.203.243.15",
+     "eqp_model_cd": "GT2000",
+     "fab_name": "R3",
+     "fac_id": "R3",
+     "fail_images": 39,
+     "fail_ratio": 20.5263,
+     "full_name": "ADI/ADI_CD_BIAS_001",
+     "id": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "idp_name": "/Recipe/ADI/ADI_CD_BIAS_001.idp",
+     "idw_name": "/Recipe/ADI/ADI_CD_BIAS_001.idw",
+     "lot_cd": "RJKT",
+     "lot_id": "RJKT259738",
+     "meastime": 256,
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "msr_check": "Yes",
+     "recipe_name": "ADI_CD_BIAS_001",
+     "start_time": "2026-05-09T13:08:44Z",
+     "timestamp": "2026-05-09T13:13:00Z",
+     "tool_type": "cd-sem",
+     "total_images": 190,
+     "vendor_nm": "HITACHI"
+    },
+    "... 외 3개"
+   ],
+   "total": 4
+  }
+ },
+ "GET /api/meas-hist/facets": {
+  "url": "/api/meas-hist/facets?tool_type=cd-sem",
+  "sample": {
+   "anchor": "2026-05-10",
+   "eq": [
+    {
+     "count": 17,
+     "value": "ECDX109"
+    },
+    "... 외 188개"
+   ],
+   "fab": [
+    {
+     "count": 193,
+     "value": "M10A"
+    },
+    "... 외 16개"
+   ],
+   "model": [
+    {
+     "count": 56,
+     "value": "CG5000"
+    },
+    "... 외 7개"
+   ],
+   "retention_days": 60,
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/meas-hist/window": {
+  "url": "/api/meas-hist/window?eqp_id=ECDX729&at=2026-05-09T13:13:00",
+  "sample": {
+   "at": "2026-05-09T13:13:00",
+   "capped": false,
+   "end": "2026-05-09T13:43:00",
+   "eqp_id": "ECDX729",
+   "rows": [
+    {
+     "align_fail": "Pass",
+     "class_name": "EDGE",
+     "end_time": "2026-05-09T13:29:17Z",
+     "eqp_id": "ECDX729",
+     "eqp_ip": "197.203.243.15",
+     "eqp_model_cd": "GT2000",
+     "fab_name": "R3",
+     "fac_id": "R3",
+     "fail_images": 0,
+     "fail_ratio": 0.0,
+     "full_name": "EDGE/EDGE_PROFILE_001",
+     "id": "20260509_EDGE_PROFILE_001_RKKL250523_ECDX729",
+     "idp_name": "/Recipe/EDGE/EDGE_PROFILE_001.idp",
+     "idw_name": "/Recipe/EDGE/EDGE_PROFILE_001.idw",
+     "lot_cd": "RKKL",
+     "lot_id": "RKKL250523",
+     "meastime": 945,
+     "msr": "20260509_EDGE_PROFILE_001_RKKL250523_ECDX729",
+     "msr_check": "Yes",
+     "recipe_name": "EDGE_PROFILE_001",
+     "start_time": "2026-05-09T13:13:32Z",
+     "timestamp": "2026-05-09T13:29:17Z",
+     "tool_type": "cd-sem",
+     "total_images": 313,
+     "vendor_nm": "HITACHI"
+    }
+   ],
+   "start": "2026-05-09T12:43:00"
+  }
+ },
+ "GET /api/msr-file": {
+  "url": "/api/msr-file?msr=20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+  "sample": {
+   "alignment": {
+    "image_file": {
+     "1": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN1_5147.jpeg",
+     "2": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN2_7329.jpeg",
+     "3": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN3_1604.jpg"
+    },
+    "...": "같은 모양으로 외 2개"
+   },
+   "class_name": "ADI",
+   "dynamic_fdc": {
+    "1": {
+     "Alignment2X": -0.768,
+     "Alignment2Y": 0.288,
+     "Brightness": 132.286,
+     "Contrast": 64.683,
+     "ESCdV": 2500.0,
+     "ImageShiftX": -0.075,
+     "ImageShiftY": 0.162,
+     "ObjectSEM": 2401.342,
+     "StigmaX": -0.462,
+     "StigmaY": 0.618,
+     "VRD": 299.76,
+     "VT": 1200.0
+    },
+    "...": "같은 모양으로 외 37개"
+   },
+   "eqp_ip": "197.203.243.15",
+   "exe_detail_info": {
+    "chip_array": "46,55",
+    "chip_pitch": "6521739,5454545",
+    "class_name": "ADI",
+    "idp_name": "/Recipe/ADI/ADI_CD_BIAS_001.idp",
+    "idw_name": "/Recipe/ADI/ADI_CD_BIAS_001.idw",
+    "lot_id": "RJKT259738",
+    "map_offset": "-1303809,-1208821",
+    "map_origin": "23,27",
+    "process": "PHOTO",
+    "recipe_name": "ADI_CD_BIAS_001",
+    "wafer_id": "RJKT259738_21",
+    "wafer_size": "300000000"
+   },
+   "fdc_params": [
+    {
+     "category": "image",
+     "category_label": "이미지 품질",
+     "drift_sigma": 0.04,
+     "max": 133.374,
+     "mean": 127.885,
+     "min": 117.828,
+     "name": "Brightness",
+     "nominal": 128.0,
+     "status": "ok",
+     "std": 3.385,
+     "unit": "DN"
+    },
+    "... 외 11개"
+   ],
+   "fixed_fdc": {
+    "Alignment1X": -1.313,
+    "Alignment1Y": -0.633,
+    "Alignment3X": 1.188,
+    "Alignment3Y": -0.179,
+    "ESCD": 23.356,
+    "Lux": 93.614,
+    "SEMCondVsup": 1496.308
+   },
+   "health": 0.005,
+   "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+   "parameters": [
+    {
+     "count": 2,
+     "max": 19.217,
+     "mean": 17.607,
+     "min": 15.997,
+     "parameter": "",
+     "std": 2.277,
+     "unit": "nm"
+    },
+    "... 외 1개"
+   ],
+   "rows": [
+    {
+     "addressing1_score": 911,
+     "addressing2_score": 641,
+     "cd_value": 19.217,
+     "chip_coordinate": "220435320,66973004",
+     "chip_number": "11,-15",
+     "dnum_group": "0, -1",
+     "meas_condition_mag": 250044,
+     "meas_condition_pixel": "1024,1024",
+     "meas_condition_vac": 1000,
+     "meas_kind": null,
+     "meas_method": "Edge",
+     "measurement_score": 843,
+     "mp_image_name_01": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_001_4114.jpeg",
+     "mp_image_names": [
+      "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_001_4114.jpeg"
+     ],
+     "mp_number": 0,
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "no_of_mp_image": 1,
+     "object_type": "Space",
+     "parameter": "",
+     "sequence": 1,
+     "stage_coordinate": "220435320,66973004"
+    },
+    "... 외 37개"
+   ],
+   "sequence_count": 38,
+   "spm_dict": {
+    "Vol": [
+     0.30634,
+     0.46616,
+     0.60952,
+     "... 외 29개"
+    ],
+    "vave": [
+     1.02865
+    ],
+    "wf_len": [
+     -148.0,
+     -138.45,
+     -128.9,
+     "... 외 29개"
+    ]
+   },
+   "total": 38,
+   "total_images": 190
+  }
+ },
+ "POST /api/msr-files": {
+  "url": "/api/msr-files",
+  "body": {
+   "items": [
+    {
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729"
+    },
+    {
+     "msr": "20260507_ADI_CD_BIAS_001_RRGX248547_ECDX614"
+    }
+   ]
+  },
+  "sample": {
+   "results": [
+    {
+     "alignment": {
+      "image_file": {
+       "1": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN1_5147.jpeg",
+       "2": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN2_7329.jpeg",
+       "3": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_ALIGN3_1604.jpg"
+      },
+      "...": "같은 모양으로 외 2개"
+     },
+     "class_name": "ADI",
+     "dynamic_fdc": {
+      "1": {
+       "Alignment2X": -0.768,
+       "Alignment2Y": 0.288,
+       "Brightness": 132.286,
+       "Contrast": 64.683,
+       "ESCdV": 2500.0,
+       "ImageShiftX": -0.075,
+       "ImageShiftY": 0.162,
+       "ObjectSEM": 2401.342,
+       "StigmaX": -0.462,
+       "StigmaY": 0.618,
+       "VRD": 299.76,
+       "VT": 1200.0
+      },
+      "...": "같은 모양으로 외 37개"
+     },
+     "eqp_ip": "197.203.243.15",
+     "exe_detail_info": {
+      "chip_array": "46,55",
+      "chip_pitch": "6521739,5454545",
+      "class_name": "ADI",
+      "idp_name": "/Recipe/ADI/ADI_CD_BIAS_001.idp",
+      "idw_name": "/Recipe/ADI/ADI_CD_BIAS_001.idw",
+      "lot_id": "RJKT259738",
+      "map_offset": "-1303809,-1208821",
+      "map_origin": "23,27",
+      "process": "PHOTO",
+      "recipe_name": "ADI_CD_BIAS_001",
+      "wafer_id": "RJKT259738_21",
+      "wafer_size": "300000000"
+     },
+     "fdc_params": [
+      {
+       "category": "image",
+       "category_label": "이미지 품질",
+       "drift_sigma": 0.04,
+       "max": 133.374,
+       "mean": 127.885,
+       "min": 117.828,
+       "name": "Brightness",
+       "nominal": 128.0,
+       "status": "ok",
+       "std": 3.385,
+       "unit": "DN"
+      },
+      "... 외 11개"
+     ],
+     "fixed_fdc": {
+      "Alignment1X": -1.313,
+      "Alignment1Y": -0.633,
+      "Alignment3X": 1.188,
+      "Alignment3Y": -0.179,
+      "ESCD": 23.356,
+      "Lux": 93.614,
+      "SEMCondVsup": 1496.308
+     },
+     "health": 0.005,
+     "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "parameters": [
+      {
+       "count": 2,
+       "max": 19.217,
+       "mean": 17.607,
+       "min": 15.997,
+       "parameter": "",
+       "std": 2.277,
+       "unit": "nm"
+      },
+      "... 외 1개"
+     ],
+     "rows": [
+      {
+       "addressing1_score": 911,
+       "addressing2_score": 641,
+       "cd_value": 19.217,
+       "chip_coordinate": "220435320,66973004",
+       "chip_number": "11,-15",
+       "dnum_group": "0, -1",
+       "meas_condition_mag": 250044,
+       "meas_condition_pixel": "1024,1024",
+       "meas_condition_vac": 1000,
+       "meas_kind": null,
+       "meas_method": "Edge",
+       "measurement_score": 843,
+       "mp_image_name_01": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_001_4114.jpeg",
+       "mp_image_names": [
+        "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_001_4114.jpeg"
+       ],
+       "mp_number": 0,
+       "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+       "no_of_mp_image": 1,
+       "object_type": "Space",
+       "parameter": "",
+       "sequence": 1,
+       "stage_coordinate": "220435320,66973004"
+      },
+      "... 외 37개"
+     ],
+     "sequence_count": 38,
+     "spm_dict": {
+      "Vol": [
+       0.30634,
+       0.46616,
+       0.60952,
+       "... 외 29개"
+      ],
+      "vave": [
+       1.02865
+      ],
+      "wf_len": [
+       -148.0,
+       -138.45,
+       -128.9,
+       "... 외 29개"
+      ]
+     },
+     "total": 38,
+     "total_images": 190
+    },
+    "... 외 1개"
+   ]
+  }
+ },
+ "GET /api/msr-file/download": {
+  "url": "/api/msr-file/download?msr=20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729&kind=pkl",
+  "sample": null
+ },
+ "POST /api/msr-files/download": {
+  "url": "/api/msr-files/download",
+  "body": {
+   "msrs": [
+    "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+    "20260507_ADI_CD_BIAS_001_RRGX248547_ECDX614"
+   ],
+   "kind": "pkl"
+  },
+  "sample": null
+ },
+ "GET /api/msr-images": {
+  "url": "/api/msr-images?eqp_ip=197.203.243.15&class_name=ADI&msr=20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729&ext=jpg",
+  "sample": {
+   "class_name": "ADI",
+   "images": [
+    "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_shot01.jpeg",
+    "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_shot02.jpeg",
+    "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_shot03-U.jpeg",
+    "... 외 1개"
+   ],
+   "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+   "total": 4
+  }
+ },
+ "GET /api/msr-image": {
+  "url": "/api/msr-image?eqp_ip=197.203.243.15&class_name=ADI&msr=20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729&name=20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_shot01.jpeg",
+  "sample": null
+ },
+ "GET /api/afm/tools": {
+  "url": "/api/afm/tools",
+  "sample": [
+   {
+    "fab": "PKG",
+    "id": "map608",
+    "label": "MAP608",
+    "name": "MAP608"
+   },
+   "... 외 2개"
+  ]
+ },
+ "GET /api/afm/files": {
+  "url": "/api/afm/files?tool=MAP608&compact=1",
+  "sample": {
+   "data": [
+    {
+     "approach_count_mean": 2.03,
+     "date": "261228",
+     "fab": "PKG",
+     "filename": "#261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.csv",
+     "formatted_date": "2026-12-28",
+     "has_align": true,
+     "has_data": true,
+     "has_image": true,
+     "has_profile": true,
+     "has_tip": true,
+     "invalid_count": 2,
+     "last_pick_up_time": "2026-12-26 01:33:00",
+     "lot_id": "T7HQRGI",
+     "measured_info": "",
+     "measured_time": "053400",
+     "mileage_mean": 774615.49,
+     "not_completed_count": 5,
+     "point_count": 36,
+     "recipe_name": "BSOXCMP_CORRELATION_36PT",
+     "slot_number": "7",
+     "time": "053000",
+     "tip_cassette_id": "TC24",
+     "tip_id": "DT-NCHR_CM",
+     "tip_port_no": "2",
+     "tip_slot_no": "10",
+     "tip_width": 70.0,
+     "tool_id": "map608",
+     "tool_name": "MAP608",
+     "unique_key": "261228#053000#BSOXCMP_CORRELATION_36PT#T7HQRGI.07#T7HQRGI#053400"
+    },
+    "... 외 35개"
+   ],
+   "message": "Successfully loaded 36 AFM measurements for MAP608",
+   "success": true,
+   "tool": "MAP608",
+   "total": 36
+  }
+ },
+ "GET /api/afm/files/{filename}": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv?tool=MAP608",
+  "sample": {
+   "data": {
+    "available_points": [
+     "0001_X000_Y000_0001",
+     "0032_X-003_Y-002_0001",
+     "0031_X001_Y-003_0001",
+     "... 외 33개"
+    ],
+    "data": [
+     {
+      "Approach Count": 2,
+      "Bottom_H (nm)": 40.67,
+      "Bottom_H_Valid": true,
+      "Method ID": "CORRELATION_36PT",
+      "Mileage": 774619.12,
+      "Pick Up Count": 10,
+      "Point No": 1,
+      "Sample Count": 37,
+      "Site": "Correlation",
+      "Site ID": "0025_X002_Y002",
+      "Site X": 2,
+      "Site Y": 2,
+      "State": "COMPLETED",
+      "Top_H (nm)": 60.64,
+      "Top_H_Valid": true,
+      "Valid": true,
+      "X (um)": 15942.4,
+      "Y (um)": 16055.5,
+      "measurement_point": "0001_X000_Y000_0001"
+     },
+     "... 외 35개"
+    ],
+    "filename": "#261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.csv",
+    "information": {
+     "Carrier ID": "CAR758",
+     "Last Pick Up Time": "2026-12-26 01:33:00",
+     "Last Put Back Time": null,
+     "Lot ID": "T7HQRGI",
+     "Port No": "3",
+     "Recipe ID": "BSOXCMP_CORRELATION_36PT",
+     "Sample ID": "T7HQRGI.07",
+     "Slot No": "7",
+     "Tip Cassette ID": "TC24",
+     "Tip ID": "DT-NCHR_CM",
+     "Tip Port No": "2",
+     "Tip Slot No": "10",
+     "Tip Width": "70.0"
+    },
+    "pickle_filename": "#261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.pkl",
+    "summary": [
+     {
+      "Bottom_H (nm)": 40.7,
+      "ITEM": "MEAN",
+      "Site": "Correlation",
+      "Top_H (nm)": 61.15
+     },
+     "... 외 4개"
+    ],
+    "tool": "MAP608"
+   },
+   "message": "Successfully loaded measurement data for #261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.csv",
+   "success": true
+  }
+ },
+ "GET /api/afm/files/{filename}/profile/{point}": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/profile/0001_X000_Y000_0001?tool=MAP608&full=1",
+  "sample": {
+   "count": 32768,
+   "data": [
+    {
+     "x": 0.0,
+     "y": 0.0,
+     "z": 115.78035
+    },
+    "... 외 32767개"
+   ],
+   "message": "Successfully loaded profile data for #261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.csv, point 0001_X000...",
+   "meta": {
+    "data_size": "512 x 64",
+    "surface_size": "50 x 6.1644",
+    "x_unit": "um",
+    "y_unit": "um",
+    "z_unit": "nm"
+   },
+   "success": true,
+   "tool": "MAP608",
+   "total": 32768
+  }
+ },
+ "GET /api/afm/files/{filename}/images/{image_type}": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/images/tiff?tool=MAP608",
+  "sample": {
+   "count": 36,
+   "data": [
+    {
+     "name": "#261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#_0030_X-001_Y-003_0001_Height.webp",
+     "original_url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/tiff/%23261007%23073000%...",
+     "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/images/tiff/%23261007%23..."
+    },
+    "... 외 35개"
+   ],
+   "message": "Found 36 tiff images for #261007#073000#BSOXCMP_CORRELATION_36PT#TT032NC.03#TT032NC#NA#.csv",
+   "success": true,
+   "tool": "MAP608"
+  }
+ },
+ "GET /api/afm/files/{filename}/images/{image_type}/{name}": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/images/tiff/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23_0001_X000_Y000_0001_Height.webp?tool=MAP608",
+  "sample": null
+ },
+ "GET /api/afm/files/{filename}/tiff/{name}": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/tiff/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23_0001_X000_Y000_0001_Height.webp?tool=MAP608",
+  "sample": null
+ },
+ "GET /api/afm/files/{filename}/tiff.zip": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/tiff.zip?tool=MAP608&type=tiff",
+  "sample": null
+ },
+ "GET /api/afm/files/{filename}/images.zip": {
+  "url": "/api/afm/files/%23261007%23073000%23BSOXCMP_CORRELATION_36PT%23TT032NC.03%23TT032NC%23NA%23.csv/images.zip?tool=MAP608&type=tip",
+  "sample": null
+ },
+ "GET /api/{tool_slug}/recipe-tat/ranking": {
+  "url": "/api/cdsem/recipe-tat/ranking?fab_name=R3&limit=100",
+  "sample": {
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "limit": 100,
+   "lot_cd": null,
+   "rows": [
+    {
+     "avg_meastime": 1032.5,
+     "class_name": "ADI",
+     "fab_names": [
+      "R3"
+     ],
+     "full_name": "ADI/ADI_LINEWIDTH_016",
+     "meas_counts": 8,
+     "rank": 1,
+     "recipe_name": "ADI_LINEWIDTH_016",
+     "sample_eqp_ids": [
+      "ECDX172",
+      "ECDX261",
+      "ECDX614"
+     ],
+     "sample_lot_cds": [
+      "R0IR",
+      "R0LN",
+      "R0NB",
+      "... 외 2개"
+     ],
+     "total_meastime": 8260
+    },
+    "... 외 34개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-tat/summary": {
+  "url": "/api/cdsem/recipe-tat/summary?fab_name=R3",
+  "sample": {
+   "anchor_date": "2026-12-28",
+   "avg_meastime": 487.7,
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem",
+   "total_executions": 115,
+   "total_recipes": 35,
+   "total_tat_seconds": 56085
+  }
+ },
+ "GET /api/{tool_slug}/recipe-tat/daily-trend": {
+  "url": "/api/hvsem/recipe-tat/daily-trend?fab_name=M14A",
+  "sample": {
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "M14A"
+   ],
+   "lot_cd": null,
+   "points": [
+    {
+     "date": "2026-12-14",
+     "exec_count": 6,
+     "total_meastime": 4331
+    },
+    "... 외 14개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "hv-sem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-tat/devices": {
+  "url": "/api/cdsem/recipe-tat/devices?fab_name=R3",
+  "sample": {
+   "devices": [
+    {
+     "exec_count": 1,
+     "lot_cd": "R0CZ",
+     "prod_catg_cd": "Advanced",
+     "tech_nm": null,
+     "total_meastime": 1944
+    },
+    "... 외 113개"
+   ],
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-tat/equipments": {
+  "url": "/api/cdsem/recipe-tat/equipments?fab_name=R3",
+  "sample": {
+   "end_date": "2026-12-28",
+   "equipments": [
+    {
+     "avg_meastime": 771.86,
+     "eqp_id": "ECDX172",
+     "eqp_model_cd": "CG6300",
+     "exec_count": 29,
+     "fab_name": "R3",
+     "occupancy": 0.017272,
+     "recipe_count": 16,
+     "tat_index": 1.1985,
+     "top_recipe": "ADI/ADI_LINEWIDTH_016",
+     "top_recipe_share": 0.2816,
+     "total_meastime": 22384,
+     "usage_ratio": 2.1821
+    },
+    "... 외 4개"
+   ],
+   "fab_names": [
+    "R3"
+   ],
+   "fleet": {
+    "median_recipe_count": 16.0,
+    "median_total_meastime": 10258.0,
+    "min_sample": 12,
+    "percentiles": {
+     "occupancy": {
+      "p10": 0.004098,
+      "p25": 0.005716,
+      "p50": 0.007915,
+      "p75": 0.008275,
+      "p90": 0.017272
+     },
+     "...": "같은 모양으로 외 3개"
+    },
+    "tool_count": 5,
+    "total_executions": 115,
+    "total_meastime": 56085,
+    "window_seconds": 1296000
+   },
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-tat/equipment-compare": {
+  "url": "/api/cdsem/recipe-tat/equipment-compare?fab_name=R3&eqp_id=ECDX172,ECDX350",
+  "sample": {
+   "end_date": "2026-12-28",
+   "eqp_ids": [
+    "ECDX172",
+    "ECDX350"
+   ],
+   "fab_names": [
+    "R3"
+   ],
+   "recipes": [
+    {
+     "cells": [
+      {
+       "avg_meastime": 1260.8,
+       "eqp_id": "ECDX172",
+       "meas_counts": 5,
+       "total_meastime": 6304
+      },
+      "... 외 1개"
+     ],
+     "class_name": "ADI",
+     "full_name": "ADI/ADI_LINEWIDTH_016",
+     "recipe_name": "ADI_LINEWIDTH_016",
+     "total_meastime": 6304
+    },
+    "... 외 17개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem",
+   "trends": [
+    {
+     "eqp_id": "ECDX172",
+     "points": [
+      {
+       "date": "2026-12-14",
+       "exec_count": 0,
+       "total_meastime": 0
+      },
+      "... 외 14개"
+     ]
+    },
+    "... 외 1개"
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/summary": {
+  "url": "/api/cdsem/fail-issue/summary?fab_name=R3",
+  "sample": {
+   "align_fail_count": 9,
+   "align_fail_rate": 0.0783,
+   "align_na_count": 7,
+   "anchor_date": "2026-12-28",
+   "distinct_equipment": 5,
+   "distinct_lots": 114,
+   "distinct_recipes": 35,
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "meas_fail_count": 25,
+   "meas_fail_rate": 0.2174,
+   "meas_fail_threshold": 15.0,
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem",
+   "total_executions": 115
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/daily-trend": {
+  "url": "/api/cdsem/fail-issue/daily-trend?fab_name=R3",
+  "sample": {
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "lot_cd": null,
+   "points": [
+    {
+     "align_fail_count": 2,
+     "date": "2026-12-14",
+     "exec_count": 6,
+     "meas_fail_count": 2
+    },
+    "... 외 14개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/align-ranking": {
+  "url": "/api/hvsem/fail-issue/align-ranking?limit=50",
+  "sample": {
+   "end_date": "2026-12-28",
+   "fab_names": [],
+   "limit": 50,
+   "lot_cd": null,
+   "rows": [
+    {
+     "align_fail_count": 12,
+     "align_fail_rate": 0.1644,
+     "class_name": "DEF",
+     "exec_count": 73,
+     "fab_names": [
+      "M11A",
+      "M11B",
+      "M11C",
+      "... 외 7개"
+     ],
+     "full_name": "DEF/DEF_REVIEW_034",
+     "rank": 1,
+     "recipe_name": "DEF_REVIEW_034",
+     "sample_eqp_ids": [
+      "ACD153",
+      "ACD240",
+      "ACD600",
+      "... 외 2개"
+     ]
+    },
+    "... 외 49개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "hv-sem"
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/meas-ranking": {
+  "url": "/api/cdsem/fail-issue/meas-ranking?fab_name=R3",
+  "sample": {
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "limit": 0,
+   "lot_cd": null,
+   "rows": [
+    {
+     "avg_fail_ratio": 14.2891,
+     "class_name": "ADI",
+     "exec_count": 8,
+     "fab_names": [
+      "R3"
+     ],
+     "full_name": "ADI/ADI_LINEWIDTH_016",
+     "meas_fail_count": 3,
+     "meas_fail_rate": 0.375,
+     "rank": 1,
+     "recipe_name": "ADI_LINEWIDTH_016",
+     "sample_eqp_ids": [
+      "ECDX172",
+      "ECDX261",
+      "ECDX614"
+     ]
+    },
+    "... 외 17개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/devices": {
+  "url": "/api/cdsem/fail-issue/devices?fab_name=R3",
+  "sample": {
+   "devices": [
+    {
+     "align_fail_count": 1,
+     "exec_count": 1,
+     "lot_cd": "R0T0",
+     "meas_fail_count": 1,
+     "prod_catg_cd": "NAND",
+     "tech_nm": null
+    },
+    "... 외 113개"
+   ],
+   "end_date": "2026-12-28",
+   "fab_names": [
+    "R3"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/equipments": {
+  "url": "/api/cdsem/fail-issue/equipments?fab_name=R3",
+  "sample": {
+   "end_date": "2026-12-28",
+   "equipments": [
+    {
+     "align_expected": 1.375,
+     "align_fail_count": 1,
+     "align_fail_rate": 0.0345,
+     "align_index": 0.7273,
+     "align_index_high": 4.0464,
+     "align_index_low": 0.0095,
+     "eqp_id": "ECDX172",
+     "eqp_model_cd": "CG6300",
+     "exec_count": 29,
+     "fab_name": "R3",
+     "meas_expected": 6.1833,
+     "meas_fail_count": 4,
+     "meas_fail_rate": 0.1379,
+     "meas_index": 0.6469,
+     "meas_index_high": 1.6562,
+     "meas_index_low": 0.174,
+     "recipe_count": 16,
+     "top_recipe": "ADI/ADI_LINEWIDTH_016",
+     "top_recipe_share": 0.1724
+    },
+    "... 외 4개"
+   ],
+   "fab_names": [
+    "R3"
+   ],
+   "fleet": {
+    "align_fail_count": 9,
+    "align_fail_rate": 0.0783,
+    "meas_fail_count": 25,
+    "meas_fail_rate": 0.2174,
+    "median_exec_count": 23.0,
+    "median_recipe_count": 16.0,
+    "percentiles": {
+     "align_fail_rate": {
+      "p10": 0.0345,
+      "p25": 0.0435,
+      "p50": 0.069,
+      "p75": 0.1304,
+      "p90": 0.1818
+     },
+     "...": "같은 모양으로 외 5개"
+    },
+    "tool_count": 5,
+    "total_executions": 115
+   },
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem"
+  }
+ },
+ "GET /api/{tool_slug}/fail-issue/equipment-compare": {
+  "url": "/api/cdsem/fail-issue/equipment-compare?fab_name=R3&eqp_id=ECDX172,ECDX350",
+  "sample": {
+   "end_date": "2026-12-28",
+   "eqp_ids": [
+    "ECDX172",
+    "ECDX350"
+   ],
+   "fab_names": [
+    "R3"
+   ],
+   "recipes": [
+    {
+     "cells": [
+      {
+       "align_fail_count": 0,
+       "eqp_id": "ECDX172",
+       "exec_count": 0,
+       "meas_fail_count": 0
+      },
+      "... 외 1개"
+     ],
+     "class_name": "DEF",
+     "full_name": "DEF/DEF_REVIEW_033",
+     "recipe_name": "DEF_REVIEW_033",
+     "total_align_fail_count": 2,
+     "total_exec_count": 16,
+     "total_meas_fail_count": 2
+    },
+    "... 외 17개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "cd-sem",
+   "trends": [
+    {
+     "eqp_id": "ECDX172",
+     "points": [
+      {
+       "align_fail_count": 0,
+       "date": "2026-12-14",
+       "exec_count": 0,
+       "meas_fail_count": 0
+      },
+      "... 외 14개"
+     ]
+    },
+    "... 외 1개"
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/recipe-usage/recipes": {
+  "url": "/api/veritysem/recipe-usage/recipes?fab_name=R3",
+  "sample": {
+   "fab_names": [
+    "R3"
+   ],
+   "rows": [
+    {
+     "eqp_ids": [
+      "PCD346"
+     ],
+     "fab_name": "R3",
+     "first_used": "2026-05-30 02:10:04",
+     "last_used": "2026-08-20 23:33:58",
+     "layer_id": "M1",
+     "n_uses": 61,
+     "product_id": "D9",
+     "recipe_id": "ADI/D9/M1/D9_M1_HR",
+     "recipe_name": "D9_M1_HR",
+     "source": "mes"
+    },
+    "... 외 82개"
+   ],
+   "tool_type": "veritysem",
+   "total": 83
+  }
+ },
+ "GET /api/{tool_slug}/recipe-usage/recipe": {
+  "url": "/api/veritysem/recipe-usage/recipe?recipe_id=FI/D9/VIA/D9_VIA",
+  "sample": {
+   "daily": [
+    {
+     "date": "2026-10-18",
+     "fail_runs": 0,
+     "meas_min": 50.0,
+     "meas_min_active": 41.32,
+     "runs": 4,
+     "wafers": 43
+    },
+    "... 외 29개"
+   ],
+   "fab_names": [],
+   "recipe_id": "FI/D9/VIA/D9_VIA",
+   "tool_type": "veritysem",
+   "tools": [
+    {
+     "eqp_id": "MCD158",
+     "fab_name": "R3",
+     "first_used": "2025-11-05 15:37:32",
+     "last_used": "2026-12-26 23:47:26",
+     "n_uses": 429,
+     "on_tool": false
+    }
+   ]
+  }
+ },
+ "GET /api/{tool_slug}/recipe-usage/status": {
+  "url": "/api/veritysem/recipe-usage/status",
+  "sample": {
+   "anchor_date": "2026-12-27",
+   "daily": [
+    {
+     "date": "2026-12-14",
+     "fail_runs": 46,
+     "meas_min": 3296.03,
+     "meas_min_active": 2467.13,
+     "runs": 180,
+     "wafers": 2286
+    },
+    "... 외 13개"
+   ],
+   "data_start": "2026-10-14",
+   "end_date": "2026-12-27",
+   "equipments": [
+    {
+     "avg_meas_min": 19.31,
+     "eqp_id": "ACD971",
+     "eqp_model_cd": "VERITYSEM_4",
+     "fab_name": "R3",
+     "fail_rate": 0.2339,
+     "fail_runs": 80,
+     "last_start": "2026-12-27 20:49:33",
+     "meas_min": 6603.17,
+     "meas_min_active": 5046.6,
+     "recipe_count": 7,
+     "runs": 342,
+     "top_recipe": "DI/D9/ACT/D9_ACT_HR",
+     "wafers": 4186
+    },
+    "... 외 16개"
+   ],
+   "fab_names": [],
+   "recipes": [
+    {
+     "avg_meas_min": 18.69,
+     "eqp_ids": [
+      "ACD145",
+      "ACD779",
+      "MCD684",
+      "... 외 1개"
+     ],
+     "fab_names": [
+      "M14A",
+      "M14B",
+      "M16A"
+     ],
+     "fail_rate": 0.2036,
+     "fail_runs": 34,
+     "last_start": "2026-12-27 16:14:32",
+     "meas_min": 3120.65,
+     "meas_min_active": 2406.62,
+     "recipe_id": "FI/D9/POM/D9_POM_V2",
+     "runs": 167,
+     "wafers": 2115
+    },
+    "... 외 41개"
+   ],
+   "start_date": "2026-12-14",
+   "summary": {
+    "active_tool_count": 16,
+    "avg_meas_min": 18.8,
+    "fail_rate": 0.2464,
+    "fail_runs": 586,
+    "meas_min": 44710.92,
+    "meas_min_active": 33973.9,
+    "recipe_count": 42,
+    "runs": 2378,
+    "tool_count": 17,
+    "wafers": 30337
+   },
+   "tool_type": "veritysem"
+  }
+ },
+ "GET /api/{tool_slug}/recipe-usage/lots": {
+  "url": "/api/veritysem/recipe-usage/lots?eqp_id=MCD158",
+  "sample": {
+   "end_date": "2026-12-27",
+   "eqp_id": "MCD158",
+   "fab_names": [],
+   "recipe_id": null,
+   "rows": [
+    {
+     "dt": "2026-12-26",
+     "dur_min": 35.92,
+     "end_tm": "2026-12-27 00:23:21",
+     "eqp_id": "MCD158",
+     "lot_id": "M37155.1",
+     "recipe_id": "FI/D9/VIA/D9_VIA",
+     "start_tm": "2026-12-26 23:47:26"
+    },
+    "... 외 134개"
+   ],
+   "start_date": "2026-12-14",
+   "tool_type": "veritysem",
+   "total": 135
+  }
+ },
+ "GET /api/{tool_slug}/tttm/recipes": {
+  "url": "/api/cdsem/tttm/recipes?fab_name=R3",
+  "sample": {
+   "fab_name": "R3",
+   "fetched_at": "2026-05-31T14:30:00",
+   "rows": [
+    {
+     "fab_name": "R3",
+     "recipe_id": "AEI/AEI_OVERLAY_041",
+     "runs": 4,
+     "tools": 4
+    },
+    "... 외 61개"
+   ],
+   "tool_slug": "cdsem",
+   "window_weeks": 2
+  }
+ },
+ "GET /api/{tool_slug}/tttm/check": {
+  "url": "/api/cdsem/tttm/check?fab_name=R3&recipe_id=ADI/ADI_CD_BIAS_001",
+  "sample": {
+   "available": true,
+   "current_tolerance": 0.05,
+   "epoch_markers": [
+    {
+     "date": "2026-05-28",
+     "eqp_id": "HCDX733",
+     "kind": "hard",
+     "label": "PM + MDC 변경 (epoch 리셋)",
+     "mdc_changed": true
+    },
+    "... 외 1개"
+   ],
+   "fab_name": "R3",
+   "fetched_at": "2026-05-31T14:30:00",
+   "fleet_today": {
+    "consensus_deviation": [
+     {
+      "deviation": -0.018,
+      "eqp_id": "ECDX172"
+     },
+     "... 외 17개"
+    ],
+    "matrix": {
+     "tools": [
+      "ECDX172",
+      "ECDX261",
+      "ECDX350",
+      "... 외 15개"
+     ],
+     "values": [
+      [
+       0.0,
+       0.027,
+       0.067,
+       "... 외 15개"
+      ],
+      "... 외 17개"
+     ]
+    },
+    "median_cd_nm": 15.1
+   },
+   "mdc_history": [
+    {
+     "axis": "X",
+     "beam_condition": "BC1",
+     "date": "2026-05-28",
+     "eqp_id": "HCDX733",
+     "new_value": 1.0007,
+     "old_value": 1.0012
+    },
+    "... 외 1개"
+   ],
+   "occupied_cells": [
+    {
+     "axis": "X",
+     "beam_condition": "BC1",
+     "cd_band": "25-50",
+     "cell_id": "bc1-X-25-50-e7",
+     "confidence": "High",
+     "direct_skew_matrix": {
+      "tools": [
+       "ECDX172",
+       "ECDX261",
+       "ECDX350",
+       "... 외 15개"
+      ],
+      "values": [
+       [
+        0.0,
+        0.026,
+        0.06,
+        "... 외 15개"
+       ],
+       "... 외 17개"
+      ]
+     },
+     "labels": [],
+     "mdc_epoch": "e7",
+     "median_cd_nm": 32.4,
+     "predicted_skew_matrix": null,
+     "tier": "direct"
+    },
+    "... 외 3개"
+   ],
+   "parameter_profile": {
+    "parameters": [
+     {
+      "median_cd_nm": 32.404,
+      "name": "CD_BOTTOM",
+      "tools": 17
+     }
+    ],
+    "tools": [
+     "ECDX172",
+     "ECDX261",
+     "ECDX350",
+     "... 외 15개"
+    ],
+    "values": [
+     [
+      -0.04
+     ],
+     "... 외 17개"
+    ]
+   },
+   "parameters": [
+    "CD_BOTTOM"
+   ],
+   "production_corroboration": {
+    "detail": [
+     {
+      "overlap": 0.9,
+      "pair": "ECDX261·ECDX614"
+     },
+     "... 외 2개"
+    ],
+    "level": "mid",
+    "note": "TTTM 미반영"
+   },
+   "recipe_id": "ADI/ADI_CD_BIAS_001",
+   "selected_parameters": [],
+   "summary": "R3 장비 그룹 18대 · 점유 셀 4개(직접 3 · 예측 1) 기준 추천입니다.",
+   "tolerance_range": {
+    "max": 0.2,
+    "min": 0.01,
+    "step": 0.005
+   },
+   "tool_slug": "cdsem",
+   "tools": [
+    {
+     "eqp_id": "ECDX172",
+     "eqp_model_cd": "CG6300",
+     "label": "ECDX172"
+    },
+    "... 외 17개"
+   ],
+   "trend": [
+    {
+     "date": "2026-05-18",
+     "eqp_id": "ECDX172",
+     "skew": -0.031
+    },
+    "... 외 251개"
+   ],
+   "window_weeks": 2
+  }
+ },
+ "GET /api/{tool_slug}/pm-planning/fleet": {
+  "url": "/api/cdsem/pm-planning/fleet?fab_name=R3",
+  "sample": {
+   "anchor_date": "2026-05-24",
+   "axes": [
+    "X",
+    "Y"
+   ],
+   "beam_conditions": [
+    "500V",
+    "800V"
+   ],
+   "consensus": [
+    {
+     "axis": "X",
+     "beam": "500V",
+     "consensus": 15.972
+    },
+    "... 외 3개"
+   ],
+   "fab_name": "R3",
+   "fetched_at": "2026-05-24T09:00:00Z",
+   "tool_type": "cd-sem",
+   "tools": [
+    {
+     "cells": [
+      {
+       "axis": "X",
+       "beam": "500V",
+       "current_value": 15.867,
+       "gap": -0.105,
+       "median": 15.972,
+       "skew": -0.133
+      },
+      "... 외 3개"
+     ],
+     "epoch_history": [
+      {
+       "bsm_sharpness_avg": 7.908,
+       "epoch_start": "2025-11-20",
+       "mdc": 1.0041
+      },
+      "... 외 2개"
+     ],
+     "eqp_id": "ECDX172",
+     "gate": {
+      "bsm_in_spec": true,
+      "bsm_noise_avg": 6.798,
+      "bsm_sharpness_avg": 7.969,
+      "cd_in_spec": true,
+      "cd_monitoring_value": 15.955,
+      "cd_spec_lower": 15.54,
+      "cd_spec_upper": 16.54,
+      "mdc_changed": false,
+      "post_pm_at": "",
+      "prev_post_delta": 0.05,
+      "verdict": "up"
+     }
+    },
+    "... 외 17개"
+   ],
+   "window_weeks": 2
+  }
+ },
+ "GET /api/cdsem/device-statistics/r3-device-grp": {
+  "url": "/api/cdsem/device-statistics/r3-device-grp",
+  "sample": [
+   {
+    "ctn_desc": "DRAM T1Y 1T Pool (@Vega t-EV) development lot R000",
+    "den_type": "1T",
+    "fac_id": "R3",
+    "gen_typ": "1ST",
+    "id": "R3-0001",
+    "lake_load_tm": "20260401120000",
+    "lot_cd": "R000",
+    "plan_catg_type": "MODULE",
+    "plan_grade_cd": "P2",
+    "prod_catg_cd": "DRAM",
+    "prod_grp_typ": "HBM2E",
+    "tech_cd": "T1Y"
+   },
+   "... 외 1999개"
+  ]
+ },
+ "GET /api/cdsem/device-statistics/device-desc": {
+  "url": "/api/cdsem/device-statistics/device-desc?fac_id=M11,M14",
+  "sample": [
+   {
+    "chg_tm": "2026-04-01T11:00:00Z",
+    "ctn_desc": "M11 AA Pool (@Vega tev) device description lot 100",
+    "fac_id": "M11",
+    "id": "M11-0001",
+    "lot_cd": "100",
+    "rnd_connector": "RY54",
+    "tech_nm": "AA"
+   },
+   "... 외 799개"
+  ]
+ },
+ "GET /api/cdsem/device-statistics/recipe-statistics": {
+  "url": "/api/cdsem/device-statistics/recipe-statistics?lot_cds=R001,R002",
+  "sample": {
+   "buckets": {
+    "all_rcp_info": [
+     {
+      "chg_tm": "2026-03-30T23:15:16",
+      "ctn_desc": "CLEAN step",
+      "eqp_id": "INSP-07",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "oper_desc": "ISO ETCH CD",
+      "oper_id": "CLEAN-684",
+      "oper_seq": 1,
+      "para_13": 12,
+      "para_13_percent": 24.49,
+      "para_16": 2,
+      "para_16_percent": 4.08,
+      "para_5": 11,
+      "para_5_percent": 22.45,
+      "para_9": 24,
+      "para_9_percent": 48.98,
+      "para_all": 49,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "recipe_id": "GATE/OVERLAY_R001_000",
+      "samp_seq": 3,
+      "skip_yn": "Y"
+     },
+     "... 외 384개"
+    ],
+    "all_summary": [
+     {
+      "avail_recipe": 96,
+      "avail_recipe_percent": 49.74,
+      "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "para_13": 4012,
+      "para_13_percent": 38.17,
+      "para_16": 1041,
+      "para_16_percent": 9.9,
+      "para_5": 2274,
+      "para_5_percent": 21.64,
+      "para_9": 3111,
+      "para_9_percent": 29.6,
+      "para_all": 10510,
+      "para_over_16": 72,
+      "para_over_16_percent": 0.69,
+      "total_recipe": 193
+     },
+     "... 외 1개"
+    ],
+    "mother_normal_rcp_info": [
+     {
+      "chg_tm": "2026-03-30T02:45:28",
+      "ctn_desc": "CMP step",
+      "eqp_id": "INSP-14",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "oper_desc": "M2 ACTIVE TRENCH CLN CD",
+      "oper_id": "CMP-749",
+      "oper_seq": 4,
+      "para_13": 6,
+      "para_13_percent": 31.58,
+      "para_16": 4,
+      "para_16_percent": 21.05,
+      "para_5": 2,
+      "para_5_percent": 10.53,
+      "para_9": 7,
+      "para_9_percent": 36.84,
+      "para_all": 19,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "recipe_id": "CNT/PITCH_MON_R001_003",
+      "samp_seq": 2,
+      "skip_yn": "N"
+     },
+     "... 외 79개"
+    ],
+    "mother_normal_summary": [
+     {
+      "avail_recipe": 37,
+      "avail_recipe_percent": 100.0,
+      "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "para_13": 269,
+      "para_13_percent": 37.62,
+      "para_16": 64,
+      "para_16_percent": 8.95,
+      "para_5": 161,
+      "para_5_percent": 22.52,
+      "para_9": 221,
+      "para_9_percent": 30.91,
+      "para_all": 715,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "total_recipe": 37
+     },
+     "... 외 1개"
+    ],
+    "only_normal_rcp_info": [
+     {
+      "chg_tm": "2026-03-30T02:45:28",
+      "ctn_desc": "CMP step",
+      "eqp_id": "INSP-14",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "oper_desc": "M2 ACTIVE TRENCH CLN CD",
+      "oper_id": "CMP-749",
+      "oper_seq": 4,
+      "para_13": 19,
+      "para_13_percent": 35.19,
+      "para_16": 10,
+      "para_16_percent": 18.52,
+      "para_5": 5,
+      "para_5_percent": 9.26,
+      "para_9": 20,
+      "para_9_percent": 37.04,
+      "para_all": 54,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "recipe_id": "CNT/PITCH_MON_R001_003",
+      "samp_seq": 2,
+      "skip_yn": "N"
+     },
+     "... 외 87개"
+    ],
+    "only_normal_summary": [
+     {
+      "avail_recipe": 40,
+      "avail_recipe_percent": 100.0,
+      "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "para_13": 870,
+      "para_13_percent": 39.24,
+      "para_16": 199,
+      "para_16_percent": 8.98,
+      "para_5": 493,
+      "para_5_percent": 22.24,
+      "para_9": 655,
+      "para_9_percent": 29.54,
+      "para_all": 2217,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "total_recipe": 40
+     },
+     "... 외 1개"
+    ],
+    "only_sample_rcp_info": [
+     {
+      "chg_tm": "2026-03-30T23:01:36",
+      "ctn_desc": "MEAS step",
+      "eqp_id": "CDSEM-03",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "oper_desc": "SNC2 ACTIVE TRENCH CLN CD",
+      "oper_id": "MEAS-377",
+      "oper_seq": 3,
+      "para_13": 25,
+      "para_13_percent": 43.1,
+      "para_16": 1,
+      "para_16_percent": 1.72,
+      "para_5": 12,
+      "para_5_percent": 20.69,
+      "para_9": 20,
+      "para_9_percent": 34.48,
+      "para_all": 58,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "recipe_id": "ADI/CONTACT_CHECK_R001_002_S",
+      "samp_seq": 2,
+      "skip_yn": "Y"
+     },
+     "... 외 93개"
+    ],
+    "only_sample_summary": [
+     {
+      "avail_recipe": 27,
+      "avail_recipe_percent": 49.09,
+      "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+      "fac_id": "R3",
+      "lot_cd": "R001",
+      "para_13": 1137,
+      "para_13_percent": 38.54,
+      "para_16": 288,
+      "para_16_percent": 9.76,
+      "para_5": 626,
+      "para_5_percent": 21.22,
+      "para_9": 899,
+      "para_9_percent": 30.47,
+      "para_all": 2950,
+      "para_over_16": 0,
+      "para_over_16_percent": 0.0,
+      "total_recipe": 55
+     },
+     "... 외 1개"
+    ]
+   },
+   "date": "2026-03-30"
+  }
+ },
+ "GET /api/cdsem/device-statistics/recipe-trend": {
+  "url": "/api/cdsem/device-statistics/recipe-trend?lot_cds=R001",
+  "sample": {
+   "dates": [
+    "2026-02-09",
+    "2026-02-16",
+    "2026-02-23",
+    "... 외 5개"
+   ],
+   "trend": {
+    "2026-02-09": {
+     "all_summary": [
+      {
+       "avail_recipe": 59,
+       "avail_recipe_percent": 50.0,
+       "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+       "fac_id": "R3",
+       "lot_cd": "R001",
+       "para_13": 2387,
+       "para_13_percent": 38.69,
+       "para_16": 587,
+       "para_16_percent": 9.51,
+       "para_5": 1316,
+       "para_5_percent": 21.33,
+       "para_9": 1836,
+       "para_9_percent": 29.76,
+       "para_all": 6170,
+       "para_over_16": 44,
+       "para_over_16_percent": 0.71,
+       "total_recipe": 118
+      }
+     ],
+     "mother_normal_summary": [
+      {
+       "avail_recipe": 22,
+       "avail_recipe_percent": 100.0,
+       "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+       "fac_id": "R3",
+       "lot_cd": "R001",
+       "para_13": 166,
+       "para_13_percent": 38.6,
+       "para_16": 40,
+       "para_16_percent": 9.3,
+       "para_5": 91,
+       "para_5_percent": 21.16,
+       "para_9": 133,
+       "para_9_percent": 30.93,
+       "para_all": 430,
+       "para_over_16": 0,
+       "para_over_16_percent": 0.0,
+       "total_recipe": 22
+      }
+     ],
+     "only_normal_summary": [
+      {
+       "avail_recipe": 24,
+       "avail_recipe_percent": 100.0,
+       "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+       "fac_id": "R3",
+       "lot_cd": "R001",
+       "para_13": 556,
+       "para_13_percent": 41.25,
+       "para_16": 122,
+       "para_16_percent": 9.05,
+       "para_5": 274,
+       "para_5_percent": 20.33,
+       "para_9": 396,
+       "para_9_percent": 29.38,
+       "para_all": 1348,
+       "para_over_16": 0,
+       "para_over_16_percent": 0.0,
+       "total_recipe": 24
+      }
+     ],
+     "only_sample_summary": [
+      {
+       "avail_recipe": 20,
+       "avail_recipe_percent": 48.78,
+       "ctn_desc": "[tEV / NAND] T1Z tEV Cell&PEri",
+       "fac_id": "R3",
+       "lot_cd": "R001",
+       "para_13": 784,
+       "para_13_percent": 36.45,
+       "para_16": 209,
+       "para_16_percent": 9.72,
+       "para_5": 471,
+       "para_5_percent": 21.9,
+       "para_9": 687,
+       "para_9_percent": 31.94,
+       "para_all": 2151,
+       "para_over_16": 0,
+       "para_over_16_percent": 0.0,
+       "total_recipe": 41
+      }
+     ]
+    },
+    "...": "같은 모양으로 외 7개"
+   }
+  }
+ },
+ "GET /api/cdsem/device-statistics/recipe-params": {
+  "url": "/api/cdsem/device-statistics/recipe-params?lot_cds=R001",
+  "sample": [
+   {
+    "ctn_desc": "CLEAN step",
+    "fac_id": "R3",
+    "family": "Core",
+    "lot_cd": "R001",
+    "memory_class_auto": "NAND",
+    "parameters": [
+     {
+      "mother": false,
+      "name": "WAFER_CD",
+      "point_count": 12,
+      "region": 1
+     },
+     "... 외 9개"
+    ],
+    "phase": "tEV",
+    "prod_catg_cd": "Tech",
+    "recipe_class": "Main",
+    "recipe_id": "GATE/OVERLAY_R001_000"
+   },
+   "... 외 184개"
+  ]
+ },
+ "GET /api/cdsem/device-statistics/rules": {
+  "url": "/api/cdsem/device-statistics/rules?fac_id=R3",
+  "sample": {
+   "cells": [
+    {
+     "caps": {
+      "EDGE": 10,
+      "EDGE_EX": 0,
+      "LEVEL": 4,
+      "WAFER": 13,
+      "_other": 9
+     },
+     "id": "r3-core-early-dram",
+     "name_overrides": [
+      {
+       "cap": 13,
+       "match": "contains",
+       "patterns": [
+        "DSPT",
+        "WF",
+        "WAFER"
+       ]
+      }
+     ],
+     "selector": {
+      "fac_id": "R3",
+      "family": "Core",
+      "memory_class": "DRAM",
+      "phase_in": [
+       "EV",
+       "tEV",
+       "DTV",
+       "... 외 1개"
+      ],
+      "recipe_class": "Main"
+     }
+    },
+    "... 외 13개"
+   ],
+   "edited_at": "2026-05-20T10:00:00Z",
+   "edited_by": "seed",
+   "fac_id": "R3",
+   "thresholds": {
+    "red_at": 0.2,
+    "yellow_at": 0.1
+   },
+   "version": 1
+  }
+ },
+ "GET /api/cdsem/device-statistics/meas-activity": {
+  "url": "/api/cdsem/device-statistics/meas-activity?fac_id=R3",
+  "sample": [
+   {
+    "lot_cd": "R0TH",
+    "meas_count": 4988
+   },
+   "... 외 1999개"
+  ]
+ },
+ "GET /api/{tool_slug}/device-statistics/steps": {
+  "url": "/api/hvsem/device-statistics/steps",
+  "sample": [
+   {
+    "chg_tm": "",
+    "eqp_id": "PCD229",
+    "fab_name": "M10A",
+    "in_catalog": true,
+    "lot_cd": "000M",
+    "normal": false,
+    "oper_desc": "RDL CMP",
+    "oper_id": "STRIP-290",
+    "oper_seq": null,
+    "prod_id": "",
+    "recipe_id": "CNT/PITCH_MON_000M_000",
+    "samp_seq": null,
+    "sample": false,
+    "skip_yn": "",
+    "tool_type": "hv-sem"
+   },
+   "... 외 4144개"
+  ]
+ },
+ "GET /api/{tool_slug}/device-statistics/params": {
+  "url": "/api/hvsem/device-statistics/params?recipe_id=CNT/PITCH_MON_000M_000",
+  "sample": [
+   {
+    "fab_name": "M10A",
+    "mother": true,
+    "param_name": "CD_WF",
+    "param_seq": 1,
+    "param_type": "WAFER",
+    "point_count": 10,
+    "recipe_id": "CNT/PITCH_MON_000M_000",
+    "region": 1,
+    "source_ref": "v13",
+    "source_tm": "2026-02-04T20:00:00",
+    "tool_type": "hv-sem"
+   },
+   "... 외 19개"
+  ]
+ },
+ "GET /api/{tool_slug}/device-statistics/recipe-status": {
+  "url": "/api/hvsem/device-statistics/recipe-status",
+  "sample": [
+   {
+    "fabs": [],
+    "note": "",
+    "recipe_id": "ACI/CD_BIAS_106Y_055",
+    "source_kind": "idp",
+    "source_ref": "",
+    "source_tm": "",
+    "status": "not_found",
+    "tool_type": "hv-sem"
+   },
+   "... 외 1781개"
+  ]
+ },
+ "GET /api/{tool_slug}/device-statistics/activity": {
+  "url": "/api/hvsem/device-statistics/activity",
+  "sample": [
+   {
+    "as_of": "2026-04-01T21:00:00",
+    "fac_id": "M10",
+    "in_catalog": true,
+    "lot_cd": "000X",
+    "meas_count": 3360,
+    "tool_type": "hv-sem",
+    "window_days": 90
+   },
+   "... 외 107개"
+  ]
+ },
+ "GET /api/account/api-tokens": {
+  "url": "/api/account/api-tokens",
+  "sample": {
+   "tokens": [
+    {
+     "created_at": "2026-12-27T22:44:07+00:00",
+     "id": "b7601fad310a",
+     "label": "api-samples",
+     "last_used_at": "2026-12-27T22:44:07+00:00"
+    },
+    "... 외 2개"
+   ]
+  }
+ },
+ "GET /api/activity/summary": {
+  "url": "/api/activity/summary",
+  "sample": {
+   "dau": 5,
+   "generated_at": "2026-12-27T22:44:09Z",
+   "mau": 9,
+   "top_features_30d": [
+    {
+     "count": 102,
+     "feature": "recipe_search"
+    },
+    "... 외 9개"
+   ],
+   "top_features_7d": [
+    {
+     "count": 29,
+     "feature": "recipe_search"
+    },
+    "... 외 9개"
+   ],
+   "wau": 8
+  }
+ }
+}

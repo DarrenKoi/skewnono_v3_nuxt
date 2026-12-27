@@ -7,6 +7,11 @@
 
 export const BASE_URL = 'http://skewnono.skhynix.com/api'
 
+// Every endpoint here is callable with an API token. What is left out, and why, is
+// the `_NOT_DOCUMENTED` table of tests/test_api_catalog.py, which also fails when a new
+// route is in neither place. After editing an endpoint or its example, run
+// `python -m scripts.verify.capture_api_samples`.
+//
 // No DELETE: the one deletable resource is an API token, and revoking one is
 // browser-only by policy (`api_tokens/routes.py` rejects token-authenticated
 // callers). Users come to Settings → API Tokens for it.
@@ -36,10 +41,11 @@ export type ApiEndpoint = {
   summary: string
   args: ApiArg[]
   response: string
-  // No session-only variant: the catalog documents what a script can call.
-  // Browser-only surfaces (token 발급/폐기) are explained in `authNotes` and
-  // `tokenSteps` instead, where the reader is being told to open Settings.
-  auth: '토큰 가능' | '관리자'
+  // Facts a reader cannot see in the field names and gets wrong without: units,
+  // what a null means, which count is capped.
+  notes?: string[]
+  // Every example runs against the home mock (tests/test_api_catalog.py) and its
+  // answer is the sample shown on the page, so use values the mock knows.
   example: ApiExample
 }
 
@@ -63,8 +69,8 @@ export type ApiGroup = {
 
 export const tokenSteps = [
   {
-    title: 'Settings에서 API Tokens 열기',
-    detail: '우측 상단 설정 버튼으로 이동한 뒤 API Tokens 섹션에서 New token을 누릅니다.'
+    title: '세팅에서 API Tokens 열기',
+    detail: 'App 정보 메뉴의 세팅으로 이동한 뒤 API Tokens에서 New token을 누릅니다.'
   },
   {
     title: '토큰 이름 입력',
@@ -81,19 +87,32 @@ export const tokenSteps = [
 ]
 
 export const authNotes = [
-  '토큰은 계정과 같은 읽기 권한을 가집니다. 유출되면 Settings의 API Tokens에서 즉시 Revoke 하십시오.',
+  '토큰은 계정과 같은 읽기 권한을 가집니다. 단, 관리자 화면의 데이터와 장비 파일(FTP)은 토큰으로 열리지 않습니다. 유출되면 세팅의 API Tokens에서 즉시 Revoke 하십시오.',
+  '토큰을 코드나 LLM 대화창에 직접 적지 마십시오. 환경 변수 SKEWNONO_TOKEN에 넣고 코드에서는 os.environ["SKEWNONO_TOKEN"]으로 읽습니다.',
   'API는 사용자당 5초에 50회로 rate limit이 걸려 있습니다. 배치 스크립트에서 반복 호출할 때는 호출 사이에 간격을 두십시오. 한도를 넘으면 429가 오고, Retry-After 헤더에 적힌 초만큼 기다린 뒤 다시 보내면 됩니다. 이미지와 AFM처럼 한 화면이 많은 요청을 보내는 일부 경로는 이 한도에서 빠져 있습니다.',
   '토큰 인증 요청은 사용자 활동 점수에는 반영되지 않지만, 운영 로그에는 api_token_id와 함께 남습니다.',
-  '토큰 발급과 폐기는 사람 세션 전용이라 API로는 할 수 없습니다. 새 토큰을 만들거나 쓰던 토큰을 없앨 때는 Settings의 API Tokens 화면으로 직접 오십시오.'
+  '토큰 발급과 폐기는 사람 세션 전용이라 API로는 할 수 없습니다. 새 토큰을 만들거나 쓰던 토큰을 없앨 때는 세팅의 API Tokens를 직접 여십시오.'
 ]
+
+export const SETUP_CODE = `import os
+
+import requests
+
+BASE_URL = "${BASE_URL}"
+HEADERS = {"Authorization": f"Bearer {os.environ['SKEWNONO_TOKEN']}"}`
 
 export const examples = [
   {
+    title: 'Windows — 토큰을 환경 변수에 저장 (한 번만, 저장한 뒤 창을 새로 여십시오)',
+    code: 'setx SKEWNONO_TOKEN "skn_your_token"'
+  },
+  {
+    title: 'Mac, Linux — 토큰을 환경 변수에 저장 (지금 연 창에만 적용됩니다)',
+    code: 'export SKEWNONO_TOKEN="skn_your_token"'
+  },
+  {
     title: 'Python — 공통 준비 코드',
-    code: `import requests
-
-BASE_URL = "${BASE_URL}"
-HEADERS = {"Authorization": "Bearer skn_your_token"}`
+    code: SETUP_CODE
   },
   {
     title: 'Python — 데이터 조회',
@@ -116,7 +135,6 @@ print(df.head())`
   {
     title: 'curl',
     code: `BASE_URL="${BASE_URL}"
-SKEWNONO_TOKEN="skn_your_token"
 
 curl -H "Authorization: Bearer $SKEWNONO_TOKEN" \\
   "$BASE_URL/sem-list"`
@@ -156,55 +174,138 @@ const FAB_NAME_ARG: ApiArg = {
   note: '쉼표로 여러 fab 지정 (예: M16A,R3). 생략하면 전체 fab'
 }
 
+const ONE_FAB_NOTE = 'fab 하나 (예: R3). 쉼표로 여러 개를 주면 400'
+
+const ONE_FAB_ARG: ApiArg = { name: 'fab_name', kind: 'query', required: false, note: ONE_FAB_NOTE }
+
+// The same recipe name is a different recipe in each fab, and the name without its
+// class half finds nothing.
+const RECIPE_NAME_ARG: ApiArg = {
+  name: 'recipe_name',
+  kind: 'query',
+  required: true,
+  note: 'class까지 붙은 전체 이름 (예: ADI/ADI_CD_BIAS_001). recipes 응답의 recipe_name, 측정 이력의 full_name과 같은 값'
+}
+
+const RECIPE_FAB_ARG: ApiArg = {
+  name: 'fab_name',
+  kind: 'query',
+  required: false,
+  note: `${ONE_FAB_NOTE}. 같은 이름이라도 fab마다 내용이 다른 recipe이므로 지정하십시오`
+}
+
+const AMAT_SLUG_ARG: ApiArg = {
+  name: 'tool_slug',
+  kind: 'path',
+  required: true,
+  note: 'veritysem 또는 provision'
+}
+
+const FAMILY_SLUG_ARG: ApiArg = {
+  name: 'tool_slug',
+  kind: 'path',
+  required: true,
+  note: 'hvsem, veritysem, provision 중 하나. CD-SEM은 /api/cdsem/device-statistics/* 를 사용'
+}
+
+const WINDOW_WEEKS_ARG: ApiArg = {
+  name: 'window_weeks',
+  kind: 'query',
+  required: false,
+  note: '몇 주치 측정을 모을지. 1, 2, 3, 4 중 하나이고 기본은 2. 그 외 값은 400'
+}
+
+const FAB_REQUIRED_ARG: ApiArg = { name: 'fab_name', kind: 'query', required: true, note: ONE_FAB_NOTE }
+
 const PERIOD_ARGS: ApiArg[] = [
-  { name: 'start_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 기본 조회 기간' },
-  { name: 'end_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 오늘' }
+  { name: 'start_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 수집 기준일의 14일 전' },
+  { name: 'end_date', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 포함. 생략 시 수집 기준일(데이터가 있는 마지막 날)' }
 ]
 
 const LOT_CD_ARG: ApiArg = {
   name: 'lot_cd',
   kind: 'query',
   required: false,
-  note: 'lot 코드로 필터'
+  note: '제품을 뜻하는 lot 코드(lot_cd) 하나. 개별 Lot 번호인 lot_id가 아닙니다. 값은 같은 그룹의 devices 응답에서 얻습니다'
 }
 
 const LIMIT_ARG: ApiArg = {
   name: 'limit',
   kind: 'query',
   required: false,
-  note: '반환 row 수 제한'
+  note: '반환 row 수 제한. 생략하거나 0이면 제한 없이 전부'
 }
+
+const MSR_PAYLOAD_NOTES = [
+  '측정값은 rows[].cd_value이고 parameters에는 count, mean, std, min, max가 미리 계산되어 있습니다. 요약만 필요하면 parameters만 쓰십시오.',
+  'cd_value가 null인 row는 측정값이 없는 점입니다. 0으로 바꾸지 말고 빼십시오.',
+  'parameter 이름이 빈 문자열인 것은 본 측정 전의 준비 측정입니다. 통계에서 빼십시오. count가 1일 때의 std 0은 "안정적"이라는 뜻이 아닙니다.',
+  'MSR 한 건이 수백 KB입니다. 응답을 통째로 화면에 출력하거나 LLM 대화에 붙여 넣지 마십시오.'
+]
+
+const LOT_CDS_NOTE = '쉼표로 lot_cd 여러 개 (예: R001,R002). 생략하면 전체 제품이라 응답이 매우 큽니다'
 
 const EQP_ID_ARG: ApiArg = {
   name: 'eqp_id',
   kind: 'query',
   required: false,
-  note: '쉼표로 여러 장비 지정 (예: ECXDX123,ECDX456). 최대 5개, 초과분은 잘림'
+  note: '쉼표로 여러 장비 지정 (예: ECDX172,ECDX350). 최대 5개이고 넘는 것은 오류 없이 잘리므로 응답의 eqp_ids를 확인하십시오'
 }
 
 export const apiGroups: ApiGroup[] = [
   {
     name: '공통',
-    description: '서비스 상태, 공지, SEM 장비 기준 목록입니다.',
+    description: '토큰 확인, 장비 기준 목록, 서비스 상태입니다. 다른 endpoint에 넣을 장비 ID(eqp_id)와 fab 이름(fab_name)은 여기 sem-list에서 얻습니다.',
     icon: 'i-lucide-server',
     endpoints: [
+      {
+        method: 'GET',
+        path: '/api/me',
+        summary: '토큰의 주인이 누구인지 반환합니다. 토큰이 제대로 동작하는지 처음 확인할 때 쓰십시오.',
+        args: [],
+        response: '{ user_id, identity_source, is_admin, member, verified }',
+        notes: ['identity_source가 token이면 토큰으로 인증된 것입니다. 토큰이 틀리면 401 invalid_token이 옵니다.'],
+        example: { path: '/me' }
+      },
       {
         method: 'GET',
         path: '/api/health/services',
         summary: 'OpenSearch, Redis, MinIO 같은 백엔드 의존 서비스 상태를 반환합니다.',
         args: [],
         response: 'ServicesHealthResponse',
-        auth: '토큰 가능',
         example: { path: '/health/services' }
       },
       {
         method: 'GET',
+        path: '/api/health/data-mode',
+        summary: '기능 하나가 지금 실제 사내 데이터를 주는지, 개발용 mock 데이터를 주는지 알려 줍니다. 보고서를 만들기 전에 확인하면 좋습니다.',
+        args: [
+          { name: 'feature', kind: 'query', required: true, note: '기능 이름 (예: sem_list, meas_hist, msr_file, storage, recipe_tat, fail_issue, afm). 없는 이름은 404' }
+        ],
+        response: '{ feature, provider } — provider가 office이면 실제 데이터, mock이면 지어낸 데이터',
+        example: { path: '/health/data-mode', query: { feature: 'meas_hist' } }
+      },
+      {
+        method: 'GET',
         path: '/api/sem-list',
-        summary: 'E-Beam 장비 목록과 fab, model, vendor, IP, online/offline 기준 필드를 반환합니다.',
+        summary: 'E-Beam 장비 전체 목록입니다. CD-SEM, HV-SEM, VeritySEM, Provision이 모두 들어 있고 장비마다 fab, model, vendor, IP, 접속 상태를 담습니다.',
         args: [],
         response: 'SemListRow[]',
-        auth: '토큰 가능',
+        notes: [
+          'fab_name(M16A, R3)이 세부 fab이고 fac_id(M16, R3)는 그 상위 묶음입니다. 다른 endpoint의 fab_name에는 fab_name 값을 넣으십시오.',
+          '장비군은 eqp_model_cd 앞부분으로 구분합니다. CG·GT는 CD-SEM, TP는 HV-SEM, VERITY는 VeritySEM, PROVISION은 Provision입니다. eqp_id로는 구분할 수 없습니다.',
+          'available은 접속 여부(On, Off)입니다. updt_dt는 갱신 시각이 아니라 장비가 fab에 처음 들어온 시각입니다.'
+        ],
         example: { path: '/sem-list' }
+      },
+      {
+        method: 'GET',
+        path: '/api/sem-list/pending',
+        summary: '장비 대장에는 있지만 방화벽이 아직 열리지 않아 스큐노노가 접속하지 못하는 장비 목록입니다.',
+        args: [],
+        response: 'PendingToolRow[]',
+        notes: ['고장이 아니라 새로 설치된 장비의 정상적인 초기 상태입니다. 여기 있는 장비는 sem-list에 나오지 않습니다.'],
+        example: { path: '/sem-list/pending' }
       },
       {
         method: 'GET',
@@ -212,55 +313,93 @@ export const apiGroups: ApiGroup[] = [
         summary: '홈 화면 공지 목록을 반환합니다.',
         args: [],
         response: 'Announcement[]',
-        auth: '토큰 가능',
         example: { path: '/announcements' }
       }
     ]
   },
   {
     name: 'E-Beam Storage / Hardware',
-    description: 'CD-SEM/HV-SEM 장비 상태, storage, hardware 보조 서비스 데이터입니다.',
+    description: '장비의 저장 공간, 실시간 알람, hardware 점검 데이터입니다.',
     icon: 'i-lucide-hard-drive',
     endpoints: [
       {
         method: 'GET',
         path: '/api/{tool_slug}/storage',
-        summary: 'tool_slug가 cdsem 또는 hvsem일 때 storage 현황 row를 반환합니다.',
+        summary: '장비별 저장 공간 사용량과 recipe 개수를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG],
         response: 'StorageRow[]',
-        auth: '토큰 가능',
+        notes: ['total, used, avail, percent는 단위가 붙은 문자열입니다. 수집에 실패한 장비는 빈 문자열이므로 숫자로 바꾸기 전에 걸러 내십시오.'],
         example: { path: '/cdsem/storage', query: { fab_name: 'M16A,R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/ppid-unavailable',
-        summary: 'PPID(레시피) 접근 불가 장비 목록을 반환합니다. (sem_list와 IP 매칭)',
+        summary: 'PPID(recipe) 목록을 읽지 못한 장비와 며칠째인지를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG],
         response: 'PpidUnavailableSnapshot',
-        auth: '토큰 가능',
         example: { path: '/hvsem/ppid-unavailable' }
       },
       {
         method: 'GET',
+        path: '/api/{tool_slug}/live-alarm',
+        summary: '최근 20분 동안 발생한 align fail과 measurement fail 알람을 반환합니다.',
+        args: [
+          TOOL_SLUG_ARG,
+          { name: 'fab_name', kind: 'query', required: true, note: '쉼표로 여러 fab 지정 (예: M16A,R3). 생략하면 400' }
+        ],
+        response: 'LiveAlarmPayload — 알람은 events 배열',
+        notes: [
+          '지난 알람을 조회하는 endpoint가 아닙니다. 20분이 지난 알람은 사라지므로 기록이 필요하면 주기적으로 호출해 직접 저장하십시오. id가 같으면 같은 알람입니다.',
+          '서버가 결과를 20초 동안 재사용하므로 그보다 자주 호출해도 새 알람은 오지 않습니다. 30초에서 60초 간격이면 충분합니다.',
+          'feed_status가 live가 아니면 알람이 0건이어도 "알람 없음"이 아닙니다. stale은 갱신이 멈춘 상태, not_configured는 연결되지 않은 fab입니다.',
+          'kind는 align(정렬 실패) 또는 meas(측정 실패)이고, 정확한 원인은 alid와 alarm_name에 있습니다.'
+        ],
+        example: { path: '/cdsem/live-alarm', query: { fab_name: 'R3' } }
+      },
+      {
+        method: 'GET',
         path: '/api/{tool_slug}/hardware/{eqp_id}/{service}',
-        summary: 'BSM, FDC, BM/PM 같은 hardware 보조 서비스 payload를 반환합니다.',
+        summary: 'CD-SEM/HV-SEM 장비 하나의 BSM, FDC, BM/PM 같은 hardware 점검 데이터를 반환합니다.',
         args: [
           TOOL_SLUG_ARG,
           { name: 'eqp_id', kind: 'path', required: true, note: '장비 ID (sem-list의 eqp_id)' },
-          { name: 'service', kind: 'path', required: true, note: 'bsm, reso-center, fdc, mdc, sce, bm-pm, sharpness 중 하나' },
-          FAB_NAME_ARG,
-          { name: 'start', kind: 'query', required: false, note: 'ISO-8601 시각. 생략 시 기본 조회 기간' },
-          { name: 'end', kind: 'query', required: false, note: 'ISO-8601 시각. 생략 시 현재 시각' }
+          { name: 'service', kind: 'path', required: true, note: 'bsm, reso-center, fdc, fdc-fleet(fab 전체 장비의 FDC 요약), mdc, sce, bm-pm, sharpness 중 하나' },
+          ONE_FAB_ARG,
+          { name: 'start', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 end의 30일 전' },
+          { name: 'end', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 현재 시각' }
         ],
-        response: 'HardwareServicePayload',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/hardware/EQP01/bsm', query: { fab_name: 'M11' } }
+        response: 'HardwarePayload — 시계열 원본은 docs 배열, mdc와 sce의 설정값은 settings, bm-pm 이력은 tables',
+        notes: [
+          'docs에 담기는 필드는 service마다 다릅니다. 처음 한 번은 기간을 짧게 잡아 실제 필드를 확인하십시오.',
+          'fdc는 30일이면 만 건이 넘습니다. start와 end로 기간을 나눠 받으십시오.'
+        ],
+        example: { path: '/cdsem/hardware/ECDX172/bsm', query: { fab_name: 'R3' }, timeout: 30 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/hardware/{eqp_id}/hw-monitor',
+        summary: 'VeritySEM과 Provision 장비 하나의 H/W 모니터 추세를 반환합니다. 10분 간격이고 한 번에 항목 하나씩 받습니다.',
+        args: [
+          AMAT_SLUG_ARG,
+          { name: 'eqp_id', kind: 'path', required: true, note: '장비 ID (sem-list의 eqp_id)' },
+          { name: 'family', kind: 'query', required: false, note: '항목 묶음. 응답 families의 family 값. 생략하면 첫 번째 묶음' },
+          { name: 'param', kind: 'query', required: false, note: '항목 이름. 응답 families[].params[].name 값. 생략하면 첫 번째 항목' },
+          { name: 'start', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 end의 7일 전. 기간이 31일을 넘으면 400' },
+          { name: 'end', kind: 'query', required: false, note: 'ISO-8601 시각 (KST). 생략 시 현재 시각' }
+        ],
+        response: 'HwMonitorPayload — families에 볼 수 있는 항목, points에 고른 항목의 시계열',
+        notes: [
+          '먼저 family와 param 없이 호출해 families를 확인한 뒤 원하는 항목을 지정하십시오.',
+          '없는 family나 param을 주면 오류 없이 첫 번째 항목이 옵니다. 응답의 family와 param이 요청과 같은지 확인하십시오.',
+          'kind가 numeric인 항목은 avg, min, max를, state인 항목은 last와 changes를 봅니다.'
+        ],
+        example: { path: '/veritysem/hardware/MCD158/hw-monitor' }
       }
     ]
   },
   {
     name: 'Recipe Search',
-    description: 'recipe catalog, open recipe, lateral recipe, measurement history 데이터입니다.',
+    description: 'CD-SEM/HV-SEM recipe의 목록, 내용, 장비별 보유 현황입니다. recipe 이름은 ADI/ADI_CD_BIAS_001처럼 class까지 붙은 전체 이름을 쓰고, 같은 이름이라도 fab마다 내용이 다르므로 fab_name을 함께 넣으십시오.',
     icon: 'i-lucide-search-code',
     endpoints: [
       {
@@ -268,22 +407,22 @@ export const apiGroups: ApiGroup[] = [
         path: '/api/{tool_slug}/recipe-search/recipes',
         summary: 'CD-SEM/HV-SEM recipe 목록을 fab 기준으로 조회합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG],
-        response: 'RecipeCatalogRow[]',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-search/recipes', query: { fab_name: 'M11' } }
+        response: '{ tool_type, fab_names, total, rows: { recipe_name, fab_name }[] }',
+        notes: ['fab 하나에 수만 건이라 응답이 몇 MB입니다. 서버에 이름 검색 기능은 없으니 한 번 받아 저장해 두고 그 안에서 찾으십시오.'],
+        example: { path: '/cdsem/recipe-search/recipes', query: { fab_name: 'R3' }, timeout: 60 }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-search/recipe-detail',
-        summary: 'recipe_name에 해당하는 open recipe 상세 데이터를 반환합니다.',
+        summary: 'recipe 하나의 내용을 통째로 반환합니다. parameter 목록이나 측정 위치만 필요하면 아래의 더 가벼운 endpoint를 쓰십시오.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름' },
-          FAB_NAME_ARG
+          RECIPE_NAME_ARG,
+          RECIPE_FAB_ARG
         ],
-        response: 'RecipeOpenPayload',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-search/recipe-detail', query: { recipe_name: 'RCP_001' } }
+        response: 'RecipeDetailResponse — wafer_mp_info(측정 위치), wafer_align_info(align point), idp_image_info(parameter), locator(장비 안의 위치)',
+        notes: ['recipe 이름이나 fab이 틀렸거나 한 번도 측정된 적이 없는 recipe는 404가 아니라 502(No .idp location)로 답합니다. 서버 장애가 아니므로 재시도하지 말고 이름과 fab을 확인하십시오. parameters, measurement-points, param-info도 같습니다.'],
+        example: { path: '/cdsem/recipe-search/recipe-detail', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
         method: 'GET',
@@ -291,12 +430,11 @@ export const apiGroups: ApiGroup[] = [
         summary: 'recipe의 parameter(idp_image_info) row 목록과 row·parameter 개수를 반환합니다. 장비에 접속하지 않으므로 가볍게 반복 호출할 수 있습니다.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름' },
-          FAB_NAME_ARG
+          RECIPE_NAME_ARG,
+          RECIPE_FAB_ARG
         ],
         response: 'ParameterListResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-search/parameters', query: { recipe_name: 'RCP_001' } }
+        example: { path: '/cdsem/recipe-search/parameters', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
         method: 'GET',
@@ -304,15 +442,14 @@ export const apiGroups: ApiGroup[] = [
         summary: '해당 parameter의 측정 위치(wafer_mp_info) row만 필터링해 반환합니다. 장비에 접속하지 않습니다.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름' },
+          RECIPE_NAME_ARG,
           { name: 'parameter', kind: 'query', required: true, note: 'parameters 응답의 Parameter 값' },
-          FAB_NAME_ARG
+          RECIPE_FAB_ARG
         ],
         response: 'MeasurementPointsResponse',
-        auth: '토큰 가능',
         example: {
           path: '/cdsem/recipe-search/measurement-points',
-          query: { recipe_name: 'RCP_001', parameter: 'Para_13' }
+          query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3', parameter: 'Para_18' }
         }
       },
       {
@@ -321,12 +458,11 @@ export const apiGroups: ApiGroup[] = [
         summary: 'recipe의 parameter row 전체와 측정 위치(wafer_mp_info) 전체를 한 번에 반환합니다. 장비가 아니라 IDP 버전 index(cdsem_idp_ver / hvsem_idp_ver)의 최신 버전을 읽으므로 장비 접속 없이 recipe 단위로 반복 호출할 수 있습니다. version과 modified가 어느 버전인지 알려 줍니다.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름 (index에 없으면 404)' },
+          RECIPE_NAME_ARG,
           { name: 'fab_name', kind: 'query', required: false, note: 'fab 이름 하나 (예: R3). 생략하면 fab에 관계없이 가장 높은 버전' }
         ],
         response: 'RecipeLocationsResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-search/measurement-locations', query: { recipe_name: 'RCP_001', fab_name: 'R3' } }
+        example: { path: '/cdsem/recipe-search/measurement-locations', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
         method: 'GET',
@@ -334,7 +470,7 @@ export const apiGroups: ApiGroup[] = [
         summary: 'parameter의 AMP, AF/PR, 이미지별 빔 조건을 반환합니다. 같은 parameter가 여러 row에 걸쳐 있으면 occurrences 배열로 모두 내려갑니다(200건 상한, 초과 시 truncated=true와 total_occurrences로 알려 줍니다). 장비 FTP를 읽으므로 occurrence당 최대 5개 파일을 조회합니다.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름' },
+          RECIPE_NAME_ARG,
           { name: 'parameter', kind: 'query', required: true, note: 'parameters 응답의 Parameter 값' },
           {
             name: 'include',
@@ -342,13 +478,12 @@ export const apiGroups: ApiGroup[] = [
             required: false,
             note: 'amp, af_pr, images 중 쉼표로 지정. 생략하면 전체입니다. 제외한 항목은 장비 파일을 읽지 않으므로 호출이 가벼워집니다'
           },
-          FAB_NAME_ARG
+          RECIPE_FAB_ARG
         ],
         response: 'ParamInfoResponse',
-        auth: '토큰 가능',
         example: {
           path: '/cdsem/recipe-search/param-info',
-          query: { recipe_name: 'RCP_001', parameter: 'Para_13', include: 'amp' }
+          query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3', parameter: 'Para_18', include: 'amp' }
         }
       },
       {
@@ -365,13 +500,12 @@ export const apiGroups: ApiGroup[] = [
           }
         ],
         response: 'ParamDetailResponse[]',
-        auth: '토큰 가능',
         example: {
           path: '/cdsem/recipe-search/param-detail',
           body: {
             items: [{
               locator: { eqp_ip: '10.1.2.3', class_name: 'CLS', idw: 'IDW_A', idp: 'IDP_B' },
-              parameter: 'Para_13',
+              parameter: 'Para_18',
               slots: { img_meas2: 'PRMS0000' }
             }]
           }
@@ -391,11 +525,40 @@ export const apiGroups: ApiGroup[] = [
           }
         ],
         response: 'RegistryCheckResponse',
-        auth: '토큰 가능',
         example: {
           path: '/cdsem/recipe-search/registry-check',
-          body: { recipes: [{ recipe_name: 'ADI/RCP_001', fab_name: 'R3' }] }
+          body: { recipes: [{ recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' }] }
         }
+      },
+      {
+        method: 'POST',
+        path: '/api/{tool_slug}/recipe-search/compare',
+        summary: '여러 recipe의 parameter 설정을 한 번에 받아 비교합니다. 같은 이름의 recipe를 fab끼리 비교할 때도 씁니다.',
+        args: [
+          TOOL_SLUG_ARG,
+          { name: 'recipes', kind: 'body', required: true, note: '[{ recipe_name, fab_name }] — 최대 200건. 이름은 class까지 붙은 전체 이름' }
+        ],
+        response: 'RecipeCompareResponse — recipes[].parameters에 설정값',
+        notes: ['열지 못한 recipe는 요청을 실패시키지 않고 missing에 이유와 함께 담깁니다. 비교하기 전에 missing이 비었는지 확인하십시오.'],
+        example: {
+          path: '/cdsem/recipe-search/compare',
+          body: { recipes: [{ recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' }, { recipe_name: 'DEF/DEF_REVIEW_001', fab_name: 'R3' }] },
+          timeout: 60
+        }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/recipe-search/align-images',
+        summary: 'recipe의 align 기준 이미지(OM, SEM) 목록과 촬영 조건을 반환합니다. 이미지 파일은 응답의 locator와 name을 recipe-image에 넣어 받습니다.',
+        args: [
+          TOOL_SLUG_ARG,
+          RECIPE_NAME_ARG,
+          RECIPE_FAB_ARG,
+          { name: 'eqp_id', kind: 'query', required: false, note: '이 장비가 가진 이미지를 우선 찾습니다' }
+        ],
+        response: 'AlignImagesResponse',
+        notes: ['eqp_id를 지정했는데 from_requested_tool이 false이면 다른 장비의 이미지입니다. 장비마다 recipe 버전이 다를 수 있습니다.'],
+        example: { path: '/cdsem/recipe-search/align-images', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' }, timeout: 60 }
       },
       {
         method: 'GET',
@@ -410,7 +573,7 @@ export const apiGroups: ApiGroup[] = [
           { name: 'p_numbers', kind: 'query', required: true, note: '쉼표로 구분한 P.No 정수 목록 (최대 200개)' }
         ],
         response: 'AlignDetailResponse',
-        auth: '토큰 가능',
+        notes: ['P.No는 recipe-detail 응답의 wafer_align_info에 있습니다.'],
         example: {
           path: '/cdsem/recipe-search/align-detail',
           query: {
@@ -431,7 +594,6 @@ export const apiGroups: ApiGroup[] = [
           { name: 'name', kind: 'query', required: true, note: '이미지 파일명 (최대 256자)' }
         ],
         response: 'image/jpeg',
-        auth: '토큰 가능',
         example: {
           path: '/cdsem/recipe-search/recipe-image',
           query: {
@@ -445,28 +607,28 @@ Path("IMMP0004.jpeg").write_bytes(resp.content)`
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-search/lateral',
-        summary: 'recipe_name에 해당하는 lateral recipe 데이터를 반환합니다.',
+        summary: 'fab 안의 장비마다 이 recipe를 갖고 있는지, 어느 버전인지 반환합니다. 버전이 뒤처진 장비를 찾을 때 씁니다.',
         args: [
           TOOL_SLUG_ARG,
-          { name: 'recipe_name', kind: 'query', required: true, note: '조회할 recipe 이름' },
-          FAB_NAME_ARG
+          RECIPE_NAME_ARG,
+          RECIPE_FAB_ARG
         ],
-        response: 'LateralRecipePayload',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-search/lateral', query: { recipe_name: 'RCP_001' } }
+        response: 'LateralRecipeResponse — rows가 장비 한 대씩',
+        notes: ['recipe_ready가 false이고 recipe_unverified가 true이면 "없다"가 아니라 마지막 점검에서 장비에 접속하지 못해 "확인하지 못했다"는 뜻입니다.'],
+        example: { path: '/cdsem/recipe-search/lateral', query: { recipe_name: 'ADI/ADI_CD_BIAS_001', fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/meas-hist',
         summary: 'tool_type, fab_name, recipe_name 기준 measurement history를 조회합니다.',
         args: [
-          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem 또는 hv-sem' },
-          { name: 'fab_name', kind: 'query', required: false, note: 'fab 이름 하나 (예: M11)' },
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나' },
+          ONE_FAB_ARG,
           { name: 'recipe_name', kind: 'query', required: false, note: 'recipe 이름으로 필터' }
         ],
-        response: 'MeasHistPayload',
-        auth: '토큰 가능',
-        example: { path: '/meas-hist', query: { tool_type: 'cd-sem', fab_name: 'M11' } }
+        response: 'MeasHistResponse',
+        notes: ['페이지를 나누지 않고 최대 10,000건을 한 번에 보냅니다. 스크립트에서는 기간, lot, 장비로 좁히고 나눠 받을 수 있는 /api/meas-hist/search를 쓰십시오.'],
+        example: { path: '/meas-hist', query: { tool_type: 'cd-sem', fab_name: 'R3', recipe_name: 'ADI/ADI_CD_BIAS_001' }, timeout: 30 }
       }
     ]
   },
@@ -496,14 +658,16 @@ Path("IMMP0004.jpeg").write_bytes(resp.content)`
       code: `import io
 import json
 import zipfile
+from datetime import date, timedelta
 
-# 1) 측정 이력 검색 — 조건은 반복해서 여러 값을 줄 수 있습니다 (예: "fab": ["M11", "R3"])
+# 1) 측정 이력 검색 — 조건은 반복해서 여러 값을 줄 수 있습니다 (예: "fab": ["M16A", "R3"])
+today = date.today()
 params = {
     "tool_type": "cd-sem",
-    "fab": "M11",
-    "recipe": "RCP_001",
-    "from": "2026-10-01",
-    "to": "2026-10-22",
+    "fab": "R3",
+    "recipe": "ADI/ADI_CD_BIAS_001",
+    "from": (today - timedelta(days=7)).isoformat(),
+    "to": today.isoformat(),
     "limit": 500,
 }
 rows, offset = [], 0
@@ -550,7 +714,7 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
         summary: '측정 이력을 검색해 MSR 목록을 찾습니다. 스큐보아 검색창이 쓰는 endpoint입니다. fab, model, eq, recipe, lot, msr, q는 여러 번 주면 OR, 서로 다른 조건끼리는 AND로 묶입니다. tool_type, from, to, offset, limit은 한 번만 줄 수 있고 두 번 주면 400입니다. 최신 측정이 먼저 옵니다. 아래 목록에 없는 인자도 400으로 거절합니다 — 인자 이름(lot, eq, fab, recipe)은 응답 row의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)과 다릅니다.',
         args: [
           { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 cd-sem과 hv-sem만 검색합니다 — Provision과 VeritySEM 측정은 tool_type을 지정해야 나옵니다' },
-          { name: 'fab', kind: 'query', required: false, note: 'fab 이름 (예: M11). 반복 가능' },
+          { name: 'fab', kind: 'query', required: false, note: 'fab 이름 (예: M16A, R3). 반복 가능' },
           { name: 'eq', kind: 'query', required: false, note: '장비 ID (sem-list의 eqp_id). 반복 가능' },
           { name: 'model', kind: 'query', required: false, note: '장비 모델 (eqp_model_cd). 반복 가능' },
           { name: 'recipe', kind: 'query', required: false, note: 'recipe 이름의 일부. 이름이 정확히 같은 측정이 먼저 옵니다. 반복 가능' },
@@ -563,15 +727,42 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
           { name: 'limit', kind: 'query', required: false, note: '페이지 크기. 기본 50, 최대 500' }
         ],
         response: '{ total, capped, offset, limit, range, out_of_retention, rows: MeasHistRow[] } — row에 msr, class_name, total_images, eqp_ip, eqp_id, lot_id, recipe_name, timestamp, msr_check 등이 담깁니다',
-        auth: '토큰 가능',
+        notes: [
+          'timestamp, start_time, end_time은 끝에 Z가 붙어 있어도 한국 시각(KST)입니다. 9시간을 더하지 마십시오.',
+          'fail_ratio는 퍼센트입니다. 4.57은 4.57%이고 457%가 아닙니다.',
+          'msr_check가 No인 row는 msr이 빈 문자열이고 원본 파일이 없습니다. 측정 건수에는 넣고, 파일을 받을 때는 빼십시오.',
+          'recipe는 부분 일치라 ADI_CD_BIAS_00을 넣으면 ..._001과 ..._009가 함께 옵니다. recipe 하나만 필요하면 받은 row의 full_name을 정확히 비교하십시오.',
+          'total이 0이면 "측정이 없었다"고 쓰기 전에 range와 out_of_retention을 확인하십시오. out_of_retention이 true이면 보관 기간을 벗어난 조회입니다.'
+        ],
         example: {
           path: '/meas-hist/search',
-          query: { tool_type: 'cd-sem', fab: 'M11', recipe: 'RCP_001', from: '2026-10-01', to: '2026-10-22', limit: '500' },
+          query: { tool_type: 'cd-sem', fab: 'R3', recipe: 'ADI/ADI_CD_BIAS_001', limit: '500' },
           timeout: 30,
           read: `page = resp.json()
 msrs = [row["msr"] for row in page["rows"] if row["msr"]]
 print(page["total"], msrs[:5])`
         }
+      },
+      {
+        method: 'GET',
+        path: '/api/meas-hist/facets',
+        summary: '측정 이력에 실제로 있는 fab, 장비 모델, 장비 ID와 각각의 측정 건수를 반환합니다. search에 넣을 값을 모를 때 먼저 호출하십시오.',
+        args: [
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 cd-sem과 hv-sem' }
+        ],
+        response: 'MeasHistFacetsResponse — anchor는 데이터가 있는 마지막 날, retention_days는 보관 일수',
+        example: { path: '/meas-hist/facets', query: { tool_type: 'cd-sem' }, timeout: 30 }
+      },
+      {
+        method: 'GET',
+        path: '/api/meas-hist/window',
+        summary: '장비 하나가 어떤 시각의 앞뒤 30분 동안 무엇을 측정했는지 반환합니다. 알람이나 hardware 이상이 난 시각의 측정을 찾을 때 씁니다.',
+        args: [
+          { name: 'eqp_id', kind: 'query', required: true, note: '장비 ID (sem-list의 eqp_id)' },
+          { name: 'at', kind: 'query', required: true, note: 'ISO-8601 시각. 오프셋이 없으면 KST로 읽습니다 (예: 2026-05-09T13:13:00)' }
+        ],
+        response: 'MeasHistWindowResponse',
+        example: { path: '/meas-hist/window', query: { eqp_id: 'ECDX729', at: '2026-05-09T13:13:00' }, timeout: 30 }
       },
       {
         method: 'GET',
@@ -582,9 +773,9 @@ print(page["total"], msrs[:5])`
           { name: 'class_name', kind: 'query', required: false, note: '같은 row의 class_name' },
           { name: 'total_images', kind: 'query', required: false, note: '같은 row의 total_images (정수)' }
         ],
-        response: 'MsrFilePayload',
-        auth: '토큰 가능',
-        example: { path: '/msr-file', query: { msr: 'MSR_001' } }
+        response: 'MsrFileResponse — rows가 측정점 하나씩, parameters가 parameter별 통계',
+        notes: MSR_PAYLOAD_NOTES,
+        example: { path: '/msr-file', query: { msr: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729' }, timeout: 30 }
       },
       {
         method: 'POST',
@@ -593,9 +784,13 @@ print(page["total"], msrs[:5])`
         args: [
           { name: 'items', kind: 'body', required: true, note: '[{ msr, class_name?, total_images? }] — /api/meas-hist/search row의 값을 그대로 담습니다. 최대 200건' }
         ],
-        response: '{ results: MsrFilePayload[] }',
-        auth: '토큰 가능',
-        example: { path: '/msr-files', body: { items: [{ msr: 'MSR_001' }, { msr: 'MSR_002' }] } }
+        response: '{ results: MsrFileResponse[] } — /api/msr-file 응답과 같은 모양의 배열',
+        notes: ['없는 MSR은 오류 없이 빠집니다. 요청한 개수와 results 개수를 비교해 빠진 것을 함께 보고하십시오.', ...MSR_PAYLOAD_NOTES],
+        example: {
+          path: '/msr-files',
+          body: { items: [{ msr: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729' }, { msr: '20260507_ADI_CD_BIAS_001_RRGX248547_ECDX614' }] },
+          timeout: 120
+        }
       },
       {
         method: 'GET',
@@ -611,10 +806,9 @@ print(page["total"], msrs[:5])`
           }
         ],
         response: '파일 바이트 (Content-Disposition: attachment)',
-        auth: '토큰 가능',
         example: {
           path: '/msr-file/download',
-          query: { msr: 'MSR_001', kind: 'pkl' },
+          query: { msr: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729', kind: 'pkl' },
           read: `import pickle
 from pathlib import Path
 
@@ -623,7 +817,7 @@ document = pickle.loads(resp.content)
 df = document["df_result_data"]
 
 # 또는 파일로 저장 (kind=raw 도 같은 방식 — 텍스트 인코딩은 확인 전이므로 bytes 그대로 저장)
-Path("MSR_001.pkl").write_bytes(resp.content)`
+Path("measurement.pkl").write_bytes(resp.content)`
         }
       },
       {
@@ -635,10 +829,9 @@ Path("MSR_001.pkl").write_bytes(resp.content)`
           { name: 'kind', kind: 'body', required: true, note: 'raw 또는 pkl — 목록 전체에 같은 kind가 적용됩니다' }
         ],
         response: 'application/zip (원본 파일들 + _skipped.json)',
-        auth: '토큰 가능',
         example: {
           path: '/msr-files/download',
-          body: { msrs: ['MSR_001', 'MSR_002'], kind: 'pkl' },
+          body: { msrs: ['20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729', '20260507_ADI_CD_BIAS_001_RRGX248547_ECDX614'], kind: 'pkl' },
           timeout: 120,
           read: `import io
 import json
@@ -660,16 +853,16 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         path: '/api/msr-images',
         summary: 'MSR의 측정 이미지 파일명 목록을 반환합니다. 사내에서는 장비 FTP 디렉터리를 조회하므로 몇 초 걸릴 수 있습니다.',
         args: [
-          { name: 'eqp_ip', kind: 'query', required: true, note: '/api/msr-file 응답의 eqp_ip' },
-          { name: 'class_name', kind: 'query', required: true, note: '/api/msr-file 응답의 class_name' },
+          { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
+          { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
           { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관' }
         ],
         response: '{ msr, class_name, images: string[], total }',
-        auth: '토큰 가능',
         example: {
           path: '/msr-images',
-          query: { eqp_ip: '10.1.2.3', class_name: 'CLS', msr: 'MSR_001', ext: 'jpg' }
+          query: { eqp_ip: '197.203.243.15', class_name: 'ADI', msr: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729', ext: 'jpg' },
+          timeout: 60
         }
       },
       {
@@ -677,21 +870,20 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         path: '/api/msr-image',
         summary: '측정 이미지 1장을 원본 바이트로 반환합니다. HV-SEM은 한 측정 point에 -U/-T/-M/-L 여러 파일이 있으므로 파일명은 /api/msr-images 목록에서 얻습니다. 측정 조건이 있으면 X-Msr-Cond 헤더(URL 인코딩)로 함께 내려갑니다.',
         args: [
-          { name: 'eqp_ip', kind: 'query', required: true, note: '/api/msr-file 응답의 eqp_ip' },
-          { name: 'class_name', kind: 'query', required: true, note: '/api/msr-file 응답의 class_name' },
+          { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
+          { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
           { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' },
           { name: 'preview', kind: 'query', required: false, note: '1이면 TIFF를 브라우저용 WebP로 변환해 반환. 분석용이면 생략해 원본을 받으십시오' }
         ],
         response: 'image/jpeg | image/tiff | image/webp(Provision)',
-        auth: '토큰 가능',
         example: {
           path: '/msr-image',
-          query: { eqp_ip: '10.1.2.3', class_name: 'CLS', msr: 'MSR_001', name: 'S04_M0004-01MP.jpeg' },
+          query: { eqp_ip: '197.203.243.15', class_name: 'ADI', msr: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729', name: '20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729_shot01.jpeg' },
           timeout: 60,
           read: `from pathlib import Path
 
-Path("S04_M0004-01MP.jpeg").write_bytes(resp.content)`
+Path("shot01.jpeg").write_bytes(resp.content)`
         }
       }
     ]
@@ -707,7 +899,6 @@ Path("S04_M0004-01MP.jpeg").write_bytes(resp.content)`
         summary: 'AFM 장비 목록을 반환합니다. 다른 endpoint의 tool 값에는 name을 씁니다.',
         args: [],
         response: 'AfmToolRow[] — { id, name, label, fab }. 응답 자체가 배열이며 success 봉투가 없습니다',
-        auth: '토큰 가능',
         example: { path: '/afm/tools' }
       },
       {
@@ -716,11 +907,15 @@ Path("S04_M0004-01MP.jpeg").write_bytes(resp.content)`
         summary: '장비 하나의 AFM 측정 목록을 반환합니다. filename, recipe, lot, 측정 시각, 이미지 종류별 파일 목록, 팁 정보가 row 하나에 담깁니다.',
         args: [
           AFM_TOOL_ARG,
-          { name: 'compact', kind: 'query', required: false, note: '1이면 row에서 파일 목록(*_dir_list 7개)을 뺍니다. 응답이 80~91% 작아지므로 파일 목록이 필요 없으면 지정하십시오' }
+          { name: 'compact', kind: 'query', required: false, note: '1이면 row에서 파일 이름 목록 7개(profile, data, tiff, align, tip, capture, raw에 _dir_list가 붙은 필드)를 뺍니다. 응답이 80~91% 작아지므로 파일 목록이 필요 없으면 지정하십시오' }
         ],
         response: '{ success, data: AfmMeasurementRow[], total, tool, message }',
-        auth: '토큰 가능',
-        example: { path: '/afm/files', query: { tool: 'MAP608' } }
+        notes: [
+          '기간으로 거르는 인자가 없습니다. 받은 뒤 formatted_date로 거르십시오.',
+          'last_pick_up_time은 팁의 값입니다. 같은 팁이면 측정마다 같고, 값이 바뀌면 팁을 새로 집은 것입니다.',
+          '측정 시작 시각은 measured_time입니다. time은 파일 이름에 적힌 시각이라 여러 측정이 같은 값을 가질 수 있습니다.'
+        ],
+        example: { path: '/afm/files', query: { tool: 'MAP608', compact: '1' }, timeout: 30 }
       },
       {
         method: 'GET',
@@ -728,7 +923,6 @@ Path("S04_M0004-01MP.jpeg").write_bytes(resp.content)`
         summary: '측정 파일 하나의 상세를 반환합니다 — Info, summary, 측정 row, 그리고 profile 조회에 쓰는 available_points.',
         args: [AFM_FILENAME_ARG, AFM_TOOL_ARG],
         response: '{ success, data: AfmFileDetail, message } — data는 filename, tool, pickle_filename, information, summary, available_points, data. 없으면 404',
-        auth: '토큰 가능',
         example: { path: `/afm/files/${AFM_EXAMPLE_FILE}`, query: { tool: 'MAP608' } }
       },
       {
@@ -742,7 +936,6 @@ Path("S04_M0004-01MP.jpeg").write_bytes(resp.content)`
           { name: 'full', kind: 'query', required: false, note: '1이면 솎아내지 않은 전체 샘플. 그 외 값은 솎아낸 결과' }
         ],
         response: '{ success, data: AfmProfilePoint[] ({ x, y, z }, z는 값이 없는 곳에서 null), meta: AfmProfileMeta ({ x_unit, y_unit, z_unit, data_size, surface_size }), count, total, tool, message }. 단위는 파일마다 다릅니다. 없으면 404',
-        auth: '토큰 가능',
         example: {
           path: `/afm/files/${AFM_EXAMPLE_FILE}/profile/0001_X000_Y000_0001`,
           query: { tool: 'MAP608', full: '1' },
@@ -762,7 +955,6 @@ assert body["count"] == body["total"]  # full=1이면 같습니다`
           AFM_TOOL_ARG
         ],
         response: '{ success, data: { name, url, original_url? }[], count, tool, message }. 이미지가 없으면 404가 아니라 빈 목록',
-        auth: '토큰 가능',
         example: { path: `/afm/files/${AFM_EXAMPLE_FILE}/images/tiff`, query: { tool: 'MAP608' } }
       },
       {
@@ -776,7 +968,6 @@ assert body["count"] == body["total"]  # full=1이면 같습니다`
           AFM_TOOL_ARG
         ],
         response: '이미지 바이트 (image/webp 또는 image/svg+xml). 없으면 404',
-        auth: '토큰 가능',
         example: {
           path: `/afm/files/${AFM_EXAMPLE_FILE}/images/tiff/${AFM_EXAMPLE_FILE.replace('.csv', '')}_0001_X000_Y000_0001_Height.webp`,
           query: { tool: 'MAP608' },
@@ -796,7 +987,6 @@ Path("point_0001_Height.webp").write_bytes(resp.content)`
           AFM_TOOL_ARG
         ],
         response: '원본 파일 바이트 (Content-Disposition: attachment, 파일명은 저장소의 원본 이름). 없으면 404',
-        auth: '토큰 가능',
         example: {
           path: `/afm/files/${AFM_EXAMPLE_FILE}/tiff/${AFM_EXAMPLE_FILE.replace('.csv', '')}_0001_X000_Y000_0001_Height.webp`,
           query: { tool: 'MAP608' },
@@ -819,7 +1009,6 @@ Path(name.replace("#", "_")).write_bytes(resp.content)`
           AFM_TOOL_ARG
         ],
         response: 'application/zip (원본 파일들, 이름은 저장소의 원본 이름)',
-        auth: '토큰 가능',
         example: {
           path: `/afm/files/${AFM_EXAMPLE_FILE}/tiff.zip`,
           query: { tool: 'MAP608', type: 'tiff' },
@@ -842,7 +1031,6 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           AFM_TOOL_ARG
         ],
         response: 'application/zip (표시 이미지들)',
-        auth: '토큰 가능',
         example: {
           path: `/afm/files/${AFM_EXAMPLE_FILE}/images.zip`,
           query: { tool: 'MAP608', type: 'tip' },
@@ -859,52 +1047,51 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
   },
   {
     name: 'Recipe TAT',
-    description: '기간, fab, lot 기준 recipe TAT ranking, summary, trend, device 목록입니다.',
+    description: 'CD-SEM/HV-SEM이 recipe마다, 장비마다 측정에 얼마나 시간을 썼는지입니다. 시간(meastime)은 모두 초 단위입니다. 응답에 돌아오는 fab_names, start_date, end_date로 실제 적용된 조건을 확인하십시오.',
     icon: 'i-lucide-timer',
     endpoints: [
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-tat/ranking',
-        summary: 'recipe TAT ranking row를 반환합니다.',
+        summary: '측정 시간을 많이 쓴 recipe 순위를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG, LIMIT_ARG],
-        response: 'RecipeTatRankingResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-tat/ranking', query: { fab_name: 'M11', limit: '100' } }
+        response: '{ tool_type, fab_names, start_date, end_date, limit, lot_cd, rows: RankingRow[] }',
+        example: { path: '/cdsem/recipe-tat/ranking', query: { fab_name: 'R3', limit: '100' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-tat/summary',
-        summary: 'recipe TAT summary 지표를 반환합니다.',
+        summary: '기간 전체의 측정 시간 합계, 측정 횟수, recipe 수를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG],
-        response: 'RecipeTatSummaryResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-tat/summary', query: { lot_cd: 'LOT001' } }
+        response: 'SummaryPayload',
+        example: { path: '/cdsem/recipe-tat/summary', query: { fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-tat/daily-trend',
-        summary: 'recipe TAT 일자별 trend point를 반환합니다.',
+        summary: '날짜별 측정 시간과 측정 횟수를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG],
-        response: 'RecipeTatTrendResponse',
-        auth: '토큰 가능',
-        example: { path: '/hvsem/recipe-tat/daily-trend', query: { fab_name: 'M14' } }
+        response: '{ tool_type, fab_names, start_date, end_date, lot_cd, points: DailyTrendPoint[] }',
+        example: { path: '/hvsem/recipe-tat/daily-trend', query: { fab_name: 'M14A' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-tat/devices',
-        summary: 'recipe TAT 화면에서 선택할 device 목록을 반환합니다.',
+        summary: '기간 안에 측정된 제품(lot_cd) 목록과 각각의 측정 횟수, 시간을 반환합니다. lot_cd 필터에 넣을 값을 여기서 얻습니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS],
-        response: 'RecipeTatDeviceResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-tat/devices', query: { fab_name: 'M11' } }
+        response: '{ tool_type, fab_names, start_date, end_date, devices: DeviceRow[] }',
+        example: { path: '/cdsem/recipe-tat/devices', query: { fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/recipe-tat/equipments',
-        summary: '장비별 fleet table row와 배지 판정용 fleet 분위수를 반환합니다.',
+        summary: '장비별 측정 시간과, 같은 일을 다른 장비보다 오래 하는지 보여 주는 지수를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS],
-        response: 'RecipeTatEquipmentsResponse',
-        auth: '토큰 가능',
+        response: 'EquipmentsPayload — equipments가 장비 한 대씩, fleet은 비교 기준이 되는 장비 그룹 전체 값',
+        notes: [
+          'tat_index 1.25는 같은 recipe 구성을 25% 더 오래 측정했다는 뜻입니다. 표본이 적으면 null이며 0으로 바꾸면 안 됩니다.',
+          'occupancy는 측정 시간의 합을 기간으로 나눈 값이라 로딩과 대기가 빠져 있습니다. MES 가동률로 쓰지 마십시오.'
+        ],
         example: { path: '/cdsem/recipe-tat/equipments', query: { fab_name: 'R3' } }
       },
       {
@@ -912,153 +1099,319 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
         path: '/api/{tool_slug}/recipe-tat/equipment-compare',
         summary: '선택한 장비(최대 5대)의 trend와 recipe 매트릭스를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, EQP_ID_ARG],
-        response: 'RecipeTatEquipmentCompareResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/recipe-tat/equipment-compare', query: { fab_name: 'R3', eqp_id: 'ECXDX123,ECDX456' } }
+        response: 'EquipmentComparePayload',
+        example: { path: '/cdsem/recipe-tat/equipment-compare', query: { fab_name: 'R3', eqp_id: 'ECDX172,ECDX350' } }
       }
     ]
   },
   {
     name: 'Fail Issue',
-    description: '기간, fab, lot 기준 fail issue summary, trend, ranking, device 목록입니다.',
+    description: 'CD-SEM/HV-SEM의 align fail과 measurement fail 집계입니다. *_fail_rate는 0~1 사이 비율이고 avg_fail_ratio와 meas_fail_threshold는 0~100 퍼센트이니 섞지 마십시오.',
     icon: 'i-lucide-triangle-alert',
     endpoints: [
       {
         method: 'GET',
         path: '/api/{tool_slug}/fail-issue/summary',
-        summary: 'fail issue summary 지표를 반환합니다.',
+        summary: '기간 전체의 align fail, measurement fail 건수와 비율을 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG],
-        response: 'FailIssueSummaryResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/fail-issue/summary', query: { fab_name: 'M11' } }
+        response: 'SummaryPayload',
+        example: { path: '/cdsem/fail-issue/summary', query: { fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/fail-issue/daily-trend',
-        summary: 'fail issue 일자별 trend point를 반환합니다.',
+        summary: '날짜별 fail 건수를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG],
-        response: 'FailIssueTrendResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/fail-issue/daily-trend', query: { lot_cd: 'LOT001' } }
+        response: '{ tool_type, fab_names, start_date, end_date, lot_cd, points: DailyTrendPoint[] }',
+        example: { path: '/cdsem/fail-issue/daily-trend', query: { fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/fail-issue/align-ranking',
-        summary: 'align fail ranking row를 반환합니다.',
+        summary: 'align fail이 많은 recipe 순위를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG, LIMIT_ARG],
-        response: 'FailIssueRankingResponse',
-        auth: '토큰 가능',
+        response: '{ tool_type, fab_names, start_date, end_date, limit, lot_cd, rows: AlignRankingRow[] }',
         example: { path: '/hvsem/fail-issue/align-ranking', query: { limit: '50' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/fail-issue/meas-ranking',
-        summary: 'measurement fail ranking row를 반환합니다.',
+        summary: 'measurement fail이 많은 recipe 순위를 반환합니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, LOT_CD_ARG, LIMIT_ARG],
-        response: 'FailIssueRankingResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/fail-issue/meas-ranking', query: { fab_name: 'M11' } }
+        response: '{ tool_type, fab_names, start_date, end_date, limit, lot_cd, rows: MeasRankingRow[] }',
+        example: { path: '/cdsem/fail-issue/meas-ranking', query: { fab_name: 'R3' } }
       },
       {
         method: 'GET',
         path: '/api/{tool_slug}/fail-issue/devices',
-        summary: 'fail issue 화면에서 선택할 device 목록을 반환합니다.',
+        summary: '기간 안에 측정된 제품(lot_cd) 목록과 fail 건수를 반환합니다. lot_cd 필터에 넣을 값을 여기서 얻습니다.',
         args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS],
-        response: 'FailIssueDeviceResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/fail-issue/devices' }
+        response: '{ tool_type, fab_names, start_date, end_date, devices: DeviceRow[] }',
+        example: { path: '/cdsem/fail-issue/devices', query: { fab_name: 'R3' } }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/fail-issue/equipments',
+        summary: '장비별 fail 건수와, 그 장비의 recipe 구성을 감안했을 때 fail이 많은 편인지 보여 주는 지수를 반환합니다.',
+        args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS],
+        response: 'EquipmentsPayload — equipments가 장비 한 대씩, fleet은 비교 기준이 되는 장비 그룹 전체 값',
+        notes: [
+          'align_index와 meas_index는 실제 fail 건수를 예상 건수(align_expected, meas_expected)로 나눈 값입니다. 1보다 크면 예상보다 많습니다.',
+          '지수가 1보다 커도 *_index_low(95% 하한)가 1 이하이면 우연일 수 있습니다. 하한이 1을 넘는 장비만 "fail이 많다"고 쓰십시오. 표본이 적으면 null입니다.'
+        ],
+        example: { path: '/cdsem/fail-issue/equipments', query: { fab_name: 'R3' } }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/fail-issue/equipment-compare',
+        summary: '선택한 장비(최대 5대)의 날짜별 fail 추이와 recipe별 fail 건수를 나란히 반환합니다.',
+        args: [TOOL_SLUG_ARG, FAB_NAME_ARG, ...PERIOD_ARGS, EQP_ID_ARG],
+        response: 'EquipmentComparePayload',
+        example: { path: '/cdsem/fail-issue/equipment-compare', query: { fab_name: 'R3', eqp_id: 'ECDX172,ECDX350' } }
       }
     ]
   },
   {
-    name: 'CD-SEM Device Statistics',
-    description: 'CD-SEM device 통계와 lot별 recipe statistics/trend 데이터입니다.',
+    name: 'VeritySEM / Provision Recipe',
+    description: 'AMAT 장비(VeritySEM, Provision)의 recipe 목록과 가동 현황입니다. CD-SEM/HV-SEM의 Recipe Search, Recipe TAT에 해당하는 데이터이고 tool_slug는 veritysem 또는 provision입니다. 시각은 모두 KST입니다.',
+    icon: 'i-lucide-layers',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/recipe-usage/recipes',
+        summary: '장비군의 recipe 전체 목록과 누적 사용 횟수, 처음과 마지막 사용 시각을 반환합니다.',
+        args: [AMAT_SLUG_ARG, FAB_NAME_ARG],
+        response: 'CatalogResponse',
+        notes: ['source가 mes이면 사용 이력만 있고 지금 장비에는 파일이 없는 recipe, tool이면 장비에 있지만 사용 이력이 없는 recipe, both이면 둘 다 있는 recipe입니다.'],
+        example: { path: '/veritysem/recipe-usage/recipes', query: { fab_name: 'R3' }, timeout: 30 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/recipe-usage/recipe',
+        summary: 'recipe 하나를 어느 장비가 갖고 있고 얼마나 썼는지, 날짜별로 몇 번 측정했는지 반환합니다.',
+        args: [
+          AMAT_SLUG_ARG,
+          { name: 'recipe_id', kind: 'query', required: true, note: 'recipes 응답의 recipe_id 전체 (예: ADI/D9/ACT/D9_ACT_HR)' },
+          FAB_NAME_ARG
+        ],
+        response: 'RecipeDetailResponse',
+        notes: ['없는 recipe_id를 주면 404가 아니라 tools가 빈 배열로 옵니다.'],
+        example: { path: '/veritysem/recipe-usage/recipe', query: { recipe_id: 'FI/D9/VIA/D9_VIA' } }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/recipe-usage/status',
+        summary: '기간 안의 가동 현황입니다. 전체 요약, 날짜별 추이, recipe 순위, 장비별 집계가 한 번에 옵니다.',
+        args: [
+          AMAT_SLUG_ARG,
+          FAB_NAME_ARG,
+          { name: 'start_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 end_date까지 14일. 형식이 틀리면 400' },
+          { name: 'end_date', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 포함. 생략 시 데이터가 있는 마지막 날. 오늘 데이터는 아직 없습니다' }
+        ],
+        response: 'StatusResponse — summary, daily, recipes, equipments',
+        notes: [
+          '시간(meas_min)은 분 단위입니다. Recipe TAT의 meastime(초)과 단위가 다릅니다.',
+          'fail_rate는 0~1 사이 비율입니다.',
+          '한 번도 돌지 않은 장비도 0으로 들어 있습니다. 조회할 수 있는 기간의 시작은 data_start입니다.'
+        ],
+        example: { path: '/veritysem/recipe-usage/status', timeout: 30 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/recipe-usage/lots',
+        summary: 'VeritySEM이 측정한 Lot 하나하나의 시작, 종료 시각과 걸린 시간을 반환합니다. Provision은 이 데이터가 없어 400입니다.',
+        args: [
+          { ...AMAT_SLUG_ARG, note: 'veritysem만 가능' },
+          FAB_NAME_ARG,
+          { name: 'eqp_id', kind: 'query', required: false, note: '장비 ID. eqp_id와 recipe_id 중 하나는 꼭 필요합니다' },
+          { name: 'recipe_id', kind: 'query', required: false, note: 'recipe_id 전체' },
+          { name: 'start_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략 시 end_date까지 14일' },
+          { name: 'end_date', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 포함' }
+        ],
+        response: 'LotsResponse',
+        notes: ['total이 rows 개수보다 크면 잘린 것이니 기간을 나눠 다시 받으십시오. end_tm이 비어 있으면 종료 기록이 없는 Lot이고 dur_min 0은 실제 시간이 아닙니다.'],
+        example: { path: '/veritysem/recipe-usage/lots', query: { eqp_id: 'MCD158' } }
+      }
+    ]
+  },
+  {
+    name: '장비간 스큐 / PM',
+    description: '같은 recipe를 측정한 장비끼리 CD가 얼마나 다른지, PM 뒤에 장비가 정상 범위로 돌아왔는지 보는 데이터입니다. 실험실 화면이 쓰는 endpoint라 응답 형태가 바뀔 수 있습니다.',
+    icon: 'i-lucide-scale',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/tttm/recipes',
+        summary: 'fab에서 최근에 측정된 recipe와 측정 횟수, 측정한 장비 수를 반환합니다. tttm/check에 넣을 recipe를 고를 때 씁니다.',
+        args: [TOOL_SLUG_ARG, FAB_REQUIRED_ARG, WINDOW_WEEKS_ARG],
+        response: '{ fab_name, window_weeks, fetched_at, rows: TttmRecipeRow[] }',
+        notes: ['장비 사이의 차이를 보려면 tools가 2 이상인 recipe를 고르십시오.'],
+        example: { path: '/cdsem/tttm/recipes', query: { fab_name: 'R3' }, timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/tttm/check',
+        summary: '장비 쌍마다의 CD 차이(skew) 행렬, 장비별 편차, 날짜별 추이를 반환합니다.',
+        args: [
+          TOOL_SLUG_ARG,
+          FAB_REQUIRED_ARG,
+          { name: 'recipe_id', kind: 'query', required: false, note: 'tttm/recipes 응답의 recipe_id. 생략하면 모든 recipe를 합칩니다' },
+          { name: 'parameter', kind: 'query', required: false, note: '반복 가능. recipe_id 없이 주면 400' },
+          { name: 'eqp_id', kind: 'query', required: false, note: '비교할 장비. 반복 가능. 생략하면 fab의 모든 장비' },
+          WINDOW_WEEKS_ARG
+        ],
+        response: 'TttmCheckPayload',
+        notes: [
+          'skew와 deviation의 단위는 nm이고 부호가 있습니다. 행렬에서 null은 차이가 0이라는 뜻이 아니라 두 장비를 비교할 데이터가 없다는 뜻입니다.',
+          'available이 false이면 비교할 데이터가 없는 것이고 이유는 summary에 있습니다.',
+          '허용 범위는 CD에 비례합니다. median_cd_nm이 다른 항목끼리 nm 값을 그대로 비교하지 마십시오.'
+        ],
+        example: { path: '/cdsem/tttm/check', query: { fab_name: 'R3', recipe_id: 'ADI/ADI_CD_BIAS_001' }, timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/pm-planning/fleet',
+        summary: 'CD-SEM 장비마다 monitor wafer CD, beam 상태, 마지막 PM 전후 변화를 반환합니다.',
+        args: [
+          { name: 'tool_slug', kind: 'path', required: true, note: 'cdsem만 가능' },
+          FAB_REQUIRED_ARG,
+          WINDOW_WEEKS_ARG
+        ],
+        response: 'FleetPayload — tools가 장비 한 대씩',
+        example: { path: '/cdsem/pm-planning/fleet', query: { fab_name: 'R3' }, timeout: 60 }
+      }
+    ]
+  },
+  {
+    name: 'Device Statistics',
+    description: '제품(device, lot_cd)마다 어떤 step에서 어떤 recipe로 몇 point를 측정하는지입니다. CD-SEM은 /api/cdsem/device-statistics/*, HV-SEM·VeritySEM·Provision은 /api/{tool_slug}/device-statistics/* 를 씁니다. 다른 그룹과 달리 CD-SEM 쪽은 fab_name(M16A)이 아니라 상위 묶음인 fac_id(M16)를 받습니다.',
     icon: 'i-lucide-table-properties',
     endpoints: [
       {
         method: 'GET',
         path: '/api/cdsem/device-statistics/r3-device-grp',
-        summary: 'R3 device group 기준 row를 반환합니다.',
+        summary: 'R3 연구소 제품 목록입니다. lot_cd마다 제품군과 세대 정보가 있습니다.',
         args: [],
         response: 'R3DeviceGroupRow[]',
-        auth: '토큰 가능',
         example: { path: '/cdsem/device-statistics/r3-device-grp' }
       },
       {
         method: 'GET',
         path: '/api/cdsem/device-statistics/device-desc',
-        summary: 'fac_id 기준 device description row를 반환합니다.',
+        summary: '양산 fab(M fab) 제품 목록입니다. lot_cd마다 제품 설명과 tech 이름이 있습니다.',
         args: [
           { name: 'fac_id', kind: 'query', required: false, note: '쉼표로 여러 fac 지정 (예: M11,M14). 생략하면 전체' }
         ],
         response: 'DeviceDescRow[]',
-        auth: '토큰 가능',
         example: { path: '/cdsem/device-statistics/device-desc', query: { fac_id: 'M11,M14' } }
       },
       {
         method: 'GET',
         path: '/api/cdsem/device-statistics/recipe-statistics',
-        summary: 'lot_cds 기준 최신 주차 recipe statistics bucket을 반환합니다.',
+        summary: '제품별 최신 주차의 recipe 수와 측정 point 통계를 반환합니다.',
         args: [
-          { name: 'lot_cds', kind: 'query', required: false, note: '쉼표로 lot 코드 여러 개 (예: R001,R002)' }
+          { name: 'lot_cds', kind: 'query', required: false, note: LOT_CDS_NOTE }
         ],
         response: 'RecipeStatisticsResponse',
-        auth: '토큰 가능',
         example: { path: '/cdsem/device-statistics/recipe-statistics', query: { lot_cds: 'R001,R002' } }
       },
       {
         method: 'GET',
         path: '/api/cdsem/device-statistics/recipe-trend',
-        summary: 'lot_cds와 기간 기준 주차별 recipe statistics trend를 반환합니다.',
+        summary: '제품별 recipe 수와 측정 point 통계의 주차별 추이를 반환합니다.',
         args: [
-          { name: 'lot_cds', kind: 'query', required: false, note: '쉼표로 lot 코드 여러 개' },
-          ...PERIOD_ARGS
+          { name: 'lot_cds', kind: 'query', required: false, note: LOT_CDS_NOTE },
+          { name: 'start_date', kind: 'query', required: false, note: 'YYYY-MM-DD. 생략하면 있는 주차 전부' },
+          { name: 'end_date', kind: 'query', required: false, note: 'YYYY-MM-DD, 그날 포함' }
         ],
-        response: 'RecipeTrendResponse',
-        auth: '토큰 가능',
-        example: { path: '/cdsem/device-statistics/recipe-trend', query: { lot_cds: 'R001' } }
+        response: '{ dates, trend } — trend는 날짜를 key로 하는 객체',
+        example: { path: '/cdsem/device-statistics/recipe-trend', query: { lot_cds: 'R001' }, timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/cdsem/device-statistics/recipe-params',
+        summary: '제품의 recipe마다 어떤 parameter를 몇 point 측정하는지 반환합니다.',
+        args: [{ name: 'lot_cds', kind: 'query', required: false, note: LOT_CDS_NOTE }],
+        response: 'RecipeParamsRow[]',
+        example: { path: '/cdsem/device-statistics/recipe-params', query: { lot_cds: 'R001' }, timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/cdsem/device-statistics/rules',
+        summary: '측정 point 수 상한 규칙을 반환합니다. recipe-params의 point_count와 비교하면 규칙을 넘은 parameter를 찾을 수 있습니다.',
+        args: [{ name: 'fac_id', kind: 'query', required: true, note: 'fac 하나 (예: R3). 규칙이 없으면 404' }],
+        response: 'RuleVersion',
+        notes: ['caps는 parameter 종류별 상한입니다. name_overrides에서 cap이 null이면 상한이 없는 예외입니다.'],
+        example: { path: '/cdsem/device-statistics/rules', query: { fac_id: 'R3' } }
+      },
+      {
+        method: 'GET',
+        path: '/api/cdsem/device-statistics/meas-activity',
+        summary: '제품별 최근 90일 측정 건수를 많은 순서로 반환합니다.',
+        args: [{ name: 'fac_id', kind: 'query', required: true, note: 'fac 하나 (예: R3)' }],
+        response: '{ lot_cd, meas_count }[]',
+        example: { path: '/cdsem/device-statistics/meas-activity', query: { fac_id: 'R3' } }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/device-statistics/steps',
+        summary: '제품마다 어느 step에서 어느 recipe를 쓰는지 반환합니다. (HV-SEM, VeritySEM, Provision)',
+        args: [FAMILY_SLUG_ARG],
+        response: 'FamilyStepRow[] + in_catalog, normal, sample',
+        notes: ['필터가 없어 장비군 전체(수천 건, 1MB 이상)가 옵니다. 받은 뒤 lot_cd로 걸러 쓰십시오.', 'params와는 recipe_id와 fab_name을 함께 써서 연결합니다.'],
+        example: { path: '/hvsem/device-statistics/steps', timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/device-statistics/params',
+        summary: 'recipe 하나가 측정하는 parameter 목록을 fab별로 반환합니다. (HV-SEM, VeritySEM, Provision)',
+        args: [
+          FAMILY_SLUG_ARG,
+          { name: 'recipe_id', kind: 'query', required: true, note: 'steps 응답의 recipe_id' }
+        ],
+        response: 'FamilyParamRow[]',
+        notes: ['point_count가 null이면 0이 아니라 확인하지 못했다는 뜻입니다.'],
+        example: { path: '/hvsem/device-statistics/params', query: { recipe_id: 'CNT/PITCH_MON_000M_000' }, timeout: 30 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/device-statistics/recipe-status',
+        summary: 'recipe마다 parameter 정보를 읽을 수 있었는지 반환합니다. params가 비어 있을 때 이유를 찾는 데 씁니다.',
+        args: [FAMILY_SLUG_ARG],
+        response: 'FamilyRecipeStatusRow[] — status는 ok, empty(문서가 비어 있음), not_found(문서 없음), failed(읽기 실패)',
+        example: { path: '/hvsem/device-statistics/recipe-status', timeout: 60 }
+      },
+      {
+        method: 'GET',
+        path: '/api/{tool_slug}/device-statistics/activity',
+        summary: '제품별 최근 측정 건수를 반환합니다. (HV-SEM, VeritySEM, Provision)',
+        args: [FAMILY_SLUG_ARG],
+        response: 'FamilyActivityRow[] — window_days가 집계 기간',
+        notes: ['이 응답은 fac_id 단위라 steps의 fab_name과 단위가 다릅니다. lot_cd로만 연결하십시오.'],
+        example: { path: '/hvsem/device-statistics/activity' }
       }
     ]
   },
   {
-    name: '계정, 운영',
-    description: '내 API token 조회와 관리자용 활동 통계, 운영 로그 조회 endpoint입니다.',
+    name: '계정, 사용 현황',
+    description: '내 API token 목록과 스큐노노 사용 현황입니다. 관리자 화면의 데이터와 장비 파일(FTP)은 토큰으로 받을 수 없고 브라우저에서만 볼 수 있습니다.',
     icon: 'i-lucide-shield-check',
     endpoints: [
       {
         method: 'GET',
         path: '/api/account/api-tokens',
-        summary: '내 API token 목록을 반환합니다. 발급과 폐기는 Settings 화면에서만 가능합니다.',
+        summary: '내 API token 목록을 반환합니다. 발급과 폐기는 세팅 화면에서만 가능합니다.',
         args: [],
         response: '{ tokens: ApiTokenView[] }',
-        auth: '토큰 가능',
         example: { path: '/account/api-tokens' }
       },
       {
         method: 'GET',
         path: '/api/activity/summary',
-        summary: '전체 사용자 활동 summary를 반환합니다.',
+        summary: '스큐노노의 일간, 주간, 월간 사용자 수와 많이 쓰는 기능을 반환합니다.',
         args: [],
         response: 'ActivitySummaryResponse',
-        auth: '관리자',
         example: { path: '/activity/summary' }
-      },
-      {
-        method: 'GET',
-        path: '/api/admin/logs',
-        summary: '운영 로그를 조건별로 조회합니다.',
-        args: [
-          { name: 'level', kind: 'query', required: false, note: '쉼표로 여러 level (예: ERROR,WARNING)' },
-          { name: 'path', kind: 'query', required: false, note: '요청 경로 부분 일치' },
-          { name: 'user_id', kind: 'query', required: false, note: '사용자 ID 정확히 일치' },
-          { name: 'q', kind: 'query', required: false, note: '메시지, 경로, 예외 내용 전문 검색' },
-          { name: 'from', kind: 'query', required: false, note: 'ISO-8601 시각 이후 로그만' },
-          { name: 'to', kind: 'query', required: false, note: 'ISO-8601 시각 이전 로그만' },
-          { name: 'limit', kind: 'query', required: false, note: '반환 건수 제한' }
-        ],
-        response: 'AdminLogQueryResponse',
-        auth: '관리자',
-        example: { path: '/admin/logs', query: { level: 'ERROR', limit: '50' } }
       }
     ]
   }
