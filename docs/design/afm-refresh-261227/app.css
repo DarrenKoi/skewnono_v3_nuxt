@@ -125,6 +125,9 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .vpick a[aria-current] { background: #efe8dc; border-color: #efe8dc; color: #4b4239; }
 .vpick a[aria-current] b { color: #15110d; }
 .vpick em { font-style: normal; font-size: 12px; padding: 0 7px; border-radius: 6px; background: #c4422d; color: #fff; }
+.vdemo { display: flex; align-items: center; gap: 10px; max-width: 1920px; margin: auto; padding: 0 24px 12px; font-size: 13px; color: #cfc5b7; }
+.vdemo button { padding: 6px 12px; border: 1px solid #4a423a; border-radius: 8px; color: #efe8dc; font-size: 13px; }
+.vdemo button:hover { border-color: #8d8172; }
 .stage { position: relative; overflow: hidden; margin: 0 auto; width: 100%; max-width: 1920px; background: #000; }
 .stage:fullscreen { max-width: none; display: grid; place-items: center; }
 .stage > * { transform-origin: 0 0; }
@@ -222,6 +225,7 @@ table.t { width: 100%; border-collapse: collapse; }
 .ch .gl { stroke: var(--sk-border-soft); } .ch .ax { stroke: var(--sk-border); }
 .ch [data-a] { cursor: pointer; } .ch rect.hit { fill: transparent; } .ch rect.hit:hover { fill: var(--sk-ink); fill-opacity: .05; }
 canvas { display: block; }
+.hs { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; }
 .im { position: relative; border-radius: 8px; overflow: hidden; background: #15110d; } .im canvas { width: 100%; height: 100%; }
 #tip { position: fixed; z-index: 99; pointer-events: none; padding: 7px 10px; border-radius: 8px; background: #15110d; color: #f8f4ec; font: 13px/1.5 var(--font-sans); white-space: pre; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: none; }
 

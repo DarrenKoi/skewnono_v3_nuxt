@@ -44,7 +44,7 @@ const LASTROW = DB.G.at(-1).row
 const S = {
   dark: document.documentElement.dataset.theme === 'dark',
   s: { f: 'all', sort: 'when', desc: 1, pg: 0, q: '', grp: DB.G.slice(-6).map(g => g.row.i), rec: 0, days: 30, open: 0, cell: '' },
-  d: { p: 27, c: 0, im: 'R', sort: 'p', desc: 0, pin: 0, more: 'img', tf: 'all' },
+  d: { p: 27, c: 0, im: 'R', sort: 'p', desc: 0, pin: 0, tf: 'all', v: 'one', np: 0, hs: 'sec', prev: 'R', of: 0 },
   t: { m: 13, c: 0, x: 'seq', base: 0, tab: 'when', bas: 'mean', ord: 'no', fail: 1, pt: 27, box: 0, band: 1, pins: [], pk: 'sec', lev: 0 },
   p: { k: DB.tips.length - 1, only: 0, all: 0, par: '', bd: DB.tips.length - 1 },
   u: { day: 87, win: 30, rk: 'win', pg: 0 },
@@ -61,7 +61,7 @@ const zAt = (g, p, u, v, noise = 1) => { // u, v: 0..1
   return z
 }
 const GOLD = ['#1b0f08', '#6b3414', '#c07a2b', '#f1cf86', '#fff6dd']
-const paint = root => root.querySelectorAll('canvas[data-z]').forEach(c => {
+const paint = root => { root.querySelectorAll('.hs').forEach(e => { const c = e.querySelector('[data-cur]'); if (c) e.scrollLeft = c.offsetLeft - (e.clientWidth - c.offsetWidth) / 2 }); root.querySelectorAll('canvas[data-z]').forEach(c => {
   if (c.dataset.done === c.dataset.z) return
   c.dataset.done = c.dataset.z
   const [g, p, kind] = c.dataset.z.split(',').map((v, i) => i < 2 ? +v : v), w = c.width, h = c.height, x = c.getContext('2d'), im = x.createImageData(w, h)
@@ -74,9 +74,12 @@ const paint = root => root.querySelectorAll('canvas[data-z]').forEach(c => {
     im.data[k] = a[0]; im.data[k + 1] = a[1]; im.data[k + 2] = a[2]; im.data[k + 3] = 255
   }
   x.putImageData(im, 0, 0)
-})
-const has = (g, p) => !!DB.G[g].pts[p].v // 값이 없는 포인트는 프로파일과 Result 도 없습니다
-const cv = (g, p, kind, w, h, style = '') => kind !== 'A' && kind !== 'T' && !has(g, p) ? `<span class="empty" style="height:100%;min-height:0;gap:2px;font-size:12px;background:var(--sk-muted-surface)">${w < 120 ? '' : kind === 'H' ? '프로파일 ' : '이미지 '}없음</span>` : `<canvas data-z="${g},${p},${kind}" width="${w}" height="${h}" style="${style}"></canvas>`
+}) }
+const LASTG = DB.G.length - 1, has = (g, p) => !!DB.G[g].pts[p].v && !(g === LASTG && p === 30) // 프로파일. 0031 은 Result 만 있는 예시입니다
+// 이미지는 종류마다 따로 있거나 없습니다. Tip 은 포인트마다, Capture 는 일부에만, Result 는 스캔한 곳에 있습니다.
+const KIND = { A: 'Align', T: 'Tip', C: 'Capture', R: 'Result', H: '프로파일' }
+const hasIm = (g, p, k) => k === 'A' || k === 'T' ? true : k === 'C' ? p % 3 === 0 : k === 'R' ? !!DB.G[g].pts[p].v && !(g === LASTG && p === 8) : has(g, p) // 0009 는 프로파일만 있는 예시입니다
+const cv = (g, p, kind, w, h, style = '') => !hasIm(g, p, kind) ? `<span class="empty" style="height:100%;min-height:0;gap:2px;font-size:12px;background:var(--sk-muted-surface)">${w < 120 ? '' : KIND[kind] + ' '}없음</span>` : `<canvas data-z="${g},${p},${kind}" width="${kind === 'T' ? Math.round(h * 4 / 3) : w}" height="${h}" style="${kind === 'T' ? 'object-fit:contain;' : ''}${style}"></canvas>`
 // 높이 맵에서 뽑은 단면: Y 40% 를 가운데로 다섯 줄 평균. 원본 1D 프로파일이 아닙니다.
 const CUT = .4, CUTL = '높이 맵 Y 40% 의 다섯 줄 평균'
 const lineProf = (g, p, n = 160) => has(g, p) ? range(n).map(i => [i / (n - 1), sum(range(5).map(k => zAt(g, p, i / (n - 1), CUT - .02 + k * .01))) / 5]) : []

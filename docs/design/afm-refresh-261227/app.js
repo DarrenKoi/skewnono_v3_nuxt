@@ -25,7 +25,7 @@ const draw = () => {
     st.innerHTML = body; st.querySelectorAll('.scroll').forEach((e, i) => { if (scr[i]) e.scrollTop = scr[i] })
     if (id && st.querySelector('#' + id)) { const e = $('#' + id); e.focus({ preventScroll: true }); e.setSelectionRange(pos, pos) }
   } else {
-    $('#view').innerHTML = `<div class="vhead"><h1>${v.h}</h1></div><nav class="vpick" aria-label="시안"><a href="#${view}" ${o ? '' : 'aria-current="page"'}><b>현재</b><span>지금 앱의 첫 화면</span></a>${Object.entries(v.o).map(([i, x]) => `<a href="#${view}-${i}" ${i === vr ? 'aria-current="page"' : ''}><b>${i.toUpperCase()}. ${x[0]}${v.pick === i ? '<em>추천</em>' : ''}</b><span>${x[1]}</span></a>`).join('')}</nav>
+    $('#view').innerHTML = `<div class="vhead"><h1>${v.h}</h1></div><nav class="vpick" aria-label="시안"><a href="#${view}" ${o ? '' : 'aria-current="page"'}><b>현재</b><span>지금 앱의 첫 화면</span></a>${Object.entries(v.o).map(([i, x]) => `<a href="#${view}-${i}" ${i === vr ? 'aria-current="page"' : ''}><b>${i.toUpperCase()}. ${x[0]}${v.pick === i ? '<em>추천</em>' : ''}</b><span>${x[1]}</span></a>`).join('')}</nav>${o?.[7] ? `<div class="vdemo"><span>바꿔 보기</span>${o[7].map(([a, l]) => `<button type="button" data-a="${a}">${l}</button>`).join('')}</div>` : ''}
       <div class="stage" id="stage" data-k="${view + vr}">${body}</div>
       <div class="vnotes">${(o ? [['먼저 답하는 질문', o[3]], ['좋아지는 것', o[4]], ['잃거나 조심할 것', o[5]], ['구현', o[6]]] : [['지금 화면에서 걸리는 것', AUDIT.find(a => a[0] === view)[3]]]).map(([h, l]) => `<div><h2>${h}</h2><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`
   }
@@ -41,11 +41,14 @@ const ACT = {
   't.m': v => { if (vr !== 'd' || S.t.tab !== 'duo' || +v !== S.t.base) S.t.m = +v }, 't.base': v => { if (+v !== S.t.m) S.t.base = +v },
   pin: v => { const i = +v; S.t.pins = v === 'none' ? [] : S.t.pins.includes(i) ? S.t.pins.filter(x => x !== i) : [...S.t.pins, i] },
   'p.k': v => Object.assign(S.p, { k: +v, par: '', all: 0 }), 'p.only': v => { S.p.only = +v }, 'p.last': () => Object.assign(S.p, { k: DB.tips.length - 1, only: 0, par: '', all: 0 }),
+  // Align 은 측정 공통입니다. 포인트를 고르거나 포인트별 보기로 가면 앞에 보던 종류로 돌아옵니다.
+  'd.im': v => { if (v === 'A' && vr === 'a') { if (S.d.im !== 'A') S.d.prev = S.d.im; S.d.v = 'one' } S.d.im = v },
+  'd.v': v => { if (v !== 'one' && S.d.im === 'A') S.d.im = S.d.prev; S.d.v = v }, 'd.p': v => { if (S.d.im === 'A' && vr === 'a') S.d.im = S.d.prev; S.d.p = +v },
   'u.pg': v => { S.u.pg = +v; S.u.day = DB.DAYS - 1 - v * 21 },
   mx: v => { const [m, p] = v.split('.').map(Number); S.t.m = m; S.t.pt = p }, rc: v => { const [r, d] = v.split('.').map(Number); S.r.r = r; S.r.day = d }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('#stage [data-a]'); if (!t || t.disabled) return
+  const t = e.target.closest('#stage [data-a], .vdemo [data-a]'); if (!t || t.disabled) return
   const a = t.dataset.a, i = a.indexOf(':'); if (i < 0) return
   const k = a.slice(0, i), v = a.slice(i + 1)
   if (k.startsWith('sort.')) { const s = S[k.slice(5)]; s.desc = s.sort === v ? +!s.desc : 1; s.sort = v; if ('pg' in s) s.pg = 0 } else if (ACT[k]) ACT[k](v); else { const [o, p] = k.split('.'); S[o][p] = num(v) }
@@ -57,7 +60,9 @@ const typed = t => { const [o, p] = t.dataset.i.split('.'); S[o][p] = t.value; i
 document.addEventListener('compositionend', e => { busy = false; if (e.target.dataset?.i) typed(e.target) })
 document.addEventListener('input', e => { if (e.target.dataset.i && !busy) typed(e.target) })
 document.addEventListener('keydown', e => {
-  if (view === 'detail' && vr !== 'now' && !e.target.closest('input') && ['ArrowLeft', 'ArrowRight'].includes(e.key) && e.target.getAttribute?.('role') !== 'tab') { S.d.p = (S.d.p + (e.key === 'ArrowLeft' ? 35 : 1)) % 36; draw(); e.preventDefault(); return }
+  const free = view === 'detail' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input'), onTab = e.target.getAttribute?.('role') === 'tab'
+  if (free && !onTab && vr !== 'now' && !(vr === 'a' && S.d.im === 'A') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) { S.d.p = (S.d.p + (e.key === 'ArrowLeft' ? 35 : 1)) % 36; draw(); e.preventDefault(); return }
+  if (free && vr === 'a' && /^[1-4]$/.test(e.key)) { ACT['d.im'](IMS[e.key - 1][0]); draw(); return }
   if (e.target.getAttribute?.('role') !== 'tab') return
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return
   const l = [...e.target.parentElement.querySelectorAll('[role=tab]')], a = l[(l.indexOf(e.target) + d + l.length) % l.length].dataset.a
@@ -68,7 +73,7 @@ document.addEventListener('pointermove', e => { const t = e.target.closest?.('[d
 $('#vtheme').addEventListener('click', () => { S.dark = !S.dark; draw() })
 $('#vfull').addEventListener('click', () => { $('#stage')?.requestFullscreen?.().catch(() => {}) })
 document.addEventListener('fullscreenchange', fit); addEventListener('resize', () => { fit(); fitThumbs() })
-const route = () => { const [a, b] = location.hash.slice(1).split('-'); view = V[a] ? a : 'audit'; vr = V[a]?.o[b] ? b : 'now'; tp.style.display = 'none'; draw(); scrollTo(0, 0) }
+const route = () => { const [a, b] = location.hash.slice(1).split('-'); view = V[a] ? a : 'audit'; vr = V[a]?.o[b] ? b : 'now'; if (view === 'detail' && vr === 'a' && S.d.im === 'A') S.d.v = 'one'; tp.style.display = 'none'; draw(); scrollTo(0, 0) }
 addEventListener('hashchange', route)
 route()
 }
