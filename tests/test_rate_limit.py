@@ -91,6 +91,18 @@ def test_msr_image_stays_exempt_from_the_application_budget(client):
     assert client.get("/api/me").status_code == 200
 
 
+def test_board_pictures_are_exempt_but_the_board_is_not(client, monkeypatch, tmp_path):
+    """One post holds 5 pictures and each comment 5 more, all on one page. Only
+    reading a picture is exempt: writes keep the budget."""
+    monkeypatch.setenv("SKEWNONO_BOARD_DB", str(tmp_path / "board.db"))
+    client.set_cookie("LASTUSER", "7770004")
+
+    pictures = [client.get("/api/board/images/none").status_code for _ in range(52)]
+    assert set(pictures) == {404}
+    posts = [client.get("/api/board/posts").status_code for _ in range(51)]
+    assert (posts[0], posts[-1]) == (200, 429)
+
+
 def test_recipe_status_stays_exempt_from_the_application_budget(client):
     """/recipe-status is two blueprints behind one route — its align/meas tabs
     are fail_issue, its tat tab is recipe_tat. Each tab fires ~5 analytics

@@ -102,7 +102,7 @@ SPA 경로가 어긋납니다.
 | `ops_index_mgmt/` | 인덱스 생성 도구로, 런타임에 사용되지 않습니다. |
 | `docs/` | 문서이며 런타임 역할이 없습니다. |
 | `__pycache__/`, `tests/`, `conftest.py`, `*.md` | 실행에 불필요합니다. |
-| `chat.db`, `board.db` | 사무실 PC의 채팅과 게시판 글입니다. 클라우드의 파일은 `/project/workSpace/chat_data/`와 `/project/workSpace/board_data/`에 따로 있으며, 앱이 처음 쓸 때 만듭니다. 앱을 실행하는 계정이 `/project/workSpace`에 폴더를 만들 수 있어야 하며, 만들지 못하면 게시판만 503으로 답합니다. 게시판 글을 백업하려면 `board_data/board.db`를 복사합니다. |
+| `chat.db`, `board.db` | 사무실 PC의 채팅과 게시판 글입니다. 클라우드의 파일은 `/project/workSpace/chat_data/`와 `/project/workSpace/board_data/`에 따로 있으며, 앱이 처음 쓸 때 만듭니다. 앱을 실행하는 계정이 `/project/workSpace`에 폴더를 만들 수 있어야 하며, 만들지 못하면 게시판만 503으로 답합니다. 글과 사진이 모두 `board_data/board.db` 한 파일에 있으므로, 백업할 때는 이 파일을 복사합니다. 사진은 한 장에 1MB를 넘지 않게 보냅니다. 사진만 올라가지 않고 413이 나오면 클라우드 앞단의 요청 크기 제한을 확인합니다. |
 
 클라우드용 `preflight.py`는 오버레이가 끝난 최종 `/project/workSpace`에서
 `index.py`와 `wsgi.ini`의 존재 여부를 계속 검사합니다. 두 파일 중 하나라도

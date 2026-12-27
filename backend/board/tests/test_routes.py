@@ -5,6 +5,9 @@ decided from where the caller's identity came from: a cookie, a self-declared
 number, or an API token.
 """
 
+import base64
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from flask import Flask
 
@@ -112,7 +115,7 @@ def test_every_write_refuses_an_unconfirmed_author(app, as_):
         for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/board")
         for method in rule.methods & {"POST", "PUT", "PATCH", "DELETE"}
     ]
-    assert len(writes) == 8
+    assert len(writes) == 9
     for client in (_declared(as_, AUTHOR), _with_token(app, AUTHOR)):
         for method, path in writes:
             answer = client.open(path, method=method, json={**POST, "private": True})
@@ -350,3 +353,125 @@ def test_the_operators_words_are_marked_as_theirs(as_):
     detail = author.get(f"/api/board/posts/{post_id}").get_json()
     assert detail["post"]["by_admin"] is False
     assert [c["by_admin"] for c in detail["comments"]] == [True, False]
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"pixels"
+JPEG = b"\xff\xd8\xff\xe0" + b"pixels"
+WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"pixels"
+
+
+def _send_image(client, data):
+    return client.post("/api/board/images", json={"data": base64.b64encode(data).decode()})
+
+
+def _image(client, data=PNG):
+    response = _send_image(client, data)
+    assert response.status_code == 201, response.get_json()
+    return response.get_json()["id"]
+
+
+def _see(client, image_id):
+    return client.get(f"/api/board/images/{image_id}").status_code
+
+
+def test_a_post_and_a_comment_carry_their_pictures_in_order(as_):
+    author, reader = as_(AUTHOR), as_(READER)
+    first, second, third = _image(author, PNG), _image(author, JPEG), _image(reader, WEBP)
+    post_id = _write(author, images=[second, first])["id"]
+    reader.post(f"/api/board/posts/{post_id}/comments", json={"body": "저도요", "images": [third]})
+
+    detail = author.get(f"/api/board/posts/{post_id}").get_json()
+    assert detail["post"]["images"] == [second, first]
+    assert [c["images"] for c in detail["comments"]] == [[third]]
+    for image_id, kind, data in (
+        (first, "image/png", PNG), (second, "image/jpeg", JPEG), (third, "image/webp", WEBP),
+    ):
+        answer = reader.get(f"/api/board/images/{image_id}")
+        assert (answer.data, answer.mimetype) == (data, kind)
+        assert answer.headers["X-Content-Type-Options"] == "nosniff"
+        assert answer.headers["Cache-Control"] == "no-store"
+
+
+def test_a_picture_is_seen_only_by_those_who_see_its_post(app, as_):
+    author, reader, admin = as_(AUTHOR), as_(READER), as_(ADMIN)
+    image_id = _image(author)
+    # Pasted but not posted yet: nobody else's business.
+    assert (_see(author, image_id), _see(reader, image_id), _see(admin, image_id)) == (200, 404, 404)
+    assert _see(_declared(as_, AUTHOR), image_id) == 404
+
+    post_id = _write(author, images=[image_id])["id"]
+    comment_image = _image(reader)
+    reader.post(f"/api/board/posts/{post_id}/comments", json={"body": "b", "images": [comment_image]})
+    assert _see(_with_token(app, READER), image_id) == 200
+
+    _set_private(author, post_id, True)
+    for hidden in (image_id, comment_image):
+        assert (_see(author, hidden), _see(admin, hidden), _see(reader, hidden)) == (200, 200, 404)
+
+
+def test_editing_keeps_adds_and_drops_only_the_posts_own_pictures(as_):
+    author, reader = as_(AUTHOR), as_(READER)
+    old, kept, new = _image(author), _image(author), _image(author)
+    comment_image = _image(author)
+    post_id = _write(author, images=[old, kept])["id"]
+    author.post(f"/api/board/posts/{post_id}/comments", json={"body": "b", "images": [comment_image]})
+    url = f"/api/board/posts/{post_id}"
+
+    assert author.patch(url, json={**POST, "images": [new, kept]}).status_code == 200
+    detail = reader.get(url).get_json()
+    assert detail["post"]["images"] == [new, kept]
+    assert _see(author, old) == 404
+    assert detail["comments"][0]["images"] == [comment_image]
+
+
+def test_a_picture_belongs_to_the_one_place_its_owner_put_it(as_):
+    author, reader = as_(AUTHOR), as_(READER)
+    posted, draft = _image(author), _image(author)
+    first = _write(author, images=[posted])["id"]
+    url = f"/api/board/posts/{first}/comments"
+
+    # Someone else's, already used, and never existed: refused whole.
+    for client, image_id in ((reader, posted), (reader, draft), (author, posted), (author, "nope")):
+        assert client.post("/api/board/posts", json={**POST, "images": [image_id]}).status_code == 400
+        assert client.post(url, json={"body": "b", "images": [image_id]}).status_code == 400
+    assert len(_titles(author)) == 1
+    detail = author.get(f"/api/board/posts/{first}").get_json()
+    assert (detail["post"]["images"], detail["comments"]) == ([posted], [])
+
+
+def test_pictures_go_with_the_post_or_comment_that_held_them(as_):
+    author = as_(AUTHOR)
+    in_post, in_comment = _image(author), _image(author)
+    post_id = _write(author, images=[in_post])["id"]
+    comment = author.post(
+        f"/api/board/posts/{post_id}/comments", json={"body": "b", "images": [in_comment]}
+    ).get_json()["id"]
+
+    author.delete(f"/api/board/comments/{comment}")
+    assert (_see(author, in_comment), _see(author, in_post)) == (404, 200)
+    author.delete(f"/api/board/posts/{post_id}")
+    assert _see(author, in_post) == 404
+
+
+def test_only_small_real_pictures_are_taken(as_):
+    author = as_(AUTHOR)
+    for data in (b"", b"<svg onload=alert(1)>", b"<html>", b"GIF89a", PNG + b"x" * 1024 * 1024):
+        assert _send_image(author, data).status_code == 400
+    for body in ({}, {"data": 7}, {"data": "not base64!"}):
+        assert author.post("/api/board/images", json=body).status_code == 400
+
+    six = [_image(author) for _ in range(6)]
+    for images in (six, "abc", [7], [six[0], six[0]]):
+        assert author.post("/api/board/posts", json={**POST, "images": images}).status_code == 400
+    assert _titles(author) == []
+
+
+def test_a_picture_never_posted_is_dropped_after_a_day(as_, monkeypatch):
+    author = as_(AUTHOR)
+    forgotten, posted = _image(author), _image(author)
+    _write(author, images=[posted])
+
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(store, "_utcnow", lambda: now + timedelta(hours=25))
+    fresh = _image(author)
+    assert [_see(author, i) for i in (forgotten, posted, fresh)] == [404, 200, 200]

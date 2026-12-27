@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { BOARD_CATEGORIES, boardErrorMessage, useBoardApi, type BoardDraft, type BoardPost } from '~/composables/useBoardApi'
+import { BOARD_CATEGORIES, boardErrorMessage, useBoardApi, type BoardDraft, type BoardPostDetail } from '~/composables/useBoardApi'
 
 // One form for writing and editing. A stray click outside never throws away what was typed: a
 // new post's draft outlives closing the dialog and is cleared once it is posted, and an edit
 // closes only by its own buttons. While saving nothing can change, or the text on screen would
 // not be the text that was sent.
-const props = defineProps<{ post?: BoardPost }>()
+const props = defineProps<{ post?: BoardPostDetail }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [id: string] }>()
 
@@ -14,24 +14,25 @@ const MAX_BODY = 5000
 
 const { createPost, updatePost } = useBoardApi()
 
-const empty = (): BoardDraft => ({ category: 'issue', title: '', body: '' })
+const empty = (): BoardDraft => ({ category: 'issue', title: '', body: '', images: [] })
 const draft = ref(empty())
 const isPrivate = ref(false)
 const saving = ref(false)
+const uploading = ref(false)
 const error = ref('')
 
 watch(open, (now) => {
   if (!now) return
   error.value = ''
   if (props.post) {
-    const { category, title, body } = props.post
-    draft.value = { category, title, body }
+    const { category, title, body, images } = props.post
+    draft.value = { category, title, body, images }
   }
 })
 
 const tooLong = computed(() => draft.value.body.length > MAX_BODY)
 const canSave = computed(() =>
-  draft.value.title.trim() !== '' && draft.value.body.trim() !== '' && !tooLong.value
+  draft.value.title.trim() !== '' && draft.value.body.trim() !== '' && !tooLong.value && !uploading.value
 )
 
 const save = async () => {
@@ -99,10 +100,11 @@ const save = async () => {
             <template #hint>
               <span class="font-mono text-xs tabular-nums">{{ draft.body.length }} / {{ MAX_BODY }}</span>
             </template>
-            <UTextarea
+            <BoardEditor
               v-model="draft.body"
+              v-model:images="draft.images"
+              v-model:uploading="uploading"
               :rows="10"
-              class="w-full"
             />
           </UFormField>
           <UCheckbox

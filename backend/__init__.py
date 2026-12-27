@@ -73,10 +73,16 @@ def _rate_limit_storage() -> dict:
 #   three clicks inside 5s exhausted the budget for the WHOLE app — the user
 #   pill and the page-view beacon 429'd along with the page they were on.
 #
+# - board.read_image: the one ENDPOINT here, not a blueprint. A post and its
+#   comments show every pasted picture on one page; the rest of the board,
+#   writes above all, stays inside the budget.
+#
 # Exempting trades runaway-loop protection on these routes for a page that
 # works. The office cost of that is bounded elsewhere: these endpoints are
 # read-only aggregations and the analytics scope caps their row counts.
-_EXEMPT_BLUEPRINTS = ("msr_image.", "afm.", "fail_issue.", "recipe_tat.")
+_EXEMPT_BLUEPRINTS = (
+    "msr_image.", "afm.", "fail_issue.", "recipe_tat.", "board.read_image",
+)
 
 # Teammate-owned feature packages live here and load fail-soft (see the
 # discovery loop in create_app).

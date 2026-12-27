@@ -12,7 +12,8 @@ const comments = computed(() => data.value?.comments ?? [])
 const gone = computed(() => httpStatus(error.value) === 404)
 
 const editing = ref(false)
-const comment = ref('')
+const comment = ref({ body: '', images: [] as string[] })
+const uploading = ref(false)
 const busy = ref(false)
 
 let left = false
@@ -42,9 +43,10 @@ const removePost = () => change(async () => {
   left = true
 })
 const submitComment = () => change(async () => {
-  const sent = comment.value
-  await api.addComment(id, sent)
-  if (comment.value === sent) comment.value = ''
+  const { body, images } = comment.value
+  await api.addComment(id, { body, images })
+  if (comment.value.body === body) comment.value.body = ''
+  if (comment.value.images === images) comment.value.images = []
 })
 
 // However the dialog closed: a save that failed because the post is gone leaves the draft
@@ -125,6 +127,11 @@ const privateNote = computed(() => {
         <p class="min-h-24 px-6 py-5 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-(--sk-ink)">
           {{ post.body }}
         </p>
+        <BoardPictures
+          class="px-6 pb-5"
+          size="post"
+          :images="post.images"
+        />
 
         <footer class="flex flex-wrap items-center gap-2 border-t border-(--sk-border-soft) px-6 py-3">
           <SkChip
@@ -196,6 +203,11 @@ const privateNote = computed(() => {
               <p class="mt-1 sk-body leading-relaxed break-words whitespace-pre-wrap">
                 {{ c.body }}
               </p>
+              <BoardPictures
+                class="mt-2"
+                size="comment"
+                :images="c.images"
+              />
             </div>
             <AdminConfirmButton
               v-if="c.can_delete"
@@ -210,24 +222,27 @@ const privateNote = computed(() => {
 
         <form
           v-if="data.can_write"
-          class="mt-3 flex items-end gap-2"
+          class="mt-3 flex items-start gap-2"
           @submit.prevent="submitComment"
         >
-          <UTextarea
-            v-model="comment"
-            :rows="2"
-            autoresize
-            :maxlength="1000"
-            placeholder="댓글을 입력해 주세요"
-            aria-label="댓글"
-            class="flex-1"
-          />
+          <div class="min-w-0 flex-1">
+            <BoardEditor
+              v-model="comment.body"
+              v-model:images="comment.images"
+              v-model:uploading="uploading"
+              :rows="2"
+              autoresize
+              :maxlength="1000"
+              placeholder="댓글을 입력해 주세요"
+              aria-label="댓글"
+            />
+          </div>
           <UButton
             type="submit"
             color="primary"
             label="등록"
             :loading="busy"
-            :disabled="!comment.trim()"
+            :disabled="!comment.body.trim() || uploading"
           />
         </form>
         <p

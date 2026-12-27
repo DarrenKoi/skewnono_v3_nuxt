@@ -27,8 +27,14 @@ export interface BoardPost {
   can_toggle_private: boolean
 }
 
+/** A post as its own page reads it. The list leaves the pictures out. */
+export interface BoardPostDetail extends BoardPost {
+  images: string[]
+}
+
 export interface BoardComment {
   id: string
+  images: string[]
   author_name: string
   author_dept: string | null
   by_admin: boolean
@@ -42,6 +48,8 @@ export interface BoardDraft {
   category: BoardCategory
   title: string
   body: string
+  /** Ids from addImage, in the order they are shown. */
+  images: string[]
 }
 
 export const useBoardApi = () => {
@@ -51,7 +59,7 @@ export const useBoardApi = () => {
   return {
     fetchPosts: () => $fetch<{ posts: BoardPost[], can_write: boolean }>(`${base}/posts`),
     fetchPost: (id: string) =>
-      $fetch<{ post: BoardPost, comments: BoardComment[], can_write: boolean }>(post(id)),
+      $fetch<{ post: BoardPostDetail, comments: BoardComment[], can_write: boolean }>(post(id)),
     createPost: (draft: BoardDraft & { private: boolean }) =>
       $fetch<{ id: string }>(`${base}/posts`, { method: 'POST', body: draft }),
     updatePost: (id: string, draft: BoardDraft) =>
@@ -61,10 +69,13 @@ export const useBoardApi = () => {
       $fetch(`${post(id)}/private`, { method: 'PUT', body: { private: isPrivate } }),
     setLike: (id: string, liked: boolean) =>
       $fetch(`${post(id)}/like`, { method: liked ? 'PUT' : 'DELETE' }),
-    addComment: (id: string, body: string) =>
-      $fetch(`${post(id)}/comments`, { method: 'POST', body: { body } }),
+    addComment: (id: string, comment: { body: string, images: string[] }) =>
+      $fetch(`${post(id)}/comments`, { method: 'POST', body: comment }),
     deleteComment: (id: string) =>
-      $fetch(`${base}/comments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      $fetch(`${base}/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    addImage: (data: string) =>
+      $fetch<{ id: string }>(`${base}/images`, { method: 'POST', body: { data } }),
+    imageUrl: (id: string) => `${base}/images/${encodeURIComponent(id)}`
   }
 }
 

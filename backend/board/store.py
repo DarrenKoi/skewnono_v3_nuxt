@@ -8,7 +8,7 @@ import os
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple
 
@@ -47,7 +47,25 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_comments_post ON comments(post_id);
+-- A picture is sent when it is pasted and has no post until the text is posted.
+-- One in a comment carries both ids. data stays last: the other columns are read
+-- without touching it.
+CREATE TABLE IF NOT EXISTS images (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
+  comment_id TEXT REFERENCES comments(id) ON DELETE CASCADE,
+  position INTEGER,
+  mimetype TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  data BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_images_post ON images(post_id);
+CREATE INDEX IF NOT EXISTS ix_images_comment ON images(comment_id);
 """
+
+# How long a pasted picture waits for its post.
+DRAFT_IMAGE_LIFE = timedelta(days=1)
 
 
 def _db_path() -> str:
@@ -66,6 +84,10 @@ class Missing(Exception):
 
 class Forbidden(Exception):
     """The caller sees it but may not do this to it."""
+
+
+class ImageGone(Exception):
+    """A picture that is not this author's to put here, or no longer exists."""
 
 
 class Viewer(NamedTuple):
@@ -98,8 +120,16 @@ def _db(write: bool = False):
         conn.close()
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _stamp(at: datetime) -> str:
+    return at.isoformat(timespec="milliseconds")
+
+
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return _stamp(_utcnow())
 
 
 def _select(conn, viewer: Viewer, where: str = "1", args: dict | None = None) -> list[dict]:
@@ -152,7 +182,14 @@ def get_post(post_id: str, viewer: Viewer) -> tuple[dict, list[dict]]:
         rows = conn.execute(
             "SELECT * FROM comments WHERE post_id = ? ORDER BY created_at, rowid", (post_id,)
         )
-        return post, [_comment_with_rights(dict(row), viewer) for row in rows]
+        comments = [_comment_with_rights(dict(row), viewer) for row in rows]
+        images = conn.execute(
+            "SELECT id, comment_id FROM images WHERE post_id = ? ORDER BY position", (post_id,)
+        ).fetchall()
+        # A post is the holder whose id no comment has: None.
+        for holder, comment_id in [(post, None), *((c, c["id"]) for c in comments)]:
+            holder["images"] = [i["id"] for i in images if i["comment_id"] == comment_id]
+        return post, comments
 
 
 def _comment_with_rights(comment: dict, viewer: Viewer) -> dict:
@@ -163,7 +200,59 @@ def _comment_with_rights(comment: dict, viewer: Viewer) -> dict:
     return comment
 
 
-def create_post(author: dict, category: str, title: str, body: str, private: bool) -> str:
+def add_image(owner_id: str, mimetype: str, data: bytes) -> str:
+    image_id = uuid.uuid4().hex
+    with _db(write=True) as conn:
+        conn.execute(
+            "DELETE FROM images WHERE post_id IS NULL AND created_at < ?",
+            (_stamp(_utcnow() - DRAFT_IMAGE_LIFE),),
+        )
+        conn.execute(
+            "INSERT INTO images (id,owner_id,mimetype,created_at,data) VALUES (?,?,?,?,?)",
+            (image_id, owner_id, mimetype, _now(), data),
+        )
+    return image_id
+
+
+def get_image(image_id: str, viewer: Viewer) -> tuple[str, bytes]:
+    with _db() as conn:
+        row = conn.execute("SELECT * FROM images WHERE id = ?", (image_id,)).fetchone()
+        if row is None:
+            raise Missing
+        if row["post_id"]:
+            _find(conn, row["post_id"], viewer)
+        elif row["owner_id"] != viewer.id:
+            raise Missing
+        return row["mimetype"], row["data"]
+
+
+def _place_images(
+    conn, images: list[str], owner_id: str, post_id: str, comment_id: str | None = None
+) -> None:
+    """Make ``images`` exactly what this post or comment holds, in this order.
+
+    ``comment_id IS ?`` keeps the two apart: every picture in a comment carries
+    the post's id as well, and an edited post must not touch those.
+    """
+    marks = ",".join("?" for _ in images)
+    conn.execute(
+        f"DELETE FROM images WHERE post_id = ? AND comment_id IS ? AND id NOT IN ({marks})",
+        (post_id, comment_id, *images),
+    )
+    for position, image_id in enumerate(images):
+        placed = conn.execute(
+            "UPDATE images SET post_id = ?, comment_id = ?, position = ?"
+            " WHERE id = ? AND owner_id = ?"
+            " AND (post_id IS NULL OR (post_id = ? AND comment_id IS ?))",
+            (post_id, comment_id, position, image_id, owner_id, post_id, comment_id),
+        )
+        if not placed.rowcount:
+            raise ImageGone
+
+
+def create_post(
+    author: dict, category: str, title: str, body: str, images: list[str] | None, private: bool
+) -> str:
     post_id = uuid.uuid4().hex
     with _db(write=True) as conn:
         conn.execute(
@@ -172,6 +261,7 @@ def create_post(author: dict, category: str, title: str, body: str, private: boo
             (post_id, author["id"], author["name"], author["dept"], category, title,
              body, "author" if private else None, _now()),
         )
+        _place_images(conn, images or [], author["id"], post_id)
     return post_id
 
 
@@ -185,7 +275,10 @@ def set_private(post_id: str, viewer: Viewer, private: bool) -> None:
             conn.execute("UPDATE posts SET private_by = ? WHERE id = ?", (by, post_id))
 
 
-def update_post(post_id: str, viewer: Viewer, category: str, title: str, body: str) -> None:
+def update_post(
+    post_id: str, viewer: Viewer, category: str, title: str, body: str, images: list[str] | None
+) -> None:
+    """``images`` None leaves the pictures as they are."""
     with _db(write=True) as conn:
         if not _find(conn, post_id, viewer)["mine"]:
             raise Forbidden
@@ -193,6 +286,8 @@ def update_post(post_id: str, viewer: Viewer, category: str, title: str, body: s
             "UPDATE posts SET category = ?, title = ?, body = ?, updated_at = ? WHERE id = ?",
             (category, title, body, _now(), post_id),
         )
+        if images is not None:
+            _place_images(conn, images, viewer.id, post_id)
 
 
 def delete_post(post_id: str, viewer: Viewer) -> None:
@@ -214,7 +309,9 @@ def set_like(post_id: str, viewer: Viewer, liked: bool) -> dict:
         return {"like_count": post["like_count"], "liked": post["liked"]}
 
 
-def add_comment(post_id: str, viewer: Viewer, author: dict, body: str) -> str:
+def add_comment(
+    post_id: str, viewer: Viewer, author: dict, body: str, images: list[str] | None
+) -> str:
     comment_id = uuid.uuid4().hex
     with _db(write=True) as conn:
         _find(conn, post_id, viewer)
@@ -223,6 +320,7 @@ def add_comment(post_id: str, viewer: Viewer, author: dict, body: str) -> str:
             "created_at) VALUES (?,?,?,?,?,?,?)",
             (comment_id, post_id, author["id"], author["name"], author["dept"], body, _now()),
         )
+        _place_images(conn, images or [], author["id"], post_id, comment_id)
     return comment_id
 
 
