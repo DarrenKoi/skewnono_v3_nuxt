@@ -7,7 +7,7 @@
 // all, and an MCNT tip's Tip Width is held against that one tip's own readings.
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
 import { tipLabel } from './afmInfo.ts'
-import { measuredAt } from './afmSearch.ts'
+import { NO_RECIPE_NAME, measuredAt } from './afmSearch.ts'
 import { isOutside, robustSd, tipRuns, type ControlLimits } from './afmTrend.ts'
 import { median } from './stats.ts'
 
@@ -62,7 +62,7 @@ export const tipPoints = (rows: AfmFileRow[]): TipPoint[] =>
     return [{
       key: row.filename,
       time: Date.parse(measuredAt(row)),
-      recipe: row.recipe_name || '이름 없음',
+      recipe: row.recipe_name || NO_RECIPE_NAME,
       lot: row.lot_id ?? '',
       slot: String(row.slot_number ?? ''),
       type,

@@ -7,17 +7,21 @@ import { slotKey } from './afmLotHistory.ts'
 import type { AfmMeasurement } from '~/composables/useAfmCart'
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
 
-// Backend rows carry the measurement time as a raw HHMMSS code separate from
-// formatted_date; fold it into the display date so lists show
-// "YYYY-MM-DD HH:MM:SS". A row with no date stays '' rather than a bare time.
+// "HH:MM:SS" of a HHMM or HHMMSS code; '' for anything else (the office writes a
+// missing time as null or `NA`).
+export const clockOf = (code: string | null | undefined): string => {
+  const [, hour, minute, second = '00'] = /^(\d\d)(\d\d)(\d\d)?$/.exec(code ?? '') ?? []
+  return hour && hour < '24' && minute! < '60' && second < '60' ? `${hour}:${minute}:${second}` : ''
+}
+
+// Backend rows carry the measurement time as a code separate from formatted_date;
+// fold it into the display date so lists show "YYYY-MM-DD HH:MM:SS". A row with no
+// date stays '' rather than a bare time. The measurement's own start where the list
+// has it: `time` is the session's on MAP608, shared by every measurement of it.
 export const measuredAt = (row: AfmFileRow): string => {
   const day = row.formatted_date ?? ''
-  // The measurement's own start where the list has it: `time` is the session's
-  // on MAP608, shared by every measurement of the session.
-  const code = row.measured_time ?? row.time ?? ''
-  if (!day || !/^\d{4,6}$/.test(code)) return day
-  const padded = code.padEnd(6, '0')
-  return `${day} ${padded.slice(0, 2)}:${padded.slice(2, 4)}:${padded.slice(4, 6)}`
+  const clock = clockOf(row.measured_time) || clockOf(row.time)
+  return day && clock ? `${day} ${clock}` : day
 }
 
 // The one place a backend list row becomes an AfmMeasurement. The row type
@@ -51,7 +55,8 @@ export const uniqueFiles = (rows: AfmFileRow[]): AfmFileRow[] => {
 
 // What a recipe is called on screen and in the filter: a menu item cannot have
 // an empty value.
-export const recipeNameOf = (row: AfmMeasurement): string => row.recipeName || '이름 없음'
+export const NO_RECIPE_NAME = '이름 없음'
+export const recipeNameOf = (row: AfmMeasurement): string => row.recipeName || NO_RECIPE_NAME
 
 export interface AfmSearchFilters {
   // What the box holds: every word of it must be somewhere in the row.

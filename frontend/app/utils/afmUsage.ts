@@ -1,10 +1,11 @@
 // Pure logic for AFM 가동 현황: one tool's measurement list, read along time —
-// how much it measured each day, at which hours, and where measurements failed.
+// how much it measured each day, at which hours, and how much of it was left
+// not completed or invalid.
 // No DOM/Nuxt imports so it runs under `node --test`. A day is `formatted_date`
-// and an hour the head of the `time` code, as text: nothing here goes through
-// `Date`, so no timezone can move a measurement to another day.
+// and an hour the head of a time code, as text, so no timezone can move a
+// measurement to another day.
 import { inclusiveDayCount, shiftIsoDate } from './dateTime.ts'
-import { dateWindow, toMeasurement } from './afmSearch.ts'
+import { clockOf } from './afmSearch.ts'
 import type { AfmFileRow } from '~/composables/useAfmDetailApi'
 
 export interface UsageRow {
@@ -12,23 +13,19 @@ export interface UsageRow {
   row: AfmFileRow
   // null: the measurement belongs to no day.
   day: string | null
-  // 0–23; null where the list has no usable `time`.
+  // 0–23 of the measurement's own start; null where the list has none.
   hour: number | null
-  // "HH:MM:SS", '' with no usable `time`.
+  // "HH:MM:SS" of that start, else of the session; '' with neither.
   clock: string
+  // `clock` is the session's. MAP608 gives every measurement of a session one
+  // `time`, and leaves `measured_time` out on some (office 확인 2026-10-07).
+  session: boolean
   // '' where the list names none.
   recipe: string
   lot: string
   points: number | null
   notCompleted: number | null
   invalid: number | null
-}
-
-// The office writes a missing time as null or `NA`; a tool writes HHMM or HHMMSS.
-const clockOf = (time: string | null | undefined): string => {
-  if (!time || !/^\d{4,6}$/.test(time)) return ''
-  const code = time.padEnd(6, '0')
-  return Number(code.slice(0, 2)) > 23 ? '' : `${code.slice(0, 2)}:${code.slice(2, 4)}:${code.slice(4, 6)}`
 }
 
 export const hourOf = (time: string | null | undefined): number | null => {
@@ -40,8 +37,9 @@ export const usageRows = (rows: AfmFileRow[]): UsageRow[] =>
   rows.map(row => ({
     row,
     day: (row.formatted_date ?? '').slice(0, 10) || null,
-    hour: hourOf(row.measured_time ?? row.time),
-    clock: clockOf(row.measured_time ?? row.time),
+    hour: hourOf(row.measured_time),
+    clock: clockOf(row.measured_time) || clockOf(row.time),
+    session: !clockOf(row.measured_time) && !!clockOf(row.time),
     recipe: row.recipe_name ?? '',
     lot: row.lot_id ?? '',
     points: row.point_count ?? null,
@@ -49,10 +47,17 @@ export const usageRows = (rows: AfmFileRow[]): UsageRow[] =>
     invalid: row.invalid_count ?? null
   }))
 
-// [first day, last day] of a 기간: the search page's own window (the last N
-// days ending today), or with no preset the span of the dated measurements.
-export const usageWindow = (rows: AfmFileRow[], days: number | null, today: string): [string, string] | null =>
-  dateWindow(rows.map(toMeasurement), days, today)
+// `12/27 (일)`.
+export const dayLabel = (day: string): string =>
+  `${day.slice(5).replace('-', '/')} (${'일월화수목금토'[new Date(`${day}T00:00:00Z`).getUTCDay()]})`
+
+// [first day, last day] of a 기간: the last N days ending today, as 측정 검색 counts
+// them, or with no preset the span of the dated measurements.
+export const usageWindow = (rows: UsageRow[], days: number | null, today: string): [string, string] | null => {
+  if (days) return [shiftIsoDate(today, days - 1), today]
+  const dated = rows.flatMap(r => r.day ?? []).sort()
+  return dated.length ? [dated[0]!, dated.at(-1)!] : null
+}
 
 // Every calendar day of a window, oldest first — idle days included.
 export const usageDays = ([from, to]: [string, string]): string[] => {
@@ -64,6 +69,35 @@ export const usageDays = ([from, to]: [string, string]): string[] => {
 export const inWindow = (rows: UsageRow[], [from, to]: [string, string]): UsageRow[] =>
   rows.filter(r => r.day !== null && r.day >= from && r.day <= to)
 
+export interface UsagePeriods {
+  now: UsageRow[]
+  before: UsageRow[]
+}
+
+// A window's rows and those of the same number of days just before it, to hold
+// against each other. The window ends in a day that is not over, so on the last
+// day of both only what had started by `clock` counts; a measurement whose start
+// nobody recorded could be on either side of it, and is left out of both. Null
+// where the list begins later than the days before do.
+export const comparePeriods = (rows: UsageRow[], [from, to]: [string, string], clock: string): UsagePeriods | null => {
+  const n = inclusiveDayCount(from, to)
+  const [first, last] = [shiftIsoDate(from, n), shiftIsoDate(to, n)]
+  if (!rows.some(r => r.day !== null && r.day <= first)) return null
+  const upTo = (window: [string, string]) =>
+    inWindow(rows, window).filter(r => r.day !== window[1] || (r.hour !== null && r.clock <= clock))
+  return { now: upTo([from, to]), before: upTo([first, last]) }
+}
+
+// `known` measurements carry the value, `hit` of them have it above zero.
+export interface UsageShare {
+  hit: number
+  known: number
+}
+const shareOf = (rows: UsageRow[], key: 'notCompleted' | 'invalid'): UsageShare => {
+  const known = rows.filter(r => r[key] !== null)
+  return { hit: known.filter(r => r[key]! > 0).length, known: known.length }
+}
+
 export interface UsageSummary {
   count: number
   activeDays: number
@@ -74,14 +108,13 @@ export interface UsageSummary {
   // Summed over the measurements that have a count; the rest are `pointsMissing`.
   points: number
   pointsMissing: number
-  // `known` measurements carry the value, `hit` of them have it above zero.
-  notCompleted: { hit: number, known: number }
+  notCompleted: UsageShare
+  invalid: UsageShare
 }
 
 export const usageSummary = (rows: UsageRow[]): UsageSummary => {
   const activeDays = new Set(rows.map(r => r.day)).size
   const counted = rows.filter(r => r.points !== null)
-  const judged = rows.filter(r => r.notCompleted !== null)
   return {
     count: rows.length,
     activeDays,
@@ -90,47 +123,47 @@ export const usageSummary = (rows: UsageRow[]): UsageSummary => {
     lots: new Set(rows.map(r => r.lot).filter(Boolean)).size,
     points: counted.reduce((sum, r) => sum + r.points!, 0),
     pointsMissing: rows.length - counted.length,
-    notCompleted: { hit: judged.filter(r => r.notCompleted! > 0).length, known: judged.length }
+    notCompleted: shareOf(rows, 'notCompleted'),
+    invalid: shareOf(rows, 'invalid')
   }
 }
 
-export interface DaySeries {
-  name: string
-  // One count per day of the window.
-  values: number[]
+export interface UsageDay {
+  count: number
+  notCompleted: UsageShare
+  invalid: UsageShare
 }
 
-// Reads 기타. The zero-width space keeps the bucket a series of its own beside
-// a recipe that is itself named 기타: ECharts keys a legend entry by series name.
-export const OTHER_RECIPES = '기타\u200B'
-export const TOP_RECIPES = 5
+export const dailyUsage = (rows: UsageRow[], days: string[]): UsageDay[] => {
+  const byDay = Map.groupBy(rows, r => r.day)
+  return days.map((day) => {
+    const own = byDay.get(day) ?? []
+    return { count: own.length, notCompleted: shareOf(own, 'notCompleted'), invalid: shareOf(own, 'invalid') }
+  })
+}
 
-// Daily counts, stacked by the window's most-measured recipes; everything else
-// — a measurement with no recipe name included — is 기타. Equal counts rank by
-// name, so the stack order does not depend on the order rows arrived in.
-export const dailyByRecipe = (rows: UsageRow[], days: string[]): DaySeries[] => {
-  const totals = new Map<string, number>()
-  for (const r of rows) if (r.recipe) totals.set(r.recipe, (totals.get(r.recipe) ?? 0) + 1)
-  const top = [...totals.entries()]
-    .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
-    .slice(0, TOP_RECIPES)
-    .map(([recipe]) => recipe)
-  const index = new Map(days.map((day, i) => [day, i]))
-  const series = [...top, OTHER_RECIPES].map(name => ({ name, values: days.map(() => 0) }))
-  for (const r of rows) {
-    const at = index.get(r.day ?? '')
-    if (at === undefined) continue
-    const slot = top.indexOf(r.recipe)
-    series[slot < 0 ? top.length : slot]!.values[at]! += 1
-  }
-  return series.filter(s => s.name !== OTHER_RECIPES || s.values.some(Boolean))
+export interface RecipeRank {
+  // '' for the measurements that name none.
+  recipe: string
+  count: number
+  // Between the two periods; null with none to compare.
+  change: number | null
+}
+
+// Most measured first, equal counts by name.
+export const recipeRank = (rows: UsageRow[], periods: UsagePeriods | null): RecipeRank[] => {
+  const countsOf = (of: UsageRow[]) => new Map([...Map.groupBy(of, r => r.recipe)].map(([recipe, own]) => [recipe, own.length]))
+  const [now, before] = [countsOf(periods?.now ?? []), countsOf(periods?.before ?? [])]
+  return [...countsOf(rows)]
+    .map(([recipe, count]) => ({ recipe, count, change: periods && (now.get(recipe) ?? 0) - (before.get(recipe) ?? 0) }))
+    .sort((a, b) => b.count - a.count || (a.recipe < b.recipe ? -1 : 1))
 }
 
 export interface HourGrid {
   // [day index, hour, count], only where count > 0.
   cells: [number, number, number][]
   max: number
-  // Measurements with no usable `time`, left out of every cell.
+  // Measurements with no start of their own, left out of every cell.
   missing: number
 }
 
@@ -146,33 +179,6 @@ export const hourGrid = (rows: UsageRow[], days: string[]): HourGrid => {
   }
   const cells = [...counts.entries()].map(([key, count]): [number, number, number] => [Math.floor(key / 24), key % 24, count])
   return { cells, max: Math.max(0, ...counts.values()), missing }
-}
-
-export interface FailureDaily {
-  // null: no measurement in the window carries either column, so there is
-  // nothing to draw — not "no failures".
-  series: { notCompleted: number[], invalid: number[] } | null
-  // Measurements a series could not judge because its column is null there.
-  notCompletedMissing: number
-  invalidMissing: number
-}
-
-export const failureDaily = (rows: UsageRow[], days: string[]): FailureDaily => {
-  const index = new Map(days.map((day, i) => [day, i]))
-  const notCompleted = days.map(() => 0)
-  const invalid = days.map(() => 0)
-  let notCompletedMissing = 0
-  let invalidMissing = 0
-  for (const r of rows) {
-    const at = index.get(r.day ?? '')
-    if (at === undefined) continue
-    if (r.notCompleted === null) notCompletedMissing += 1
-    else if (r.notCompleted > 0) notCompleted[at]! += 1
-    if (r.invalid === null) invalidMissing += 1
-    else if (r.invalid > 0) invalid[at]! += 1
-  }
-  const known = rows.some(r => index.has(r.day ?? '') && (r.notCompleted !== null || r.invalid !== null))
-  return { series: known ? { notCompleted, invalid } : null, notCompletedMissing, invalidMissing }
 }
 
 // Where a day's column sits in a chart whose plot is inset by `grid` px, as

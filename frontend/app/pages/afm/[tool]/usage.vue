@@ -1,9 +1,11 @@
 <template>
-  <div class="space-y-6">
+  <div class="flex min-h-[820px] flex-col gap-3 lg:h-full">
     <EbeamMetaBar
+      flat
       :eyebrow="`AFM · ${toolName}`"
       title="AFM 가동 현황"
-      :subtitle="subtitle"
+      :stats="stats"
+      cadence="목록은 30분마다 갱신 · 3개월 보존"
     >
       <template #toggle>
         <nav
@@ -27,209 +29,108 @@
       title="측정 목록을 불러오는 중입니다."
     />
 
-    <UAlert
+    <div
       v-else-if="error"
-      color="error"
-      variant="soft"
-      icon="i-lucide-triangle-alert"
-      title="측정 목록을 불러오지 못했습니다."
-    />
+      class="dashboard-surface flex flex-1 flex-col items-center justify-center gap-2 rounded-(--sk-r-card) text-sm text-(--sk-bad-ink)"
+    >
+      측정 목록을 불러오지 못했습니다.
+      <UButton
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-rotate-ccw"
+        label="다시 시도"
+        @click="refresh()"
+      />
+    </div>
 
     <AppEmptyState
       v-else-if="!span || !range"
       icon="i-lucide-activity"
       title="날짜가 있는 측정이 없습니다."
-      description="이 장비의 측정 목록에 측정일(formatted_date)이 있는 측정이 없어 가동 현황을 낼 수 없습니다."
+      :description="undated ? `이 장비의 측정 ${undated.toLocaleString()}건에 모두 측정일(formatted_date)이 없어 가동 현황을 낼 수 없습니다.` : '이 장비의 측정 목록이 비어 있습니다.'"
     />
 
     <template v-else>
-      <!-- 기간 + 요약: 아래의 모든 숫자와 차트는 이 기간 안에서 셉니다. -->
-      <section class="dashboard-surface rounded-(--sk-r-card)">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-(--sk-border) px-4 py-3">
-          <span class="sk-meta">{{ range[0] }} ~ {{ range[1] }} · {{ days.length }}일</span>
-          <div class="flex items-center gap-2">
-            <span class="sk-label">기간</span>
-            <SkNavPillGroup
-              v-model="period"
-              :items="PERIODS"
-              label="기간"
-            />
-          </div>
+      <section
+        class="dashboard-surface flex shrink-0 flex-wrap items-stretch rounded-(--sk-r-card)"
+        aria-label="기간 요약"
+      >
+        <div
+          class="flex items-center gap-1 px-4 py-3"
+          role="group"
+          aria-label="기간"
+        >
+          <span class="mr-1 sk-label">기간</span>
+          <SkChip
+            v-for="item in PERIODS"
+            :key="item.label"
+            size="sm"
+            :label="item.label"
+            :active="state.period === item.days"
+            @click="state.period = item.days"
+          />
         </div>
-        <div class="grid grid-cols-4 gap-2.5 p-4 xl:grid-cols-7">
-          <div
-            v-for="tile in tiles"
-            :key="tile.label"
-            class="flex flex-col gap-0.5 rounded-(--sk-r-nav) bg-(--sk-muted-surface) px-3.5 py-3"
-          >
-            <span class="sk-label">{{ tile.label }}</span>
-            <span
-              class="font-mono text-xl font-semibold tracking-tight tabular-nums"
-              :class="tile.warn ? 'text-(--sk-warn-ink)' : 'text-(--sk-ink)'"
-            >{{ tile.value }}</span>
-            <span class="truncate sk-meta">{{ tile.meta }}</span>
-          </div>
+        <div
+          v-for="tile in tiles"
+          :key="tile.label"
+          class="flex flex-1 flex-col gap-0.5 border-l border-(--sk-border-soft) px-5 py-3"
+        >
+          <span class="sk-label">{{ tile.label }}</span>
+          <span class="font-mono text-xl font-semibold tracking-tight tabular-nums text-(--sk-ink)">{{ tile.value }}</span>
+          <span class="sk-meta">{{ tile.note }}</span>
         </div>
       </section>
 
-      <div class="grid items-start gap-6 xl:grid-cols-12">
+      <div class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_500px]">
         <AfmCard
-          class="xl:col-span-7"
           icon="i-lucide-chart-column"
-          title="일별 측정 건수"
+          title="날짜를 따라 세로로 읽습니다"
+          fill
         >
           <template #actions>
-            <span class="sk-meta">측정이 많은 recipe {{ TOP_RECIPES }}개 + 기타 · 날짜를 누르면 그날의 측정을 봅니다</span>
+            <span
+              v-if="hours.max"
+              class="flex items-center gap-1.5 sk-meta"
+            >
+              시간당 측정 <span class="sk-value-num">1</span>
+              <span
+                class="h-2 w-20 rounded-full"
+                :style="{ background: `linear-gradient(90deg, ${SK_SEQ.join(', ')})` }"
+              />
+              <span class="sk-value-num">{{ Math.max(hours.max, 2) }}건</span>
+            </span>
           </template>
-          <p
-            v-if="!rows.length"
-            class="flex h-72 items-center justify-center sk-body"
-          >
-            이 기간에 측정이 없습니다.
-          </p>
-          <AfmUsageDayBars
-            v-else
+          <AfmUsageDayLanes
             :days="days"
-            :series="daily"
-            stacked
+            :daily="daily"
+            :hours="hours"
             :selected="day"
-            :export-name="`${toolId}-usage-daily`"
-            @select="picked = $event"
+            :export-name="`${toolId}-usage`"
+            @select="state.day = $event"
           />
+          <template #footer>
+            <p class="sk-meta">
+              두 비율은 그 값이 기록된 측정 가운데 미완료 · 무효 행이 하나라도 있는 측정의 몫입니다{{ hours.missing ? ` · 시작 시각이 없는 측정 ${hours.missing.toLocaleString()}건은 시간 칸에서 뺐습니다` : '' }}{{ periods ? ` · 앞 ${state.period}일과의 비교는 두 기간 모두 마지막 날 ${clock.slice(0, 5)} 까지 시작한 측정으로 합니다` : '' }}
+            </p>
+          </template>
         </AfmCard>
 
-        <AfmCard
-          class="xl:col-span-5"
-          icon="i-lucide-grid-3x3"
-          title="시간대별 측정"
-        >
-          <template
-            v-if="hours.missing"
-            #actions
-          >
-            <span class="sk-meta">시각 없는 측정 {{ hours.missing.toLocaleString() }}건 제외</span>
-          </template>
-          <p
-            v-if="!hours.cells.length"
-            class="flex h-72 items-center justify-center sk-body"
-          >
-            이 기간에 시각이 있는 측정이 없습니다.
-          </p>
-          <AfmUsageHourHeat
-            v-else
+        <div class="flex min-h-0 min-w-0 flex-col gap-3">
+          <AfmUsageDayList
+            class="flex-1"
+            :tool-id="toolId"
             :days="days"
-            :cells="hours.cells"
-            :max="hours.max"
-            :selected="day"
-            :export-name="`${toolId}-usage-hours`"
-            @select="picked = $event"
+            :day="day"
+            :rows="dayList"
+            @select="state.day = $event"
           />
-          <p
-            v-if="toolName === 'MAP608'"
-            class="mt-2 sk-meta"
-          >
-            시간대는 측정 시작 시각으로 셉니다. 그 값이 없는 MAP608 측정은 세션 시작 시각에 모입니다.
-          </p>
-        </AfmCard>
-
-        <AfmCard
-          class="xl:col-span-5"
-          icon="i-lucide-circle-alert"
-          title="미완료·무효 측정"
-        >
-          <template
-            v-if="failures.series && failureMissing"
-            #actions
-          >
-            <span class="sk-meta">{{ failureMissing }}</span>
-          </template>
-          <p
-            v-if="!failures.series"
-            class="flex h-72 items-center justify-center px-6 text-center sk-body"
-          >
-            측정 목록에 미완료·무효 열(not_completed_count, invalid_count)이 아직 적재되지 않았습니다.
-          </p>
-          <AfmUsageDayBars
-            v-else
-            :days="days"
-            :series="failureSeries"
-            :selected="day"
-            :export-name="`${toolId}-usage-failures`"
-            @select="picked = $event"
+          <AfmUsageRecipeRank
+            v-model:scope="state.rank"
+            :rows="ranked"
+            :scopes="[{ value: 'window', label: periodLabel }, { value: 'day', label: day ? dayLabel(day) : '날짜' }]"
           />
-        </AfmCard>
-
-        <AfmCard
-          class="xl:col-span-7"
-          icon="i-lucide-list"
-          title="선택한 날의 측정"
-          :count="dayList.length"
-          flush
-        >
-          <template #actions>
-            <span class="sk-meta"><b class="sk-value-num">{{ day ?? '–' }}</b> · 최근 측정부터 · 행을 누르면 측정을 엽니다</span>
-          </template>
-          <p
-            v-if="!dayList.length"
-            class="px-4 py-10 text-center sk-body"
-          >
-            {{ day ? '이 날에는 측정이 없습니다.' : '이 기간에 측정이 없습니다.' }}
-          </p>
-          <div
-            v-else
-            class="max-h-80 overflow-auto"
-          >
-            <table class="w-full border-collapse">
-              <thead class="sticky top-0 bg-(--sk-surface)">
-                <tr class="border-b border-(--sk-border)">
-                  <th
-                    v-for="h in HEADERS"
-                    :key="h.label"
-                    class="px-3 py-2 whitespace-nowrap sk-label"
-                    :class="h.num ? 'text-right' : 'text-left'"
-                  >
-                    {{ h.label }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in dayList"
-                  :key="item.row.filename"
-                  class="cursor-pointer border-b border-(--sk-border-soft) hover:bg-(--sk-muted-surface)"
-                  tabindex="0"
-                  @click="open(item)"
-                  @keydown.enter="open(item)"
-                >
-                  <td class="px-3 py-1.5 whitespace-nowrap sk-value-num">
-                    {{ item.clock || '–' }}
-                  </td>
-                  <td class="px-3 py-1.5 sk-value-num">
-                    {{ item.recipe || '–' }}
-                  </td>
-                  <td class="px-3 py-1.5 whitespace-nowrap sk-value-num">
-                    {{ item.lot || '–' }} / {{ item.row.slot_number ?? '–' }}
-                  </td>
-                  <td class="px-3 py-1.5 text-right sk-value-num">
-                    {{ item.points ?? '–' }}
-                  </td>
-                  <td
-                    class="px-3 py-1.5 text-right sk-value-num"
-                    :class="item.notCompleted ? 'font-semibold text-(--sk-warn-ink)' : ''"
-                  >
-                    {{ item.notCompleted ?? '–' }}
-                  </td>
-                  <td
-                    class="px-3 py-1.5 text-right sk-value-num"
-                    :class="item.invalid ? 'font-semibold text-(--sk-bad-ink)' : ''"
-                  >
-                    {{ item.invalid ?? '–' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </AfmCard>
+        </div>
       </div>
     </template>
   </div>
@@ -237,21 +138,20 @@
 
 <script setup lang="ts">
 import {
-  TOP_RECIPES,
-  dailyByRecipe,
+  comparePeriods,
+  dailyUsage,
   dayRows,
-  failureDaily,
   hourGrid,
   inWindow,
   latestDay,
+  recipeRank,
+  usageDays,
   usageRows,
   usageSummary,
   usageWindow,
-  usageDays,
-  type UsageRow
+  type UsageShare
 } from '~/utils/afmUsage'
-import { toMeasurement } from '~/utils/afmSearch'
-import { SK_STATE } from '~/utils/chartPalette'
+import { SK_SEQ } from '~/utils/chartPalette'
 
 // `key` remounts the page per tool, so the route params are read once.
 definePageMeta({
@@ -261,86 +161,86 @@ definePageMeta({
 const toolId = String(useRoute().params.tool ?? '')
 const toolName = toolId.toUpperCase()
 const { fabs } = useAfmToolData()
-const cart = useAfmCart(toolId)
 
-const { data, pending, error } = useAfmDetailApi().useAfmTipRows(toolName)
+const { data, pending, error, refresh } = useAfmDetailApi().useAfmTipRows(toolName)
 
-// 기간 counts back from today, in the viewer's own time zone — as 측정 검색 does.
-const today = todayStamp()
+// 기간 ends when the list was read, in the viewer's own time zone.
+const readAt = ref(new Date())
+watch(data, () => {
+  readAt.value = new Date()
+})
+const clock = computed(() => readAt.value.toTimeString().slice(0, 8))
 
 const all = computed(() => usageRows(data.value ?? []))
 const undated = computed(() => all.value.filter(r => r.day === null).length)
 // The tool's whole dated span, whatever 기간 says.
-const span = computed(() => usageWindow(data.value ?? [], null, today))
-const subtitle = computed(() => [
-  `측정 ${(all.value.length - undated.value).toLocaleString()}건`,
-  ...(span.value ? [`${span.value[0]} ~ ${span.value[1]}`] : []),
-  ...(undated.value ? [`날짜 없는 측정 ${undated.value.toLocaleString()}건 제외`] : [])
-].join(' · '))
+const span = computed(() => usageWindow(all.value, null, ''))
+const stats = computed(() => span.value
+  ? [
+      { key: 'span', label: '목록의 측정', value: `${dayLabel(span.value[0])} – ${dayLabel(span.value[1])}` },
+      ...(undated.value ? [{ key: 'undated', label: '날짜 없는 측정', value: `${undated.value.toLocaleString()}건 제외` }] : [])
+    ]
+  : [])
 
-const PERIODS = [
-  { value: '7', label: '7일' },
-  { value: '30', label: '30일' },
-  { value: 'all', label: '전체' }
-] as const
-const period = ref<typeof PERIODS[number]['value']>('30')
+const PERIODS = [{ days: 7, label: '7일' }, { days: 30, label: '30일' }, { days: null, label: '전체' }]
+// What was chosen outlives the page, so coming back from a measurement finds the
+// day as it was left.
+const state = useState(`afm-usage:${toolId}`, () => ({
+  period: 30 as number | null,
+  day: null as string | null,
+  rank: 'window'
+}))
+const periodLabel = computed(() => PERIODS.find(item => item.days === state.value.period)!.label)
 
-const range = computed(() => usageWindow(data.value ?? [], period.value === 'all' ? null : Number(period.value), today))
+const range = computed(() => state.value.period ? usageWindow(all.value, state.value.period, formatDateStamp(readAt.value)) : span.value)
 const days = computed(() => range.value ? usageDays(range.value) : [])
 const rows = computed(() => range.value ? inWindow(all.value, range.value) : [])
+const periods = computed(() => range.value && state.value.period ? comparePeriods(all.value, range.value, clock.value) : null)
 
-const summary = computed(() => usageSummary(rows.value))
+const percent = ({ hit, known }: UsageShare) => known ? `${(100 * hit / known).toFixed(1)}%` : '기록 없음'
 const tiles = computed(() => {
-  const s = summary.value
-  const { hit, known } = s.notCompleted
+  const s = usageSummary(rows.value)
+  const past = periods.value && usageSummary(periods.value.before)
+  const now = periods.value && usageSummary(periods.value.now)
+  const n = state.value.period
+  const change = past ? now!.count - past.count : 0
   return [
-    { label: '측정', value: s.count.toLocaleString(), meta: '건' },
-    { label: '가동일', value: `${s.activeDays} / ${days.value.length}일`, meta: '측정이 1건 이상인 날' },
-    { label: '일평균', value: s.perActiveDay === null ? '–' : s.perActiveDay.toFixed(1), meta: '가동일 하루당 측정' },
-    { label: 'Recipe', value: s.recipes.toLocaleString(), meta: '종' },
-    { label: 'Lot', value: s.lots.toLocaleString(), meta: '개' },
     {
-      label: '측정 point',
-      value: s.pointsMissing === s.count && s.count ? '–' : s.points.toLocaleString(),
-      meta: s.pointsMissing ? `point 수 없는 측정 ${s.pointsMissing.toLocaleString()}건 제외` : 'point_count 합'
+      label: '측정',
+      value: `${s.count.toLocaleString()}건`,
+      note: past
+        ? `앞 ${n}일보다 ${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toLocaleString()}건`
+        : n ? `목록이 앞 ${n}일을 다 담고 있지 않아 비교하지 않습니다` : '전체는 비교할 앞 기간이 없습니다'
     },
     {
-      label: '미완료 측정',
-      value: known ? `${hit} / ${known}건` : '–',
-      meta: known ? (known < s.count ? `값 없는 측정 ${(s.count - known).toLocaleString()}건 제외` : 'FAILED·STOPPED point가 있는 측정') : '미완료 열이 아직 없습니다',
-      warn: hit > 0
+      label: '측정한 날',
+      value: `${s.activeDays} / ${days.value.length}일`,
+      note: s.perActiveDay === null ? '측정 기록이 없습니다' : `측정한 날 하루 평균 ${s.perActiveDay.toFixed(1)}건`
+    },
+    {
+      label: '미완료 있는 측정',
+      value: percent(s.notCompleted),
+      note: `${s.notCompleted.hit} / ${s.notCompleted.known}건${past ? ` · 앞 ${n}일과 비교 ${percent(past.notCompleted)} → ${percent(now!.notCompleted)}` : ''} · 무효 있는 측정 ${percent(s.invalid)}`
+    },
+    {
+      label: 'Recipe · Lot',
+      value: `${s.recipes.toLocaleString()} · ${s.lots.toLocaleString()}`,
+      note: `스캔한 위치 ${s.points.toLocaleString()}${s.pointsMissing ? ` · 위치 수 없는 ${s.pointsMissing.toLocaleString()}건 제외` : ''}`
     }
   ]
 })
 
-const daily = computed(() => dailyByRecipe(rows.value, days.value))
+const daily = computed(() => dailyUsage(rows.value, days.value))
 const hours = computed(() => hourGrid(rows.value, days.value))
-const failures = computed(() => failureDaily(rows.value, days.value))
-const failureSeries = computed(() => [
-  { name: '미완료 포함', values: failures.value.series?.notCompleted ?? [], color: SK_STATE.warn },
-  { name: 'Valid=FALSE 포함', values: failures.value.series?.invalid ?? [], color: SK_STATE.bad }
-])
-// A measurement whose column is null is in neither series: say how many.
-const failureMissing = computed(() => {
-  const { notCompletedMissing: a, invalidMissing: b } = failures.value
-  if (!a && !b) return ''
-  return a === b ? `값 없는 측정 ${a.toLocaleString()}건 제외` : `값 없는 측정 제외: 미완료 ${a.toLocaleString()}건 · 무효 ${b.toLocaleString()}건`
+
+// The day on show: the one picked, or the end of the window nearest to it; with
+// none picked, the latest day that measured.
+const day = computed(() => {
+  const [first, last] = [days.value[0] ?? null, days.value.at(-1) ?? null]
+  const { day } = state.value
+  if (!day || !first || !last) return latestDay(rows.value) ?? last
+  return day < first ? first : day > last ? last : day
 })
-
-// The day on show: the one picked while it is inside the window, else the
-// latest day that measured.
-const picked = ref<string | null>(null)
-const day = computed(() =>
-  picked.value && days.value.includes(picked.value) ? picked.value : latestDay(rows.value))
 const dayList = computed(() => day.value ? dayRows(rows.value, day.value) : [])
-
-const HEADERS = [
-  { label: '시각' }, { label: 'Recipe' }, { label: 'Lot / Slot' },
-  { label: 'Point', num: true }, { label: '미완료', num: true }, { label: '무효', num: true }
-]
-
-const open = (item: UsageRow) => {
-  cart.addToHistory(toMeasurement(item.row))
-  navigateTo(`/afm/${toolId}/${encodeURIComponent(item.row.filename)}`)
-}
+const ranked = computed(() => state.value.rank === 'day' ? recipeRank(dayList.value, null) : recipeRank(rows.value, periods.value))
 </script>
