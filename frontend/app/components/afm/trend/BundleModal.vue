@@ -50,7 +50,7 @@ const props = defineProps<{
   centres: Map<string, RecipeCentre>
   showLimits: boolean
   notLoaded: number
-  // 02 포인트별 비교's 제외 choice, so the file's per-point reference is the screen's.
+  // 어느 포인트인가's 제외 choice, so the file's per-point reference is the screen's.
   pointsValidOnly: boolean
   // Details loaded and at least one suspect — the group can change while open.
   ready: boolean

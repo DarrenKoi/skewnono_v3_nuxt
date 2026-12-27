@@ -225,10 +225,8 @@ const statItems = computed(() => {
     : []
 })
 
-// Five lines are averaged so one noisy scan line is not read as a shape. The cut
-// opens in the middle and stays where it was put, as the nearest line of the
-// next point's scan.
-const SECTION_LINES = 5
+// The cut opens in the middle and stays where it was put, as the nearest line of
+// the next point's scan.
 const cut = ref<number | null>(null)
 const section = computed(() => {
   const ys = grid.value?.ys

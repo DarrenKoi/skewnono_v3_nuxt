@@ -1,44 +1,36 @@
 <template>
-  <AfmCard
-    icon="i-lucide-layout-grid"
-    title="어느 포인트인가"
-    class="shrink-0"
-    fill
-    flush
-  >
-    <div class="px-3 pb-2.5 pt-3">
-      <div
-        ref="chartEl"
-        class="h-[clamp(170px,28vh,290px)] w-full"
-      />
-      <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sk-value-num">
-        <template v-if="grid.min !== null">
-          {{ scaleLabel(grid.min) }}
-          <span
-            class="h-2 w-20 rounded-(--sk-r-sidebar)"
-            :style="{ background: `linear-gradient(90deg, ${SK_SCALE.join(', ')})` }"
-          />
-          {{ scaleLabel(grid.max ?? grid.min) }} nm
-        </template>
-        <template v-else>
-          유효한 값이 없습니다
-        </template>
+  <div class="px-3 pb-2.5 pt-3">
+    <div
+      ref="chartEl"
+      class="h-[clamp(170px,28vh,290px)] w-full"
+    />
+    <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap sk-value-num">
+      <template v-if="grid.min !== null">
+        {{ scaleLabel(domain[0]) }}
         <span
-          v-for="mark in marks"
-          :key="mark.label"
-          class="flex items-center gap-0.5 sk-meta"
-        >
-          <span :style="{ color: mark.color }">▲</span>{{ mark.label }}
-        </span>
-      </p>
-      <p class="mt-1 sk-meta">
-        Site X · Y 인덱스의 배열이며 웨이퍼 형상이 아닙니다. Site Y 가 큰 쪽이 위입니다.
-        <template v-if="shared">
-          한 Site 에 포인트가 여럿이면 유효한 값의 평균으로 칠합니다.
-        </template>
-      </p>
-    </div>
-  </AfmCard>
+          class="h-2 w-20 rounded-(--sk-r-sidebar)"
+          :style="{ background: `linear-gradient(90deg, ${SK_SCALE.join(', ')})` }"
+        />
+        {{ scaleLabel(domain[1]) }} nm
+      </template>
+      <template v-else>
+        유효한 값이 없습니다
+      </template>
+      <span
+        v-for="mark in marks"
+        :key="mark.label"
+        class="flex items-center gap-0.5 sk-meta"
+      >
+        <span :style="{ color: mark.color }">▲</span>{{ mark.label }}
+      </span>
+    </p>
+    <p class="mt-1 sk-meta">
+      Site X · Y 인덱스의 배열이며 웨이퍼 형상이 아닙니다. Site Y 가 큰 쪽이 위입니다.
+      <template v-if="shared">
+        한 Site 에 포인트가 여럿이면 유효한 값의 평균으로 칠합니다.
+      </template>
+    </p>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -54,6 +46,8 @@ const props = defineProps<{
   column: string
   names: Map<string, PointName>
   selected: string
+  // The rows hold a change from another measurement: signed, and coloured from 0.
+  delta?: boolean
   exportName: string
 }>()
 const emit = defineEmits<{ select: [point: string] }>()
@@ -62,7 +56,15 @@ const sk = useChartPalette()
 
 const grid = computed(() => siteGrid(props.rows, props.column))
 // One formatter for both ends, so a narrow range never prints the same text twice.
-const scaleLabel = computed(() => scaleFormatter(grid.value.min ?? 0, grid.value.max ?? 1))
+// A change is coloured from 0, the same reach on both sides.
+const domain = computed((): [number, number] => {
+  const { min, max } = grid.value
+  if (min === null || max === null) return [0, 1]
+  const reach = Math.max(Math.abs(min), Math.abs(max)) || 1
+  return props.delta ? [-reach, reach] : [min, max]
+})
+const scaleLabel = computed(() => scaleFormatter(...domain.value))
+const cellText = (value: number) => props.delta ? formatSignedNm(value, 1) : value.toFixed(1)
 const shared = computed(() => grid.value.cells.some(cell => cell.points.length > 1))
 // Seven to a side is what a 40px cell can print a number and a value in.
 const labelled = computed(() => grid.value.xs.length <= 7 && grid.value.ys.length <= 7)
@@ -90,7 +92,7 @@ const cellAt = (seriesIndex: number, dataIndex: number) =>
 const tooltipOf = (cell: SiteCell) => [
   `Site X ${cell.x} · Site Y ${cell.y}`,
   `포인트 ${escapeHtml(cell.points.map(point => props.names.get(point)?.no ?? point).join(', '))}`,
-  `${escapeHtml(props.column)}: ${cell.value === null ? '유효한 값 없음' : fmt2(cell.value)}${cell.valued > 1 ? ` (${cell.valued}개 평균)` : ''}`,
+  `${props.delta ? 'Δ ' : ''}${escapeHtml(props.column)}: ${cell.value === null ? '유효한 값 없음' : props.delta ? formatSignedNm(cell.value, 2) : fmt2(cell.value)}${cell.valued > 1 ? ` (${cell.valued}개 평균)` : ''}`,
   ...(cell.invalid ? [`값으로 쓰지 않은 포인트 ${cell.invalid}개 · ${escapeHtml(cell.state ?? 'State 없음')}`] : [])
 ].join('<br/>')
 
@@ -101,7 +103,7 @@ const siteNo = (cell: SiteCell) => {
 }
 
 const chartOption = computed<EChartsOption>(() => {
-  const { xs, ys, min, max } = grid.value
+  const { xs, ys } = grid.value
   const at = (cell: SiteCell) => [cell.x - xs[0]!, cell.y - ys[0]!]
   const ring = (cell: SiteCell) => cell.points.includes(props.selected)
     ? { borderColor: sk.value.ink, borderWidth: 3 }
@@ -132,8 +134,8 @@ const chartOption = computed<EChartsOption>(() => {
       show: false,
       seriesIndex: 0,
       dimension: 2,
-      min: min ?? 0,
-      max: max ?? 1,
+      min: domain.value[0],
+      max: domain.value[1],
       inRange: { color: [...SK_SCALE] }
     },
     series: [
@@ -150,7 +152,7 @@ const chartOption = computed<EChartsOption>(() => {
           rich: { v: { fontWeight: 700, fontSize: 12, lineHeight: 15 } },
           formatter: (p: unknown) => {
             const cell = cellOf(valued.value, p)
-            return `${siteNo(cell)}\n{v|${cell.value!.toFixed(1)}}`
+            return `${siteNo(cell)}\n{v|${cellText(cell.value!)}}`
           }
         },
         data: valued.value.map(cell => ({

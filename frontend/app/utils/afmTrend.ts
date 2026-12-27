@@ -66,7 +66,8 @@ export const prepareEntries = (items: { source: TrendSource, payload: AfmDetailP
       blocks: [...new Set([...names, ...rowsByBlock.keys()])],
       rowsByBlock
     }
-  }).sort((a, b) => a.time - b.time)
+  // A time nobody could read goes last, not wherever NaN lands.
+  }).sort((a, b) => (Number.isNaN(a.time) ? Infinity : a.time) - (Number.isNaN(b.time) ? Infinity : b.time) || 0)
 }
 
 // MAD-based σ: one excursion must not widen the limits that are meant to catch
@@ -116,17 +117,25 @@ const ITEMS: TrendStat[] = ['MEAN', 'STDEV', 'MIN', 'MAX', 'RANGE']
 // not stated FALSE. `nValid` counts by it and 측정 항목 간 관계 pairs by it.
 export const isValidRow = (row: AfmDetailRow): boolean => row.State === 'COMPLETED' && row.Valid !== false
 
-// Point → value for one block × column. A repeat recipe's later lap replaces
-// the earlier one. `validOnly` drops rows failing `isValidRow` BEFORE that
-// rule: a point whose last lap FAILED shows its last valid lap, and a point
-// with no valid row is absent.
-export const pointValues = (entry: TrendEntry, block: string, column: string, validOnly = false): Map<string, number> => {
-  const points = new Map<string, number>()
-  for (const row of entry.rowsByBlock.get(block) ?? []) {
-    const value = summaryNumber(row[column])
-    if (value !== null && (!validOnly || isValidRow(row))) points.set(row.measurement_point, value)
-  }
-  return points
+// Point → the row its value is read from, for one block × column. A repeat
+// recipe's later lap replaces the earlier one. `validOnly` drops rows failing
+// `isValidRow` BEFORE that rule: a point whose last lap FAILED shows its last
+// valid lap, and a point with no valid row is absent.
+const pointRows = (entry: TrendEntry, block: string, column: string, validOnly: boolean): Map<string, AfmDetailRow> =>
+  new Map((entry.rowsByBlock.get(block) ?? [])
+    .filter(row => summaryNumber(row[column]) !== null && (!validOnly || isValidRow(row)))
+    .map(row => [row.measurement_point, row]))
+
+export const pointValues = (entry: TrendEntry, block: string, column: string, validOnly = false): Map<string, number> =>
+  new Map([...pointRows(entry, block, column, validOnly)].map(([point, row]) => [point, summaryNumber(row[column])!]))
+
+// Point → what is wrong with its reading (the State, or 'Valid FALSE'): of the
+// row `pointValues` took the value from, else of the point's last row.
+export const pointIssues = (entry: TrendEntry, block: string, column: string, validOnly: boolean): Map<string, string> => {
+  const read = new Map((entry.rowsByBlock.get(block) ?? []).map(row => [row.measurement_point, row]))
+  for (const [point, row] of pointRows(entry, block, column, validOnly)) read.set(point, row)
+  return new Map([...read].flatMap(([point, row]) =>
+    isValidRow(row) ? [] : [[point, row.State === 'COMPLETED' ? 'Valid FALSE' : row.State]]))
 }
 
 // One measurement's statistics for a block × column: the Summary's when it has
@@ -156,10 +165,11 @@ export const measurementStats = (entry: TrendEntry, block: string, column: strin
   return { MEAN: mean(values), STDEV: sampleStd(values), MIN: min, MAX: max, RANGE: max - min, source: 'data', ...counts }
 }
 
-// Why a measurement has no statistics for a block.
+// Why a measurement has no statistics for a block × column.
 export const missingReason = (entry: TrendEntry, block: string): string => {
+  if (!entry.blocks.includes(block)) return '블록 없음'
   const rows = entry.rowsByBlock.get(block) ?? []
-  return rows.length && rows.every(row => row.State === 'STOPPED') ? '블록 STOPPED' : '블록 없음'
+  return rows.length && rows.every(row => row.State === 'STOPPED') ? '블록 STOPPED' : '항목 값 없음'
 }
 
 export interface RecipeCentre {
@@ -235,6 +245,26 @@ export const trendRows = (
   return { rows, centres }
 }
 
+// 언제 달라졌나 in one sentence: what was computed, never why. It counts what was
+// judged, so a measurement with no value or no band is not claimed to be inside.
+const ANSWER_NAMES = 3
+export const trendAnswer = (rows: TrendRow[], centres: Map<string, RecipeCentre>, showLimits: boolean): string => {
+  const valued = rows.filter(row => row.value !== null)
+  if (!valued.length) return '이 블록과 항목의 값이 있는 측정이 없습니다'
+  if (!showLimits) return `값이 있는 측정 ${valued.length}건 · 기준 범위를 껐습니다`
+  const out = valued.filter(row => row.out)
+  if (out.length) {
+    const names = out.slice(0, ANSWER_NAMES).map(({ entry }) => `${entry.lot}·${entry.slot}`).join(', ')
+    return `기준 범위 밖 ${out.length}건 · ${names}${out.length > ANSWER_NAMES ? ` 외 ${out.length - ANSWER_NAMES}건` : ''}`
+  }
+  const judged = valued.filter(row => row.role === 'target' && centres.get(row.entry.recipe)?.limits).length
+  if (judged) return `판정한 ${judged}건이 모두 기준 범위 안입니다`
+  if (valued.some(row => centres.get(row.entry.recipe)?.limits)) return '기준 말고는 판정할 측정이 없습니다'
+  return rows.some(row => row.role === 'baseline')
+    ? '기준 값이 2건이 될 때까지 판정을 보류합니다'
+    : '값이 있는 측정이 2건 이상이어야 기준 범위를 냅니다'
+}
+
 // 측정별 요약 as a sheet: the on-screen columns, with Lot · Slot and n (유효)
 // split so each cell holds one number Excel can sort. The time keeps its year,
 // which the screen's `shortTime` drops: a sheet outlives the screen. A time that
@@ -270,7 +300,8 @@ export interface PointMatrix {
   points: string[]
   rows: { key: string, values: (number | null)[] }[]
   baseline: (number | null)[]
-  // 'selected' falls back to the group mean when the selection has no values.
+  // 'selected' falls back to the group mean when the selection is not in it. A
+  // reference that is, and has no value, leaves a gap instead.
   baselineUsed: PointBaseline
 }
 
@@ -319,8 +350,8 @@ export interface VarianceSplit {
   // STDEV of the measurements' MEANs, and the mean of their STDEVs.
   lotSd: number
   waferSd: number
-  // lot share of lot² + wafer², 0–100.
-  lotPct: number
+  // lot share of lot² + wafer², 0–100; null when neither varied.
+  lotPct: number | null
 }
 
 export const varianceSplit = (stats: Pick<MeasurementStats, 'MEAN' | 'STDEV'>[]): VarianceSplit | null => {
@@ -330,22 +361,26 @@ export const varianceSplit = (stats: Pick<MeasurementStats, 'MEAN' | 'STDEV'>[])
   const lotSd = sampleStd(means)
   const waferSd = mean(sds)
   const total = lotSd ** 2 + waferSd ** 2
-  return { lotSd, waferSd, lotPct: total ? Math.round(100 * lotSd ** 2 / total) : 0 }
+  return { lotSd, waferSd, lotPct: total ? Math.round(100 * lotSd ** 2 / total) : null }
 }
 
 export interface RepeatPair {
   sample: string
   recipe: string
+  // Every measurement of the sample, and how many of them have a MEAN.
   keys: string[]
+  used: number
+  // Between the first and the last of those compared.
   hours: number
-  // MAX − MIN of the re-measurements' MEANs, and that over the wafer σ̄.
-  spread: number
+  // MAX − MIN of the re-measurements' MEANs (null under two), and that over the
+  // wafer σ̄.
+  spread: number | null
   ratio: number | null
 }
 
 // Re-measurements of one sample by one recipe (a different recipe measures a
-// different thing, so it is not a repeat), kept only where two of them have a
-// MEAN to compare. Entries arrive in time order; the wafer σ̄ is the recipe's.
+// different thing, so it is not a repeat). Entries arrive in time order; the
+// wafer σ̄ is the recipe's.
 export const repeatPairs = (
   entries: { key: string, sample: string, recipe: string, time: number, mean: number | null }[],
   waferSdOf: (recipe: string) => number | null
@@ -357,19 +392,21 @@ export const repeatPairs = (
     if (group) group.push(entry)
     else groups.set(id, [entry])
   }
-  return [...groups.values()].flatMap((group) => {
-    const means = group.flatMap(entry => entry.mean ?? [])
-    if (means.length < 2) return []
-    const spread = Math.max(...means) - Math.min(...means)
+  return [...groups.values()].filter(group => group.length > 1).map((group) => {
+    const compared = group.filter(entry => entry.mean !== null)
+    const means = compared.flatMap(entry => entry.mean ?? [])
+    const spread = means.length > 1 ? Math.max(...means) - Math.min(...means) : null
+    const span = spread === null ? group : compared
     const waferSd = waferSdOf(group[0]!.recipe)
-    return [{
+    return {
       sample: group[0]!.sample,
       recipe: group[0]!.recipe,
       keys: group.map(entry => entry.key),
-      hours: (group[group.length - 1]!.time - group[0]!.time) / 3_600_000,
+      used: compared.length,
+      hours: (span.at(-1)!.time - span[0]!.time) / 3_600_000,
       spread,
-      ratio: waferSd ? spread / waferSd : null
-    }]
+      ratio: spread !== null && waferSd ? spread / waferSd : null
+    }
   })
 }
 
@@ -416,26 +453,55 @@ export const healthSeries = (entries: TrendEntry[]): HealthPoint[] =>
     }
   })
 
-// The times at which the tip is a different one from the last measurement that
-// named its tip: its ID or seat differs, or — a new tip in the same seat — its
-// Mileage fell AND it was picked up anew. The counter belongs to the tip and
-// was never seen to fall on one, but a restart or a manual reset is unobserved,
-// so a fall alone is not taken as a change (office 확인 2026-10-07; nothing
-// records the change itself). A measurement with no Tip ID neither is nor
-// hides a change.
-export const tipChanges = (health: HealthPoint[]): number[] => {
-  const named = [...health].filter(h => h.tip !== null).sort((a, b) => a.time - b.time)
-  return named.flatMap((h, i) => {
+// Which measurements were made with a different tip from the last one that named
+// its tip: its ID or seat differs, or — a new tip in the same seat — its Mileage
+// fell AND it was picked up anew. The counter belongs to the tip and was never
+// seen to fall on one, but a restart or a manual reset is unobserved, so a fall
+// alone is not taken as a change (office 확인 2026-10-07; nothing records the
+// change itself). A measurement with no Tip ID neither is nor hides a change.
+// `health` is in time order.
+const changedTip = (health: HealthPoint[]): Set<HealthPoint> => {
+  const named = health.filter(h => h.tip !== null)
+  return new Set(named.filter((h, i) => {
     const last = named[i - 1]
-    if (!last) return []
+    if (!last) return false
     const fell = h.mileage !== null && last.mileage !== null && h.mileage < last.mileage
     const repicked = !!h.pickUp && !!last.pickUp && h.pickUp !== last.pickUp
-    return h.tip !== last.tip || (fell && repicked) ? [h.time] : []
+    return h.tip !== last.tip || (fell && repicked)
+  }))
+}
+
+// The times of those changes, whatever order the points come in.
+export const tipChanges = (health: HealthPoint[]): number[] =>
+  [...changedTip([...health].sort((a, b) => a.time - b.time))].map(h => h.time)
+
+export interface TipRun {
+  // Indexes into `health`, both included.
+  from: number
+  to: number
+  tip: string | null
+}
+
+// The measurements one tip made in a row. `health` is in time order
+// (healthSeries). A measurement that names no tip stays in the run around it.
+export const tipRuns = (health: HealthPoint[]): TipRun[] => {
+  const changed = changedTip(health)
+  const runs: TipRun[] = []
+  health.forEach((h, i) => {
+    const last = runs.at(-1)
+    if (last && !changed.has(h)) {
+      last.to = i
+      last.tip ??= h.tip
+    } else {
+      runs.push({ from: i, to: i, tip: h.tip })
+    }
   })
+  return runs
 }
 
 // `MM/DD HH:mm`, local — the trend's tick and row format.
 export const shortTime = (time: number): string => {
+  if (!Number.isFinite(time)) return '시각 미상'
   const d = new Date(time)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`

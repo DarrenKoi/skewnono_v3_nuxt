@@ -1,6 +1,7 @@
 <template>
-  <div class="space-y-6">
+  <div class="flex min-h-[760px] flex-col gap-3 lg:h-full">
     <EbeamMetaBar
+      flat
       :eyebrow="`AFM · ${toolName}`"
       title="AFM 시계열 비교"
       :subtitle="`선택한 측정 ${groupedItems.length}건`"
@@ -60,223 +61,144 @@
     <template v-else>
       <UAlert
         v-if="failedCount > 0"
+        class="shrink-0"
         color="warning"
         variant="soft"
         icon="i-lucide-triangle-alert"
-        :title="`측정 ${failedCount}건을 불러오지 못했습니다.`"
-        description="아래 카드는 불러온 측정만 사용합니다."
+        :title="`측정 ${failedCount}건을 불러오지 못했습니다. 아래는 불러온 측정만 사용합니다.`"
       />
       <UAlert
         v-if="mixed"
+        class="shrink-0"
         color="warning"
         variant="soft"
         icon="i-lucide-triangle-alert"
-        :title="`recipe ${recipes.length}종이 섞인 그룹입니다.`"
-        :description="`${recipes.join(', ')} — 같은 이름의 측정 항목이 recipe마다 같은 측정량이라는 보장이 없습니다. 추세는 recipe별 시리즈와 기준 범위로 나누고, 포인트 비교와 항목 간 관계, 프로파일 겹쳐 보기는 선택한 측정의 recipe만 보이며, 변동 분해와 그룹 행은 내지 않습니다.`"
+        :title="`Recipe ${recipes.length}종이 섞인 그룹입니다. 이름이 같아도 같은 측정량이라는 보장이 없어, 추세는 Recipe 별로 나누고 포인트·대조·관계·단면은 고른 측정의 Recipe 만 봅니다.`"
       />
+      <!-- What is compared, always in sight · one question about it at a time. -->
+      <div class="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-3 lg:grid-cols-[344px_minmax(0,1fr)]">
+        <div class="flex min-h-0 flex-col gap-3">
+          <AfmTrendScopeCard
+            v-model:block="block"
+            v-model:column="column"
+            v-model:stat="stat"
+            :recipes="recipes"
+            :blocks="blockItems"
+            :columns="columnItems"
+            :facts="facts"
+          />
+          <AfmTrendMeasurementList
+            :rows="rows"
+            :stat="stat"
+            :selected="selected"
+            :not-completed="notCompleted"
+            :repeat-keys="repeatKeys"
+            :pairing="tab === 'pair'"
+            :base="base"
+            @select="select"
+            @toggle-baseline="toggleBaseline"
+            @pick-base="pickedBase = $event"
+          />
+        </div>
 
-      <!-- 분석 조건: block × column × statistic, read by every card below. -->
-      <section class="dashboard-surface rounded-(--sk-r-card)">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-(--sk-border) px-4 py-3">
-          <div class="flex flex-wrap items-center gap-3.5">
-            <label class="flex items-center gap-1.5">
-              <span class="sk-label">블록</span>
-              <USelect
-                v-model="block"
-                :items="blockItems"
-                size="xs"
-                class="min-w-36"
-                aria-label="블록"
-              />
-            </label>
-            <div
-              class="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label="측정 항목"
-            >
-              <span class="sk-label">측정 항목</span>
-              <SkChip
-                v-for="c in columnItems"
-                :key="c"
-                size="sm"
-                :label="c"
-                :active="column === c"
-                @click="column = c"
-              />
-            </div>
-            <label class="flex items-center gap-1.5">
-              <span class="sk-label">통계</span>
-              <USelect
-                v-model="stat"
-                :items="AFM_SUMMARY_ITEMS"
-                size="xs"
-                class="min-w-24"
-                aria-label="통계 항목"
-              />
-            </label>
+        <section
+          class="dashboard-surface flex min-h-0 min-w-0 flex-col overflow-hidden rounded-(--sk-r-card)"
+          aria-label="비교 결과"
+        >
+          <div class="shrink-0 overflow-x-auto border-b border-(--sk-border) px-4">
+            <SkNavPillGroup
+              v-model="tab"
+              :items="TABS"
+              label="질문"
+              class="gap-x-5! whitespace-nowrap"
+            />
           </div>
-          <span class="sk-meta">{{ mixed ? `recipe ${recipes.length}종 · recipe별로 시리즈를 나눕니다` : `같은 recipe ${entries.length}건 · ${recipes[0] ?? ''}` }}</span>
-        </div>
-        <AfmTrendKpiStrip
-          class="p-4"
-          :kpis="kpis"
-        />
-      </section>
-
-      <AfmTrendSection
-        num="01"
-        title="추세"
-        :hint="`측정마다 분포를 입히고, ${pinned ? '기준으로 고정한 측정' : '그룹'}의 평균 ± 3σ를 ${bandName}로 긋습니다. 범위 밖의 측정은 붉은 점으로 표시합니다. 관리 한계나 규격이 아닌 참고 범위입니다.`"
-      />
-      <div class="grid grid-cols-1 gap-6 2xl:grid-cols-12">
-        <AfmTrendChart
-          v-model:show-limits="showLimits"
-          class="min-w-0 2xl:col-span-8"
-          :rows="rows"
-          :recipes="recipes"
-          :centres="centres"
-          :block="block"
-          :column="column"
-          :stat="stat"
-          :selected="selected"
-          :export-name="`${toolId}-trend`"
-          @select="select"
-        />
-        <AfmTrendMeasurementList
-          class="min-w-0 2xl:col-span-4"
-          :rows="rows"
-          :stat="stat"
-          :selected="selected"
-          :repeat-keys="repeatKeys"
-          :mixed="mixed"
-          @select="select"
-          @toggle-baseline="toggleBaseline"
-        />
-      </div>
-
-      <AfmTrendSection
-        num="02"
-        title="포인트별 비교"
-        hint="x축이 시간 대신 포인트입니다. 센터·에지 패턴이 lot마다 되풀이되는지, 한 포인트만 흘러가는지가 보입니다."
-      />
-      <div
-        class="flex flex-wrap items-center gap-1.5 px-1"
-        role="group"
-        aria-label="FAILED · Valid FALSE 행"
-      >
-        <span class="sk-label">FAILED · Valid FALSE 행</span>
-        <SkChip
-          size="sm"
-          label="포함"
-          :active="!pointsValidOnly"
-          @click="pointsValidOnly = false"
-        />
-        <SkChip
-          size="sm"
-          label="제외"
-          :active="pointsValidOnly"
-          @click="pointsValidOnly = true"
-        />
-        <span class="sk-meta">{{ pointScoped.invalid ? `값이 있는 해당 행 ${pointScoped.invalid}개를 ${pointsValidOnly ? '뺐습니다' : '포함하고 있습니다'}` : '해당하는 행이 없습니다' }} · 제외 기준은 06과 같고, 반복 측정 포인트는 마지막 유효 값을 씁니다</span>
-      </div>
-      <div class="grid grid-cols-1 gap-6 2xl:grid-cols-12">
-        <AfmTrendPointsChart
-          class="min-w-0 2xl:col-span-8"
-          :rows="pointScoped.rows"
-          :recipe="pointRecipe"
-          :block="block"
-          :column="column"
-          :selected="selected"
-          :export-name="`${toolId}-points`"
-          @select="select"
-        />
-        <AfmTrendStabilityChart
-          class="min-w-0 2xl:col-span-4"
-          :rows="pointScoped.rows"
-          :export-name="`${toolId}-point-stability`"
-        />
-      </div>
-
-      <AfmTrendSection
-        num="03"
-        title="그룹 통계"
-        hint="측정별 요약 한 줄씩, 그리고 변동이 lot 간에서 왔는지 wafer 안에서 왔는지."
-      />
-      <div class="grid grid-cols-1 items-start gap-6 2xl:grid-cols-12">
-        <AfmTrendStatsTable
-          class="min-w-0 2xl:col-span-8"
-          :rows="rows"
-          :block="block"
-          :column="column"
-          :stat="stat"
-          :selected="selected"
-          :mixed="mixed"
-          @select="select"
-        />
-        <div class="grid min-w-0 grid-cols-1 gap-6 2xl:col-span-4">
-          <AfmTrendVarianceSplit
+          <AfmTrendChart
+            v-if="tab === 'when'"
+            v-model:show-limits="showLimits"
+            :rows="rows"
+            :health="health"
+            :recipes="recipes"
+            :centres="centres"
+            :column="column"
+            :stat="stat"
+            :selected="selected"
+            :export-name="`${toolId}-trend`"
+            @select="select"
+          />
+          <AfmTrendPointMatrix
+            v-else-if="tab === 'point'"
+            v-model:valid-only="pointsValidOnly"
+            :rows="pointScoped.rows"
+            :block="block"
+            :column="column"
+            :invalid="pointScoped.invalid"
+            :recipe="pointRecipe"
+            :selected="selected"
+            :point="point"
+            :export-name="`${toolId}-points`"
+            @select="select"
+            @select-point="point = $event"
+          />
+          <AfmTrendPairCompare
+            v-else-if="tab === 'pair'"
+            :tool-id="toolId"
+            :rows="rows"
+            :health="health"
+            :block="block"
+            :column="column"
+            :base="base"
+            :target="selected"
+            :point="point"
+            :no-profile="noProfile"
+            :export-name="`${toolId}-pair`"
+            @select-point="point = $event"
+          />
+          <AfmTrendSpread
+            v-else-if="tab === 'spread'"
+            :rows="rows"
+            :block="block"
+            :column="column"
+            :stat="stat"
             :split="split"
-            :mixed="mixed"
-          />
-          <AfmTrendRepeatability
-            v-if="pairs.length"
             :pairs="pairs"
+            :selected="selected"
+            :mixed="mixed"
+            :pinned="pinned"
+            @select="select"
           />
-        </div>
+          <AfmTrendRelationChart
+            v-else-if="tab === 'relation'"
+            v-model:x="relationX"
+            v-model:y="relationY"
+            :entries="relationEntries"
+            :block="block"
+            :column="column"
+            :recipe="pointRecipe"
+            :selected="selected"
+            :export-name="`${toolId}-relation`"
+            @select="select"
+          />
+          <AfmTrendProfileOverlay
+            v-else-if="tab === 'profile'"
+            v-model:point="point"
+            v-model:opened="profilesOpened"
+            :tool="toolName"
+            :entries="relationEntries"
+            :recipe="pointRecipe"
+            :selected="selected"
+            :no-profile="noProfile"
+            :export-name="`${toolId}-profile-overlay`"
+          />
+          <AfmTrendDuration
+            v-else
+            :rows="durations"
+            :recipes="durationSummary"
+            :selected="selected"
+            @select="select"
+          />
+        </section>
       </div>
-
-      <AfmTrendSection
-        num="04"
-        title="장비 건강"
-        hint="값이 흔들린 측정에 FAILED·approach 증가가 같이 보이면 공정이 아니라 팁·장비를 먼저 의심합니다."
-      />
-      <AfmTrendHealthStrip
-        :health="health"
-        :selected="selected"
-        :export-name="`${toolId}-health`"
-        @select="select"
-      />
-
-      <AfmTrendSection
-        num="05"
-        title="측정 소요시간"
-        hint="Info의 Start Time과 End Time이 모두 있는 측정만 계산합니다. 값이 없는 측정은 이유를 표시합니다. 포인트당 시간은 소요시간을 측정 포인트 표의 행 수(반복 회차 포함, 블록이 여럿이면 행이 가장 많은 블록)로 나눈 값입니다."
-      />
-      <AfmTrendDuration
-        :rows="durations"
-        :recipes="durationSummary"
-        :selected="selected"
-        @select="select"
-      />
-
-      <AfmTrendSection
-        num="06"
-        title="측정 항목 간 관계"
-        hint="같은 측정, 같은 포인트 행의 두 값을 한 점으로 찍습니다. 직접 고른 그룹에서 관측된 관계이며 원인을 뜻하지 않습니다. recipe가 섞인 그룹은 선택한 측정의 recipe만 봅니다."
-      />
-      <AfmTrendRelationChart
-        :entries="relationEntries"
-        :block="block"
-        :column="column"
-        :recipe="pointRecipe"
-        :selected="selected"
-        :export-name="`${toolId}-relation`"
-        @select="select"
-      />
-
-      <AfmTrendSection
-        num="07"
-        title="1D 프로파일 겹쳐 보기"
-        hint="한 포인트의 라인 프로파일을 그룹의 측정끼리 실제 축척으로 겹칩니다. 같은 recipe, 같은 포인트, 1D, 같은 단위인 것만 함께 그리고 나머지는 이유와 함께 적습니다. 단위 변환, X 정렬, 보간은 하지 않으며, step height나 거칠기를 다시 계산하지 않습니다."
-      />
-      <AfmTrendProfileOverlay
-        :tool="toolName"
-        :entries="relationEntries"
-        :recipe="pointRecipe"
-        :selected="selected"
-        :no-profile="noProfile"
-        :export-name="`${toolId}-profile-overlay`"
-      />
     </template>
   </div>
 </template>
@@ -284,8 +206,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AfmSummaryItem } from '~/composables/useAfmDetailApi'
-import { AFM_SUMMARY_ITEMS } from '~/composables/useAfmDetailApi'
-import type { TrendKpi } from '~/components/afm/trend/KpiStrip.vue'
+import type { ScopeFact } from '~/components/afm/trend/ScopeCard.vue'
 import { mean } from '~/utils/stats'
 
 // `key` remounts the page per tool, so the route params are read once.
@@ -329,6 +250,20 @@ const select = (key: string) => {
   selected.value = key
 }
 
+// One question per tab; the rail beside them is what they are asked about.
+const TABS = [
+  { value: 'when', label: '언제 달라졌나' },
+  { value: 'point', label: '어느 포인트인가' },
+  { value: 'pair', label: '두 건은 무엇이 다른가' },
+  { value: 'spread', label: '얼마나 흔들렸나' },
+  { value: 'relation', label: '항목끼리 같이 움직이나' },
+  { value: 'profile', label: '단면이 달라졌나' },
+  { value: 'duration', label: '얼마나 걸렸나' }
+] as const
+const tab = ref<typeof TABS[number]['value']>('when')
+// The point the matrix, the pair and the profiles are on.
+const point = ref('')
+
 // Blocks in payload order; columns as today — the union, natural order.
 const blockItems = computed(() => [...new Set(entries.value.flatMap(entry => entry.blocks))])
 const columnItems = computed(() =>
@@ -353,9 +288,12 @@ const rows = computed(() => trend.value.rows)
 const centres = computed(() => trend.value.centres)
 const valued = computed(() => rows.value.filter(row => row.value !== null))
 // 고정 기준선: some loaded measurement is pinned, so μ and the band are its.
-const pinnedCount = computed(() => rows.value.filter(row => row.role === 'baseline').length)
-const pinned = computed(() => pinnedCount.value > 0)
-const bandName = computed(() => trendBandName(pinned.value))
+const pinned = computed(() => rows.value.some(row => row.role === 'baseline'))
+
+// 두 건 대조: the selected measurement is the 대상; its 기준 is apart from the
+// pinned baseline of the trend, and until picked is the measurement before it.
+const pickedBase = ref('')
+const base = computed(() => pairBase(entries.value, selected.value, pickedBase.value))
 
 // Start on the newest measurement that has a value; keep a pick that still exists.
 watch(rows, (next) => {
@@ -378,47 +316,62 @@ const pairs = computed(() => repeatPairs(
 // selected measurement's recipe only.
 const pointRecipe = computed(() => mixed.value ? rows.value.find(row => row.entry.key === selected.value)?.entry.recipe ?? recipes.value[0] ?? '' : '')
 const pointRows = computed(() => pointRecipe.value ? rows.value.filter(row => row.entry.recipe === pointRecipe.value) : rows.value)
-// 02's FAILED · Valid FALSE toggle: a per-viewer preference, off (rows kept) by default.
+// 어느 포인트인가's FAILED · Valid FALSE toggle: a per-viewer preference, off (rows kept) by default.
 const pointsValidOnly = usePersistedState<boolean>(
   'afm-trend-points-valid-only',
   'skewnono:afm.trendPointsValidOnly',
   { default: () => false, normalize: parsed => parsed === true, isEmpty: value => !value }
 )
 const pointScoped = computed(() => pointScope(pointRows.value, block.value, column.value, pointsValidOnly.value))
-// 측정 항목 간 관계 follows 02: one recipe's rows, never a pooled relation.
+// 항목 관계 and 단면 follow the matrix: one recipe's rows, never a pooled relation.
 const relationEntries = computed(() => pointRecipe.value ? entries.value.filter(entry => entry.recipe === pointRecipe.value) : entries.value)
-// 1D 프로파일 겹쳐 보기 never asks for a profile the list says does not exist.
+// Neither 단면 nor 두 건 대조 asks for a profile the list says does not exist.
 const noProfile = computed(() => new Set(groupedItems.value.filter(item => item.hasProfile === false).map(item => item.filename)))
+// What the relation tab holds by hand, and whether this group's profiles were
+// asked for: neither is carried over to another group.
+const relationX = ref('')
+const relationY = ref('')
+const profilesOpened = ref(false)
+watch(column, () => {
+  relationY.value = ''
+})
+watch(groupKey, () => {
+  relationX.value = ''
+  relationY.value = ''
+  profilesOpened.value = false
+})
 const repeatKeys = computed(() => new Set(pairs.value.flatMap(pair => pair.keys)))
 const health = computed(() => healthSeries(entries.value))
 const durations = computed(() => durationRows(entries.value))
 const durationSummary = computed(() => durationByRecipe(durations.value))
 
-const kpis = computed<TrendKpi[]>(() => {
-  const only = mixed.value ? null : centres.value.get(recipes.value[0] ?? '') ?? null
+const notCompleted = computed(() => new Map(health.value.map(h => [h.key, h.notCompleted])))
+const facts = computed<ScopeFact[]>(() => {
+  const only = centres.value.get(pointRecipe.value || recipes.value[0] || '')
+  const limits = only?.limits
   const outCount = valued.value.filter(row => row.out).length
   const troubled = health.value.filter(h => h.notCompleted > 0).length
-  const limits = only?.limits
   return [
     {
-      label: pinned.value ? '기준 평균 μ' : '그룹 평균 μ',
+      label: pinned.value ? `기준 μ · ${only?.n ?? 0}건` : mixed.value ? '고른 Recipe μ' : '그룹 μ',
       value: fmt2(only?.mu),
-      sub: mixed.value ? 'recipe별로 따로 냅니다' : `${column.value} · ${stat.value}`
+      hint: [pointRecipe.value, `${column.value} · ${stat.value} 의 평균`].filter(Boolean).join(' · ')
     },
-    { label: 'lot 간 σ', value: fmt2(split.value?.lotSd), sub: 'MEAN들의 표본 표준편차' },
-    { label: 'wafer 내 σ̄', value: fmt2(split.value?.waferSd), sub: '측정별 STDEV 평균' },
     {
-      label: `${bandName.value} 밖`,
-      value: `${outCount}건`,
-      sub: !showLimits.value
-        ? '기준 범위 꺼짐'
-        : limits
-          ? `${pinned.value ? `기준 ${pinnedCount.value}건의 ` : ''}μ ± 3σ · ${fmt2(limits.lcl)} ~ ${fmt2(limits.ucl)}`
-          : mixed.value ? 'recipe별 μ ± 3σ' : only?.reason ? `${only.reason} · 기준 값 2건 이상부터` : '값 2건 이상부터',
+      label: mixed.value ? '범위 밖 (전체)' : '기준 범위 밖',
+      value: showLimits.value ? `${outCount}건` : '꺼짐',
+      hint: [
+        mixed.value ? `Recipe 마다 자기 범위로 판정한 건수 · ${pointRecipe.value}` : '',
+        limits ? `μ ± 3σ · ${fmt2(limits.lcl)} ~ ${fmt2(limits.ucl)}` : only?.reason || '값이 2건 이상이어야 범위를 냅니다'
+      ].filter(Boolean).join(' · '),
       alert: outCount > 0
     },
-    { label: 'FAILED · STOPPED', value: `${troubled}건`, sub: `측정 ${entries.value.length}건 중`, alert: troubled > 0 },
-    { label: '재측정 쌍', value: `${pairs.value.length}쌍`, sub: '같은 Sample ID' }
+    {
+      label: '미완료 있음',
+      value: `${troubled}건`,
+      hint: `FAILED · STOPPED 행이 있는 측정 · 전체 ${entries.value.length}건 중`,
+      alert: troubled > 0
+    }
   ]
 })
 

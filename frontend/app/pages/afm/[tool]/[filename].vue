@@ -84,15 +84,23 @@
           v-if="view === 'one'"
           class="flex min-h-0 flex-col gap-3"
         >
-          <AfmDetailSiteGrid
+          <AfmCard
             v-if="hasSites"
-            :rows="lapped"
-            :column="column"
-            :names="names"
-            :selected="selectedPoint"
-            :export-name="`${filename}-site-grid`"
-            @select="selectPoint"
-          />
+            icon="i-lucide-layout-grid"
+            title="어느 포인트인가"
+            class="shrink-0"
+            fill
+            flush
+          >
+            <AfmDetailSiteGrid
+              :rows="lapped"
+              :column="column"
+              :names="names"
+              :selected="selectedPoint"
+              :export-name="`${filename}-site-grid`"
+              @select="selectPoint"
+            />
+          </AfmCard>
           <AfmDetailPointList
             class="flex-1"
             :readings="readings"

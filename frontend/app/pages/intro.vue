@@ -714,12 +714,12 @@ const pageGuides: PageGuide[] = [
   },
   {
     id: 'afm-see-together',
-    title: 'AFM See Together',
+    title: 'AFM 시계열 비교',
     path: '/afm/{tool}/see-together',
     icon: 'i-lucide-chart-line',
     section: 'afm',
     purpose: '여러 AFM measurement를 함께 비교합니다.',
-    description: '저장한 그룹이나 선택 항목을 기반으로 time-series 형태의 비교 관점을 제공합니다.',
+    description: '데이터 그룹에 담은 측정을 질문별 탭으로 비교합니다. 언제 달라졌는지, 어느 포인트인지, 두 건이 무엇이 다른지, 얼마나 흔들렸는지, 항목끼리 같이 움직이는지, 단면이 달라졌는지, 얼마나 걸렸는지를 한 화면씩 보며, 분석 조건과 측정 목록은 왼쪽에 늘 남습니다.',
     users: 'AFM 비교 분석자',
     notes: ['AFM 검색 결과의 명시적인 action에서 이동합니다.']
   },

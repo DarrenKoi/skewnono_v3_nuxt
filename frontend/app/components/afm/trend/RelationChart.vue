@@ -1,20 +1,17 @@
 <template>
-  <AfmCard
-    icon="i-lucide-scatter-chart"
-    title="항목 × 항목"
-  >
-    <template
-      v-if="state !== 'empty'"
-      #actions
+  <div class="flex min-h-0 flex-1 flex-col">
+    <AfmTrendAnswer
+      :text="answer"
+      note="직접 고른 그룹에서 본 관계이며 원인을 뜻하지 않습니다"
     >
-      <div class="flex flex-wrap items-center gap-2.5">
+      <template v-if="state !== 'empty'">
         <label class="flex items-center gap-1.5">
           <span class="sk-label">X</span>
           <USelect
             v-model="x"
             :items="xItems"
             size="xs"
-            class="min-w-44"
+            class="w-52"
             aria-label="X 항목"
           />
         </label>
@@ -24,44 +21,46 @@
             v-model="y"
             :items="columns.measured"
             size="xs"
-            class="min-w-44"
+            class="w-52"
             aria-label="Y 항목"
           />
         </label>
-      </div>
-    </template>
-
+      </template>
+    </AfmTrendAnswer>
     <p
       v-if="state !== 'chart'"
-      class="flex h-80 items-center justify-center sk-body"
+      class="flex min-h-72 flex-1 items-center justify-center sk-body"
     >
       {{ state === 'few' ? `두 값이 모두 있는 행이 ${summary.n}개입니다. ${RELATION_MIN_SAMPLES}개부터 그립니다.` : '이 블록에는 짝지을 숫자 항목이 없습니다.' }}
     </p>
     <div
       v-else
-      ref="chartEl"
-      class="h-80 w-full"
-    />
+      class="min-h-72 flex-1 px-3 pt-3"
+    >
+      <div
+        ref="chartEl"
+        class="h-full w-full"
+      />
+    </div>
     <p
       v-if="state !== 'empty'"
-      class="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 sk-meta"
+      class="flex shrink-0 flex-wrap gap-x-3.5 gap-y-0.5 px-4 pb-2.5 pt-1 sk-meta"
     >
-      <span>{{ [block, recipe && `${recipe}만`, `n ${summary.n}`].filter(Boolean).join(' · ') }}</span>
+      <span>{{ [block, recipe && `${recipe}만`].filter(Boolean).join(' · ') }}</span>
       <!-- The legend names only what is drawn: no chart, or no selected
            measurement among the samples, and its entry is left out. -->
       <template v-if="state === 'chart'">
-        <span>{{ summary.r === null ? 'r 계산 불가 (한 축의 값이 모두 같습니다)' : `r ${summary.r.toFixed(2)}` }}</span>
         <span v-if="relation.samples.some(s => s.key !== selected)">● {{ relation.samples.some(s => s.key === selected) ? '다른 측정' : '측정' }}</span>
         <span
           v-if="relation.samples.some(s => s.key === selected)"
           class="text-(--sk-ink)"
-        >● 선택한 측정</span>
+        >● 고른 측정</span>
       </template>
       <span>제외 {{ relation.excluded }}행 (COMPLETED가 아니거나 Valid FALSE)</span>
       <span v-if="relation.unpaired">값 없음 {{ relation.unpaired }}행</span>
       <span v-if="relation.unknownValid">Valid 미상 {{ relation.unknownValid }}행 포함</span>
     </p>
-  </AfmCard>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -85,31 +84,39 @@ const emit = defineEmits<{ select: [key: string] }>()
 const sk = useChartPalette()
 
 const columns = computed(() => relationColumns(props.entries, props.block))
-const xItems = computed(() => [...columns.value.measured, ...columns.value.usage])
-const x = ref('')
-const y = ref('')
-// Y follows the page's 측정 항목 only when THAT changes. The column list is
-// rebuilt on every group or baseline change, and resetting Y then would throw
-// away a pick that is still valid — so a list change replaces Y only when the
-// pick is gone.
-const pageY = () => {
-  const { measured } = columns.value
-  return measured.includes(props.column) ? props.column : measured[0] ?? ''
-}
-watch(() => props.column, () => {
-  y.value = pageY()
-}, { immediate: true })
-watch(columns, ({ measured }) => {
-  if (!measured.includes(y.value)) y.value = pageY()
+// What was picked by hand; '' follows the page's 측정 항목. Kept by the page, which
+// lets go of it when the group or the 측정 항목 changes.
+const pickedX = defineModel<string>('x', { required: true })
+const pickedY = defineModel<string>('y', { required: true })
+const y = computed({
+  get: () => {
+    const { measured } = columns.value
+    return [pickedY.value, props.column].find(c => measured.includes(c)) ?? measured[0] ?? ''
+  },
+  set: (value) => {
+    pickedY.value = value
+  }
 })
-// X starts on another column than Y; a pick that still exists is kept.
-watch([xItems, y], () => {
-  if (!xItems.value.includes(x.value)) x.value = xItems.value.find(c => c !== y.value) ?? ''
-}, { immediate: true })
+// Never the column on Y: a column against itself is always r = 1.
+const xItems = computed(() => [...columns.value.measured.filter(c => c !== y.value), ...columns.value.usage])
+const x = computed({
+  get: () => xItems.value.includes(pickedX.value) ? pickedX.value : xItems.value[0] ?? '',
+  set: (value) => {
+    pickedX.value = value
+  }
+})
 
 const relation = computed(() => relationSamples(props.entries, props.block, x.value, y.value))
 const summary = computed(() => relationSummary(relation.value.samples))
 const state = computed(() => relationState(x.value, y.value, summary.value.n))
+const answer = computed(() => {
+  if (state.value === 'empty') return '이 블록에서는 두 항목을 짝지을 수 없습니다'
+  const pair = `${columnLabel(x.value)} 와 ${columnLabel(y.value)}`
+  if (state.value === 'few') return `${pair} 를 함께 가진 행이 ${summary.value.n}개뿐입니다`
+  return summary.value.r === null
+    ? `${pair}: 한 축의 값이 모두 같아 상관계수를 낼 수 없습니다 (n = ${summary.value.n})`
+    : `${pair} 의 상관계수 r = ${summary.value.r.toFixed(2)} (n = ${summary.value.n})`
+})
 // The selected measurement's samples last, so they are drawn over the rest.
 const drawn = computed(() => {
   const { samples } = relation.value

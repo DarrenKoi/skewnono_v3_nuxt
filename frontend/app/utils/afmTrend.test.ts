@@ -8,6 +8,7 @@ import {
   isOutside,
   measurementStats,
   missingReason,
+  pointIssues,
   pointMatrix,
   pointScope,
   pointStability,
@@ -16,7 +17,10 @@ import {
   quartiles,
   repeatPairs,
   robustSd,
+  shortTime,
   tipChanges,
+  tipRuns,
+  trendAnswer,
   trendBandName,
   trendRows,
   trendTable,
@@ -122,6 +126,8 @@ test('measurementStats is null for a missing block or column, and says why', () 
   assert.equal(measurementStats(entry!, 'R', COL), null)
   assert.equal(missingReason(entry!, 'R'), '블록 STOPPED')
   assert.equal(missingReason(entry!, 'Nope'), '블록 없음')
+  // The block is there; it is the column that has nothing.
+  assert.equal(missingReason(entry!, 'L'), '항목 값 없음')
 })
 
 test('a Summary-less file lines up with its siblings by the rows\' own block', () => {
@@ -190,6 +196,8 @@ test('varianceSplit is lot σ of the MEANs against the mean wafer σ', () => {
   assert.equal(split.waferSd, 7 / 3)
   assert.equal(split.lotPct, Math.round(100 * 2 / (2 + (7 / 3) ** 2)))
   assert.equal(varianceSplit([{ MEAN: 1, STDEV: 1 }]), null)
+  // Nothing varied: there is no share to give, not a wafer share of 100%.
+  assert.equal(varianceSplit([{ MEAN: 10, STDEV: 0 }, { MEAN: 10, STDEV: 0 }])!.lotPct, null)
 })
 
 test('repeatPairs groups one sample under one recipe and rates the spread', () => {
@@ -200,9 +208,13 @@ test('repeatPairs groups one sample under one recipe and rates the spread', () =
     { key: 'd', sample: 'S.1', recipe: 'Q', time: 9e6, mean: 99 },
     { key: 'e', sample: 'S.1', recipe: 'Q', time: 9e6, mean: null }
   ], recipe => recipe === 'R' ? 1 : null)
-  assert.equal(pairs.length, 1)
-  assert.deepEqual(pairs[0], { sample: 'S.1', recipe: 'R', keys: ['a', 'c'], hours: 2, spread: 0.5, ratio: 0.5 })
-  // Q's S.1 has one MEAN between two files: nothing to compare.
+  assert.deepEqual(pairs[0], { sample: 'S.1', recipe: 'R', keys: ['a', 'c'], used: 2, hours: 2, spread: 0.5, ratio: 0.5 })
+  // Q measured S.1 twice too; with one MEAN between the two there is nothing to compare, and it says so.
+  assert.deepEqual(pairs[1], { sample: 'S.1', recipe: 'Q', keys: ['d', 'e'], used: 1, hours: 0, spread: null, ratio: null })
+  assert.equal(pairs.length, 2)
+  // The span is that of the measurements compared, not of the one without a MEAN.
+  const three = repeatPairs([0, 1, 3].map(h => ({ key: String(h), sample: 'S', recipe: 'R', time: h * 3_600_000, mean: h || null })), () => 1)[0]!
+  assert.deepEqual([three.keys.length, three.used, three.hours, three.spread], [3, 2, 2, 2])
   assert.equal(repeatPairs([{ key: 'a', sample: 'S', recipe: 'R', time: 0, mean: 1 }, { key: 'b', sample: 'S', recipe: 'R', time: 0, mean: 3 }], () => null)[0]!.ratio, null)
 })
 
@@ -396,4 +408,63 @@ test('pointScope swaps only the point values, and counts the rows the toggle dec
   )).find(s => s.point === '2')!.sd
   assert.notEqual(sd(included), null)
   assert.equal(sd(excluded), null)
+})
+
+test('tipRuns groups the measurements one tip made; one that names no tip stays in the run around it', () => {
+  const h = (time: number, tip: string | null, mileage: number | null = null, pickUp: string | null = null) =>
+    ({ key: String(time), time, notCompleted: 0, approach: null, mileage, tip, tipWidth: null, pickUp })
+  assert.deepEqual(tipRuns([h(1, null), h(2, 'A'), h(3, null), h(4, 'B'), h(5, 'B')]), [
+    { from: 0, to: 2, tip: 'A' }, { from: 3, to: 4, tip: 'B' }
+  ])
+  // The same seat, re-picked: a new run under the same name.
+  assert.deepEqual(tipRuns([h(1, 'A', 900, 'p1'), h(2, 'A', 10, 'p2')]), [
+    { from: 0, to: 0, tip: 'A' }, { from: 1, to: 1, tip: 'A' }
+  ])
+  assert.deepEqual(tipRuns([]), [])
+  // Two at one time: the change is where the tip is another, not the first with that time.
+  assert.deepEqual(tipRuns([h(1, 'A'), h(2, 'A'), h(2, 'B')]), [{ from: 0, to: 1, tip: 'A' }, { from: 2, to: 2, tip: 'B' }])
+})
+
+test('pointIssues speaks of the row the value came from, and of the last row where there is no value', () => {
+  const [entry] = prepareEntries([{ source: source('a'), payload: payload([], [
+    row('1', 1), row('2', 2, { State: 'FAILED' }), row('3', 3, { Valid: false }),
+    // A good lap, then a failed one: 포함 shows the failed value, 제외 the good one.
+    row('4', 10), row('4', 99, { State: 'FAILED' }),
+    // A failed lap with a value, then a good row with none: the value is still the failed one's.
+    row('5', 99, { State: 'FAILED' }), row('5', null),
+    row('6', null, { State: 'STOPPED' })
+  ]) }])
+  const issues = (validOnly: boolean) => Object.fromEntries(pointIssues(entry!, 'Block 1', COL, validOnly))
+  assert.deepEqual(issues(false), { 2: 'FAILED', 3: 'Valid FALSE', 4: 'FAILED', 5: 'FAILED', 6: 'STOPPED' })
+  assert.deepEqual(issues(true), { 2: 'FAILED', 3: 'Valid FALSE', 6: 'STOPPED' })
+})
+
+test('trendAnswer counts what was judged, and says so when nothing could be', () => {
+  const at = (key: string, value: number) => ({ source: source(key, { lotId: key }), payload: payload(summaryOf('1', { MEAN: value }), []) })
+  const read = (values: Record<string, number>, on = true, pins?: Set<string>) => {
+    const { rows, centres } = trendRows(prepareEntries(Object.entries(values).map(([k, v]) => at(k, v))), '1', COL, 'MEAN', on, pins)
+    return trendAnswer(rows, centres, on)
+  }
+  const calm = { a: 10, b: 11, c: 9, d: 10.5, e: 9.5 }
+  assert.equal(read(calm), '판정한 5건이 모두 기준 범위 안입니다')
+  assert.equal(read({ ...calm, f: 16 }), '기준 범위 밖 1건 · f·3')
+  assert.equal(read({ ...calm, f: 16, g: 17, h: 18, i: 19 }, true, new Set(['a', 'b', 'c'])), '기준 범위 밖 4건 · f·3, g·3, h·3 외 1건')
+  assert.equal(read(calm, true, new Set(['a'])), '기준 값이 2건이 될 때까지 판정을 보류합니다')
+  // Every measurement is the baseline: there is a band, and nothing to hold against it.
+  assert.equal(read({ a: 10, b: 11 }, true, new Set(['a', 'b'])), '기준 말고는 판정할 측정이 없습니다')
+  assert.equal(read({ a: 10 }), '값이 있는 측정이 2건 이상이어야 기준 범위를 냅니다')
+  assert.equal(read(calm, false), '값이 있는 측정 5건 · 기준 범위를 껐습니다')
+  assert.equal(read({}), '이 블록과 항목의 값이 있는 측정이 없습니다')
+})
+
+test('a measurement whose time cannot be read goes last and is never printed as NaN', () => {
+  const at = (key: string, day: string) => ({ source: source(key, { formattedDate: day }), payload: payload([], []) })
+  assert.deepEqual(prepareEntries([at('x', ''), at('b', '2026-10-02'), at('a', '2026-10-01')]).map(e => e.key), ['a', 'b', 'x'])
+  assert.equal(shortTime(Number.NaN), '시각 미상')
+})
+
+test('pointMatrix leaves Δ blank where the reference measurement has no point values', () => {
+  const series = [{ key: 'a', points: new Map<string, number>() }, { key: 'b', points: new Map([['1', 4]]) }]
+  assert.deepEqual(pointMatrix(series, 'first', null).baseline, [null])
+  assert.deepEqual([pointMatrix(series, 'selected', 'a').baseline, pointMatrix(series, 'selected', 'a').baselineUsed], [[null], 'selected'])
 })
