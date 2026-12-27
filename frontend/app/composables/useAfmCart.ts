@@ -16,6 +16,12 @@ export interface AfmMeasurement {
   hasImage?: boolean
   hasAlign?: boolean
   hasTip?: boolean
+  // What the list says of the measurement's rows and tip; null where it says
+  // nothing. Absent on what a browser stored before 2026-12-27.
+  notCompleted?: number | null
+  invalid?: number | null
+  points?: number | null
+  tip?: string
 }
 
 export interface AfmHistoryEntry extends AfmMeasurement {
@@ -40,7 +46,7 @@ export interface AfmSavedGroup {
 // 50 per 5 s per user: past that the page charts a partial group as if whole.
 export const AFM_GROUP_MAX = 20
 const MAX_HISTORY = 10
-const MAX_SAVED_GROUPS = 10
+export const AFM_SAVED_GROUPS_MAX = 10
 const MAX_RECENT_SEARCHES = 5
 
 type StorageKind = 'viewHistory' | 'groupedData' | 'savedGroups' | 'recentSearches' | 'baseline'
@@ -126,7 +132,7 @@ export const useAfmCart = (toolId: string) => {
       createdAt: new Date().toISOString()
     }
     const deduped = savedGroups.value.filter(group => group.name !== snapshot.name)
-    savedGroups.value = [snapshot, ...deduped].slice(0, MAX_SAVED_GROUPS)
+    savedGroups.value = [snapshot, ...deduped].slice(0, AFM_SAVED_GROUPS_MAX)
   }
 
   // `merge` keeps what is already in the group and appends only the new files.

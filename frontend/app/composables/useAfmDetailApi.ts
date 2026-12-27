@@ -159,14 +159,13 @@ export const useAfmDetailApi = () => {
   // has none of them.
   const fetchFiles = (tool: string) => get<AfmFilesResponse>(tool, '', '', { compact: '1' })
 
+  // `defer`: a page and its parts call this together, and the default would ask
+  // again for the list that is already on its way.
   const useAfmFiles = (tool: string) =>
-    useAsyncData(`afm-files:${tool}`, async () => {
-      const res = await fetchFiles(tool)
-      return res.data.map(toMeasurement)
-    })
+    useAsyncData(`afm-files:${tool}`, async () => toMeasurements((await fetchFiles(tool)).data), { dedupe: 'defer' })
 
-  // The same list, kept as the backend's rows: the tip columns are read by
-  // 팁 모니터링 alone, so they stay out of the measurement the cart persists.
+  // The same list, kept as the backend's rows: the tip's measured values are read
+  // by 팁 모니터링 alone, so they stay out of the measurement the cart persists.
   const useAfmTipRows = (tool: string) =>
     useAsyncData(`afm-tip-rows:${tool}`, async () => (await fetchFiles(tool)).data)
 

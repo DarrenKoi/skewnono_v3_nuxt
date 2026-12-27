@@ -692,12 +692,12 @@ const pageGuides: PageGuide[] = [
   },
   {
     id: 'afm-search',
-    title: 'AFM Measurement 검색',
+    title: 'AFM 측정 검색',
     path: '/afm/{tool}',
     icon: 'i-lucide-search',
     section: 'afm',
     purpose: '선택한 AFM tool의 measurement file을 검색합니다.',
-    description: 'tool별 file 목록을 검색하고, 비교 그룹에 담거나 상세 화면으로 이동합니다.',
+    description: '측정 목록을 표로 보여 주고 미완료·무효가 있는 측정을 칩으로 바로 좁힙니다. 행을 누르면 측정 상세가 열리고, 체크한 측정은 하단 줄의 비교 그룹에 모여 시계열 비교로 이어집니다.',
     users: 'AFM 담당 엔지니어',
     notes: ['행의 명시적인 action으로 상세(filename) 화면에 진입합니다.']
   },

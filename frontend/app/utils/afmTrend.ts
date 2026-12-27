@@ -5,7 +5,7 @@
 // payload the page already fetches, one request per measurement.
 import type { AfmDetailPayload, AfmDetailRow, AfmSummaryItem } from '~/composables/useAfmDetailApi'
 import { parseInfoTime } from './afmDuration.ts'
-import { tipWidthOf } from './afmInfo.ts'
+import { tipLabel, tipWidthOf } from './afmInfo.ts'
 import { blockNames, blockRows, comparePoints, pointState } from './afmPoints.ts'
 import { summaryNumber } from './afmSummary.ts'
 import { boxStats, type BoxStats } from './boxplotStats.ts'
@@ -439,19 +439,16 @@ const TIP_KEYS = ['Tip ID', 'Tip Cassette ID', 'Tip Port No', 'Tip Slot No']
 
 // Every data row of every block — health does not depend on the block pick.
 export const healthSeries = (entries: TrendEntry[]): HealthPoint[] =>
-  entries.map(({ key, time, payload: { data, information } }) => {
-    const [id, ...seat] = TIP_KEYS.map(k => String(information[k] ?? '').trim())
-    return {
-      key,
-      time,
-      notCompleted: data.filter(row => row.State !== 'COMPLETED').length,
-      approach: meanOf(data, 'Approach Count'),
-      mileage: meanOf(data, 'Mileage'),
-      tip: id ? `${id} · ${seat.map(v => v || '?').join('/')}` : null,
-      tipWidth: tipWidthOf(information),
-      pickUp: String(information['Last Pick Up Time'] ?? '').trim() || null
-    }
-  })
+  entries.map(({ key, time, payload: { data, information } }) => ({
+    key,
+    time,
+    notCompleted: data.filter(row => row.State !== 'COMPLETED').length,
+    approach: meanOf(data, 'Approach Count'),
+    mileage: meanOf(data, 'Mileage'),
+    tip: tipLabel(TIP_KEYS.map(name => information[name])),
+    tipWidth: tipWidthOf(information),
+    pickUp: String(information['Last Pick Up Time'] ?? '').trim() || null
+  }))
 
 // Which measurements were made with a different tip from the last one that named
 // its tip: its ID or seat differs, or — a new tip in the same seat — its Mileage

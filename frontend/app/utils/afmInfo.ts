@@ -17,3 +17,11 @@ export const tipWidthOf = (information: AfmInformation): number | null => {
 export const infoSlot = (information: AfmInformation): string | undefined =>
   /Slot\s*(\d+)/i.exec(String(information['Sample Location'] ?? ''))?.[1]
   ?? /\d+/.exec(String(information['Slot No'] ?? ''))?.[0]
+
+// One physical tip as text: its ID, then the seat it sits in (cassette, port,
+// slot; `?` for a part not recorded). One Tip ID sits in several seats, so the
+// ID alone does not say which tip (office 확인 2026-10-06). Null without an ID.
+export const tipLabel = (parts: readonly unknown[]): string | null => {
+  const [id, ...seat] = parts.map(part => String(part ?? '').trim())
+  return id ? `${id} · ${seat.map(part => part || '?').join('/')}` : null
+}

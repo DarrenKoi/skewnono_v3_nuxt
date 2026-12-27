@@ -1,8 +1,11 @@
 <template>
-  <div class="space-y-6">
+  <div class="flex min-h-[640px] flex-col gap-3 lg:h-full">
     <EbeamMetaBar
+      flat
       :eyebrow="fab ? `AFM · ${fab}` : 'AFM'"
       title="AFM 측정 검색"
+      :stats="stats"
+      cadence="목록은 30분마다 갱신 · 3개월 보존"
     >
       <template #toggle>
         <nav
@@ -21,27 +24,12 @@
       </template>
     </EbeamMetaBar>
 
-    <div class="grid gap-6 lg:grid-cols-12">
-      <AfmSearchBar
-        class="lg:col-span-7 2xl:col-span-8"
-        :tool-id="toolId"
-        @view-details="onViewDetails"
-      />
-
-      <div class="space-y-6 lg:col-span-5 2xl:col-span-4">
-        <AfmViewHistoryCard
-          :tool-id="toolId"
-          @view-details="onViewDetails"
-        />
-        <AfmDataGroupingCard :tool-id="toolId" />
-      </div>
-    </div>
+    <AfmSearchTable :tool-id="toolId" />
+    <AfmGroupDock :tool-id="toolId" />
   </div>
 </template>
 
 <script setup lang="ts">
-import type { AfmMeasurement } from '~/composables/useAfmCart'
-
 // `key` remounts the page per tool, so the route params are read once.
 definePageMeta({
   key: route => route.path
@@ -51,10 +39,12 @@ const toolId = String(useRoute().params.tool ?? '')
 const { fabs, afmToolHref } = useAfmToolData()
 const fab = fabs.find(group => group.tools.some(tool => tool.id === toolId))?.fab
 
-const cart = useAfmCart(toolId)
-
-const onViewDetails = (measurement: AfmMeasurement) => {
-  cart.addToHistory(measurement)
-  navigateTo(`/afm/${toolId}/${encodeURIComponent(measurement.filename)}`)
-}
+// The table's own fetch, by its shared key.
+const { data: files } = useAfmDetailApi().useAfmFiles(toolId.toUpperCase())
+const stats = computed(() => files.value
+  ? [
+      { key: 'count', label: '측정', value: `${files.value.length.toLocaleString()}건` },
+      { key: 'last', label: '마지막 측정', value: sortMeasurements(files.value, 'time', true)[0]?.formattedDate.slice(0, 16) || '–' }
+    ]
+  : [])
 </script>

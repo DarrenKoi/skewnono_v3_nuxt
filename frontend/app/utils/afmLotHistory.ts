@@ -24,7 +24,7 @@ const byTime = (a: AfmMeasurement, b: AfmMeasurement) =>
 // The list writes one slot two ways — `5` read from Info, `07` from the file
 // name's tail (docs/datatables/afm/afm_redis.txt, slot_number) — so a numeric
 // slot is compared as its number. '' is a slot nobody recorded.
-const slotKey = (slot: AfmMeasurement['slotNumber']) => {
+export const slotKey = (slot: AfmMeasurement['slotNumber']) => {
   const text = String(slot ?? '').trim()
   return /^\d+$/.test(text) ? String(Number(text)) : text
 }
