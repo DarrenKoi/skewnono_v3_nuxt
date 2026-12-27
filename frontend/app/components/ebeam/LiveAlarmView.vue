@@ -224,38 +224,42 @@ useHead({
         />
       </div>
 
-      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_372px] gap-3">
+      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(300px,19.5vw,372px)] gap-3">
         <div
           ref="boardEl"
-          class="dashboard-surface overflow-y-auto rounded-[var(--sk-r-card)]"
+          class="dashboard-surface overflow-auto rounded-[var(--sk-r-card)]"
         >
+          <!-- 알람 takes what the other columns leave, so they stay as tight as
+               their content and the table keeps a floor. Without the floor the
+               longest text on the board is the first thing a narrower window
+               crushes. -->
           <table
             v-if="hasRows"
-            class="w-full table-fixed text-left [&_td]:px-3 [&_td]:py-0.5"
+            class="w-full min-w-[1010px] table-fixed text-left [&_td]:px-2 [&_td]:py-0.5"
           >
             <thead class="sticky top-0 z-10 bg-(--sk-surface) shadow-[inset_0_-1px_0_var(--sk-border)]">
-              <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-3 [&>th]:py-2 [&>th]:font-semibold">
+              <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-2 [&>th]:py-2 [&>th]:font-semibold">
                 <th
                   scope="col"
-                  class="w-24"
+                  class="w-19"
                 >
                   발생
                 </th>
                 <th
                   scope="col"
-                  class="w-26"
+                  class="w-22"
                 >
                   유형
                 </th>
                 <th
                   scope="col"
-                  class="w-38"
+                  class="w-32"
                 >
                   장비
                 </th>
                 <th
                   scope="col"
-                  class="w-64"
+                  class="w-[15%]"
                 >
                   Recipe
                 </th>
@@ -264,21 +268,21 @@ useHead({
                 </th>
                 <th
                   scope="col"
-                  class="w-28"
+                  class="w-24"
                 >
                   Lot · FOUP
                 </th>
                 <th
                   scope="col"
-                  class="w-22"
+                  class="w-17"
                 >
                   등급
                 </th>
                 <th
                   scope="col"
-                  class="w-30"
+                  class="w-19 text-right"
                 >
-                  <span class="sr-only">정렬 이미지</span>
+                  정렬 이미지
                 </th>
               </tr>
             </thead>

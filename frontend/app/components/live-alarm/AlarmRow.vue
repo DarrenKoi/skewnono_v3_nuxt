@@ -88,7 +88,7 @@ const details = computed(() => [
       <NuxtLink
         v-if="recipeLink"
         :to="recipeLink"
-        class="block sk-value-num text-[13px] underline decoration-(--sk-ink-subtle) underline-offset-2 hover:decoration-(--sk-ink)"
+        class="block break-all sk-value-num text-[13px] underline decoration-(--sk-ink-subtle) underline-offset-2 hover:decoration-(--sk-ink)"
       >
         {{ event.recipe_id }}
       </NuxtLink>
@@ -134,10 +134,9 @@ const details = computed(() => [
         color="neutral"
         variant="outline"
         size="xs"
+        aria-label="정렬 이미지"
         @click="alignImagesOpen = true"
-      >
-        정렬 이미지
-      </UButton>
+      />
       <!-- The event's own fab, never `fabSegment` — that one is "r3,r4" once
            more than one fab is selected. align-images takes ONE fab_name: the
            office side builds a per-fab Redis key from it and term-matches it in

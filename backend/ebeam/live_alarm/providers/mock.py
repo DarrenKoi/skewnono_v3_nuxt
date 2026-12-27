@@ -114,6 +114,9 @@ _RECIPES = ("MONITOR/CD_TOP_01", "MONITOR/CD_BOT_04", "", "PROD/EV_MAIN_12")
 # against the mock. The alid set itself lives in contracts.ALID_KIND — this
 # table only supplies the wording, and asserts below that it covers the same
 # ids, so a new alid cannot be added there and silently render blank here.
+# Shorter than what the office sees: the alarm text there runs 30-40 characters
+# (user-confirmed 2026-12-28), these are 14-31. Whether the feed appends to them
+# is OFFICE-VERIFY, so the strings stay verbatim — check a layout with 40.
 _AL_TEXT = {
     "9006": "ALIGNMENT FAIL",
     "9007": "FAILURE IN DETECTION OF PATTERN",
