@@ -137,3 +137,20 @@ Home 의 질문에 대한 답:
 - 규칙은 `backend/msr_image/MIGRATION.md` 의 AMAT 절과 `backend/msr_file/MIGRATION.md` 의 Status 에
   있습니다. 필드는 `docs/datatables/veritysem/meas_hist.txt` 에 적었습니다.
 - Office 에서는 `msr_file` 과 `msr_image` 의 `office.py` 를 함께 갱신해야 합니다.
+
+## 회신 4 — 2026-12-28 (FDC 화면)
+
+이미지 전용 실행의 FDC 분석 화면을 열어 둘지 물은 데 대한 사용자의 답입니다.
+
+### 원문
+
+> FDC 화면은 열어 두고, 작업 폴더와 브랜치 삭제해줘
+>
+> 그런데, 스큐보아 /anaylsis에 veritysem과 provision은 fdc 정보가 없는 걸로 알고 있어.
+
+### 반영 (home)
+
+- 이미지 전용 실행에서도 FDC 분석 화면이 열리고, FDC 데이터가 없다고 표시합니다.
+- mock 은 VeritySEM · Provision 측정에 FDC 를 만들지 않습니다. 실제 pickle 에서 `fixed_fdc` 와
+  `dynamic_fdc` 가 비어 있는지는 OFFICE-VERIFY 입니다. `docs/datatables/hitachi/msr_file_pickle.txt`
+  에 적었습니다.

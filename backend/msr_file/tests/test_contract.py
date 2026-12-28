@@ -310,6 +310,15 @@ def test_row_count_matches_dynamic_fdc_count():
             f"{msr}: len(rows) != len(dynamic_fdc)"
 
 
+def test_amat_measurements_carry_no_fdc():
+    """VeritySEM and Provision have no FDC; a CD-SEM run keeps it."""
+    for tool_type, has_fdc in (("veritysem", False), ("provision", False), ("cd-sem", True)):
+        rows = meas_hist_mock.search_meas_hist(tool_type=tool_type, limit=50)["rows"]
+        payload = mock.get_msr_file(next(row["msr"] for row in rows if row["msr"]))
+        found = [bool(payload[key]) for key in ("fixed_fdc", "dynamic_fdc", "fdc_params")]
+        assert found == [has_fdc] * 3, tool_type
+
+
 def test_dynamic_fdc_keys_are_exactly_the_row_sequences():
     for msr in _sequence_test_msrs():
         result = mock.get_msr_file(msr, _CLASS, _TOTAL_IMAGES)

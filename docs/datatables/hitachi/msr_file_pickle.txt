@@ -267,6 +267,10 @@ OFFICE-VERIFY (2026-10-09): offset 의 단위와, 배열의 둘째·셋째 요�
 보여 주며 단위를 붙이지 않습니다. alignment score 의 척도도 미확인입니다.
 =====
 
+AMAT(VeritySEM · Provision)에는 FDC 정보가 없습니다 (user-confirmed 2026-12-28). fixed_fdc 와
+dynamic_fdc 는 빈 dict 이고, 아래 key 목록과 row 수 불변식은 Hitachi 에만 해당합니다. 실제 AMAT
+pickle 로 비어 있는지는 아직 확인하지 않았습니다 (OFFICE-VERIFY).
+
 "fixed_fdc": dict (unlike dynamic_fdc below, this tell the fdc for the tool condition before starting
 measurement)
 

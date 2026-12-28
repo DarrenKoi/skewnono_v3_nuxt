@@ -104,6 +104,10 @@ pages of one wafer TIFF: the office pickle carries them in
 office pickle written before that column has only bare IDs and shows no image;
 home always has the column. See ``_with_amat_images``.
 
+NO FDC ON AMAT (user-confirmed 2026-12-28; the real pickles are OFFICE-VERIFY).
+VeritySEM and Provision measurements carry no FDC: ``fixed_fdc``, ``dynamic_fdc``
+and ``fdc_params`` are empty. Everything FDC above is Hitachi only.
+
 IMAGE-ONLY RUNS (user-confirmed 2026-12-28). A VeritySEM parent document may
 carry ``verity_image_only``, written by the office scheduler. true: the run only
 took images, so every ``cd_value`` is None and ``parameters`` is empty. false:
@@ -887,6 +891,9 @@ def _image_only(parent: MeasHistRow | None) -> bool | None:
     return parent["recipe_name"] == _IMAGE_ONLY_RECIPE
 
 
+_AMAT = ("veritysem", "provision")
+
+
 def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> list[MsrFileRow]:
     """Rename the images the way an AMAT tool does; everything else is kept.
 
@@ -896,7 +903,7 @@ def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> lis
     and how many images a row has are fabricated (OFFICE-VERIFY).
     """
     family = parent["tool_type"] if parent else ""
-    if family not in ("veritysem", "provision"):
+    if family not in _AMAT:
         return rows
     tiff = f"{parent['lot_id']}_{parent['end_time'][:10].replace('-', '')}.tif"
     image_id = 0
@@ -1238,7 +1245,11 @@ def get_msr_file(
     # is simply every row — the office invariant len(rows) == len(dynamic_fdc)
     # (office 확인 2026-07-27, docs/datatables/hitachi/msr_file_pickle.txt).
     sequences = sorted({row["sequence"] for row in rows})
-    fixed_fdc, dynamic_fdc, fdc_params = _build_fdc(msr, sequences, health)
+    # AMAT tools have no FDC (see the module docstring).
+    if parent and parent["tool_type"] in _AMAT:
+        fixed_fdc, dynamic_fdc, fdc_params = {}, {}, []
+    else:
+        fixed_fdc, dynamic_fdc, fdc_params = _build_fdc(msr, sequences, health)
 
     return MsrFileResponse(
         msr=msr,
