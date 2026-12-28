@@ -14,9 +14,12 @@
     </div>
 
     <!-- One column per sequence, aligned left→right with the pane axes. -->
-    <div class="flex items-stretch gap-px overflow-x-auto pb-1">
+    <div
+      ref="lane"
+      class="flex items-stretch gap-px overflow-x-auto pb-1"
+    >
       <button
-        v-for="cell in cells"
+        v-for="cell in pagedRows"
         :key="cell.sequence"
         type="button"
         class="group flex min-w-[18px] flex-1 flex-col items-center gap-0.5 rounded-[4px] px-0.5 py-1 transition-colors duration-150"
@@ -43,6 +46,11 @@
         </span>
       </button>
     </div>
+    <EbeamSkewvoirSitePager
+      v-model:page="page"
+      :total="total"
+      :scroller="lane"
+    />
   </div>
 </template>
 
@@ -79,4 +87,10 @@ const cells = computed(() => {
     }
   })
 })
+
+const lane = useTemplateRef<HTMLElement>('lane')
+const { page, total, pagedRows } = usePagedSites(
+  () => cells.value,
+  () => props.focused == null ? -1 : props.sequences.indexOf(props.focused)
+)
 </script>

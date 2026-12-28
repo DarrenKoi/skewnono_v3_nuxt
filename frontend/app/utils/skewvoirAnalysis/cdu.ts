@@ -26,7 +26,7 @@
 import type { MsrFileRow } from '~/composables/useMsrFileApi'
 import type { MeasHistRow } from '~/composables/useMeasHistApi'
 import { isMeasuredRow, paramValues } from '../msrRows.ts'
-import { mean, median, sampleStd, medianAbsoluteDeviation, MAD_TO_SIGMA } from '../stats.ts'
+import { extent, mean, median, sampleStd, medianAbsoluteDeviation, MAD_TO_SIGMA } from '../stats.ts'
 import { SECTOR_LABEL } from './spatial.ts'
 
 // ── CDU metrics ──────────────────────────────────────────────────────────
@@ -68,12 +68,13 @@ export interface CduMetrics {
 export const paramTableStats = (rows: MsrFileRow[], parameter: string) => {
   const m = cduMetrics(rows, parameter)
   const values = paramValues(rows, parameter)
+  const { min, max } = extent(values)
   return {
     count: m.n,
     mean: m.level?.mean ?? null,
     std: m.spread?.std ?? null,
-    min: values.length ? Math.min(...values) : null,
-    max: values.length ? Math.max(...values) : null
+    min: values.length ? min : null,
+    max: values.length ? max : null
   }
 }
 
@@ -83,6 +84,7 @@ export const cduMetrics = (rows: MsrFileRow[], parameter: string, unit = ''): Cd
   const n = values.length
 
   const std = sampleStd(values)
+  const { min, max } = extent(values)
   return {
     parameter,
     unit,
@@ -95,7 +97,7 @@ export const cduMetrics = (rows: MsrFileRow[], parameter: string, unit = ''): Cd
           std,
           threeSigma: 3 * std,
           madSigma: medianAbsoluteDeviation(values) * MAD_TO_SIGMA,
-          range: Math.max(...values) - Math.min(...values)
+          range: max - min
         }
       : null
   }

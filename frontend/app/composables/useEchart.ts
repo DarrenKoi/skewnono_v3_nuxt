@@ -329,6 +329,18 @@ export const useEchart = (
     sizeObserver.observe(elRef.value)
   }
 
+  // ZRender paints a large series over several frames and dispose() does not
+  // cancel the next one: leaving a view mid-paint threw "Cannot read properties
+  // of null (reading 'layerStack')" from it. An emptied canvas repaints in one
+  // go, which retires the pending frame.
+  const disposeChart = () => {
+    const zr = chart?.getZr()
+    zr?.clear()
+    zr?.refreshImmediately(true)
+    chart?.dispose()
+    chart = null
+  }
+
   onMounted(() => {
     ensureChart()
   })
@@ -339,8 +351,7 @@ export const useEchart = (
   watch(elRef, (next, prev) => {
     if (prev && prev !== next) {
       releaseHover()
-      chart?.dispose()
-      chart = null
+      disposeChart()
       unmountDownloadButton()
     }
     if (next) ensureChart()
@@ -372,8 +383,7 @@ export const useEchart = (
   watch(themeId, () => {
     if (!elRef.value) return
     releaseHover()
-    chart?.dispose()
-    chart = null
+    disposeChart()
     unmountDownloadButton()
     ensureChart()
   })
@@ -383,8 +393,7 @@ export const useEchart = (
     sizeObserver?.disconnect()
     sizeObserver = null
     unmountDownloadButton()
-    chart?.dispose()
-    chart = null
+    disposeChart()
   })
 
   // A no-op while no chart is mounted.

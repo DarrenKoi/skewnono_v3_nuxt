@@ -63,3 +63,25 @@ test('effective N after excluding missing drops below minN → all insufficient'
   const v = peerVerdicts([10, 10, NaN, NaN], { config: rangeCfg, metric: 'mean' })
   assert.ok(v.every(x => x.status === 'insufficient'))
 })
+
+test('leave-one-out figures equal a direct re-scan of the others', () => {
+  const vals = Array.from({ length: 60 }, (_, i) => i % 13 === 4 ? NaN : 21.5 + Math.sin(i * 7.3) + (i === 31 ? 40 : 0))
+  const got = peerVerdicts(vals, { config: stddevCfg, metric: 'mean' })
+  vals.forEach((value, i) => {
+    if (!Number.isFinite(value)) return
+    const others = vals.filter((v, j) => j !== i && Number.isFinite(v))
+    const mean = others.reduce((s, v) => s + v, 0) / others.length
+    const std = Math.sqrt(others.reduce((s, v) => s + (v - mean) ** 2, 0) / (others.length - 1))
+    assert.ok(Math.abs(got[i]!.peerMean! - mean) < 1e-10)
+    assert.ok(Math.abs(got[i]!.peerStd! - std) < 1e-10)
+  })
+})
+
+test('identical others leave exactly std 0, so the zero-spread rule still applies', () => {
+  const v = peerVerdicts([0.1, 0.1, 0.1, 5, 0.1, 0.1, 0.1, 0.1], { config: stddevCfg, metric: 'mean' })
+  assert.equal(v[3]!.peerStd, 0)
+  assert.equal(v[3]!.severity, 'abnormal')
+  assert.match(v[3]!.reason, /표준편차 0/)
+  const flat = peerVerdicts(Array(8).fill(0.1), { config: stddevCfg, metric: 'mean' })
+  assert.ok(flat.every(x => x.severity === 'normal' && x.score === 0))
+})

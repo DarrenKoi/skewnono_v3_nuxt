@@ -190,7 +190,9 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   )
 
   // --- Single measurement (Dashboard) ---
-  const focusFile = ref<MsrFileResponse | null>(null)
+  // shallow: replaced whole, never mutated — and a deep ref proxies every read of
+  // every row, seconds of it on a >100k-point Provision wafer.
+  const focusFile = shallowRef<MsrFileResponse | null>(null)
   const focusPending = ref(false)
   // Focus load failure. When set, consumers show an error + retry rather than
   // keeping the PREVIOUS msr's data rendered as if it were the new focus.
@@ -201,7 +203,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // immediate: true })` a few lines later — can read it without tripping the
   // temporal-dead-zone: `setFiles` must already be initialized by the time
   // that first synchronous loadFocus call runs.
-  const setFiles = ref<Map<string, MsrFileResponse>>(new Map())
+  const setFiles = shallowRef<Map<string, MsrFileResponse>>(new Map()) // shallow: as focusFile
 
   // Session cache for focus MsrFile responses, keyed by msr — bounded and
   // evicted by cacheFocusFile (utils/skewvoirAnalysis/focusCache.ts, which owns

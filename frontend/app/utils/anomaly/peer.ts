@@ -19,20 +19,43 @@ export interface PeerVerdict extends AnomalyVerdict {
   peerStd: number | null
 }
 
-// Mean + sample std (n-1) of all finite entries except index `skip`.
-const looStats = (values: number[], skip: number): { mean: number, std: number } | null => {
-  const others: number[] = []
-  for (let i = 0; i < values.length; i++) {
-    if (i === skip) continue
-    const v = values[i]!
-    if (Number.isFinite(v)) others.push(v)
+interface Moments { n: number, mean: number, ss: number } // ss: Σ(v − mean)²
+
+const EMPTY: Moments = { n: 0, mean: 0, ss: 0 }
+
+const withValue = (m: Moments, v: number): Moments => {
+  if (!Number.isFinite(v)) return m
+  const n = m.n + 1
+  const d = v - m.mean
+  const mean = m.mean + d / n
+  return { n, mean, ss: m.ss + d * (v - mean) }
+}
+
+const merged = (a: Moments, b: Moments): Moments => {
+  const n = a.n + b.n
+  if (n === 0) return EMPTY
+  const d = b.mean - a.mean
+  return { n, mean: a.mean + d * b.n / n, ss: a.ss + b.ss + d * d * a.n * b.n / n }
+}
+
+// For every index: mean + sample std (n-1) of all finite entries EXCEPT it, in
+// one pass each way. Re-scanning the others per index is quadratic, and one
+// Provision wafer holds >100k sites — minutes of a frozen tab. Merging the two
+// sides rather than subtracting the value from the totals keeps "the others are
+// all identical" at exactly std 0, which scoreByStddev branches on.
+const looStats = (values: number[]): ({ mean: number, std: number } | null)[] => {
+  const after = new Array<Moments>(values.length)
+  let right = EMPTY
+  for (let i = values.length - 1; i >= 0; i--) {
+    after[i] = right
+    right = withValue(right, values[i]!)
   }
-  if (others.length < 1) return null
-  const mean = others.reduce((s, v) => s + v, 0) / others.length
-  const std = others.length > 1
-    ? Math.sqrt(others.reduce((s, v) => s + (v - mean) ** 2, 0) / (others.length - 1))
-    : 0
-  return { mean, std }
+  let left = EMPTY
+  return values.map((value, i) => {
+    const { n, mean, ss } = merged(left, after[i]!)
+    left = withValue(left, value)
+    return n < 1 ? null : { mean, std: n > 1 ? Math.sqrt(ss / (n - 1)) : 0 }
+  })
 }
 
 export const peerVerdicts = (values: number[], opts: PeerOptions): PeerVerdict[] => {
@@ -50,9 +73,10 @@ export const peerVerdicts = (values: number[], opts: PeerOptions): PeerVerdict[]
   const finiteCount = values.filter(Number.isFinite).length
   if (finiteCount < minN) return values.map(insufficient)
 
+  const loo = looStats(values)
   return values.map((value, i) => {
     if (!Number.isFinite(value)) return insufficient()
-    const stats = looStats(values, i)
+    const stats = loo[i]
     if (!stats) return insufficient()
     const part = method === 'range'
       ? scoreByRange(value, stats.mean, config.range, tag)

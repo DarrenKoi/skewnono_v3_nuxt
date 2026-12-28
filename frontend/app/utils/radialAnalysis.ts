@@ -1,4 +1,4 @@
-import { quantileSorted, median, MAD_TO_SIGMA } from './stats.ts'
+import { extent, quantileSorted, median, MAD_TO_SIGMA } from './stats.ts'
 
 export type RadialModel = 'none' | 'linear' | 'quadratic' | 'cubic'
 export type RadialBandMode = 'none' | 'iqr' | 'confidence' | 'prediction'
@@ -167,8 +167,7 @@ const quadraticForm = (row: number[], matrix: number[][]): number => {
 const radialBins = (samples: RadialSample[], requested?: number): RadialBin[] => {
   if (samples.length === 0) return []
   const radii = samples.map(sample => sample.radius)
-  const min = Math.min(...radii)
-  const max = Math.max(...radii)
+  const { min, max } = extent(radii)
   const distinct = new Set(radii.map(radius => radius.toPrecision(12))).size
   if (max === min) {
     const values = samples.map(sample => sample.value).sort((a, b) => a - b)
@@ -213,8 +212,7 @@ const t95 = (degreesOfFreedom: number): number =>
 
 const emptyMetrics = (samples: RadialSample[]): RadialFitMetrics => {
   const radii = samples.map(sample => sample.radius)
-  const radiusMin = radii.length ? Math.min(...radii) : 0
-  const radiusMax = radii.length ? Math.max(...radii) : 0
+  const { min: radiusMin, max: radiusMax } = radii.length ? extent(radii) : { min: 0, max: 0 }
   return {
     n: samples.length,
     distinctRadii: new Set(radii.map(radius => radius.toPrecision(12))).size,
@@ -414,8 +412,7 @@ export const radialYExtent = (
 
   const finite = values.filter(v => Number.isFinite(v))
   if (finite.length === 0) return null
-  const lo = Math.min(...finite)
-  const hi = Math.max(...finite)
+  const { min: lo, max: hi } = extent(finite)
   // 6% headroom each side; a flat profile still gets a visible window.
   const pad = (hi - lo) * 0.06 || Math.max(Math.abs(hi) * 0.05, 0.5)
   return { min: lo - pad, max: hi + pad }

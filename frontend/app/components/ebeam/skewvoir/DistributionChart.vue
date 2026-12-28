@@ -13,7 +13,7 @@
 import type { EChartsOption } from 'echarts'
 import type { MsrFileRow } from '~/composables/useMsrFileApi'
 import { paramValues } from '~/utils/msrRows'
-import { mean as meanOf, quantileSorted, iqrFences } from '~/utils/stats'
+import { extent, mean as meanOf, quantileSorted, iqrFences } from '~/utils/stats'
 
 // One group's raw values for the grouped box/violin comparison.
 export interface DistributionGroup {
@@ -103,8 +103,7 @@ const binIndexOf = (v: number, min: number, width: number): number =>
 const bins = computed(() => {
   const vals = values.value
   if (vals.length === 0) return { centers: [] as number[], counts: [] as number[], min: 0, width: 1 }
-  const min = Math.min(...vals)
-  const max = Math.max(...vals)
+  const { min, max } = extent(vals)
   const width = (max - min || 1) / BIN_COUNT
   const counts = new Array(BIN_COUNT).fill(0)
   for (const v of vals) counts[binIndexOf(v, min, width)] += 1

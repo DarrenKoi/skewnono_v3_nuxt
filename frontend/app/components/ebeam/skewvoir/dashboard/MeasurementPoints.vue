@@ -95,7 +95,7 @@
         </thead>
         <tbody>
           <tr
-            v-for="p in rows"
+            v-for="p in pagedRows"
             :key="p.key"
             :data-row-key="p.key"
             :aria-selected="p.seq === analysis.focusedSequence.value"
@@ -166,6 +166,13 @@
     >
       {{ emptyLabel }}
     </div>
+
+    <EbeamSkewvoirSitePager
+      v-if="!analysis.focusPending.value"
+      v-model:page="page"
+      :total="total"
+      :scroller="scrollEl"
+    />
   </EbeamSkewvoirPanelFrame>
 </template>
 
@@ -303,6 +310,8 @@ const cursorIndex = computed(() => {
   const fseq = props.analysis.focusedSequence.value
   return fseq == null ? -1 : rows.value.findIndex(r => r.seq === fseq)
 })
+
+const { page, total, pagedRows } = usePagedSites(() => rows.value, () => cursorIndex.value)
 
 const focusRowAt = (index: number) => {
   const row = rows.value[index]

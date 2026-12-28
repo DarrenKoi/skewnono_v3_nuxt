@@ -25,7 +25,7 @@
 // explicit `.ts` extension.
 import type { MsrFileRow } from '~/composables/useMsrFileApi'
 import { isMeasuredRow, type MeasuredMsrRow } from '../msrRows.ts'
-import { pearson, spearman } from '../stats.ts'
+import { extent, pearson, spearman } from '../stats.ts'
 
 export type RelationshipJoin = 'cd-cd' | 'cd-fdc'
 export type RelationshipReadiness = 'ready' | 'unavailable'
@@ -185,7 +185,7 @@ export const buildCdCdRelationship = (
         points.push({
           key: `${chip}#${coordinate}`,
           chip,
-          sequence: Math.min(...coordinateXRows.map(row => row.sequence)),
+          sequence: extent(coordinateXRows.map(row => row.sequence)).min,
           x: meanCd(coordinateXRows),
           y: meanCd(coordinateYRows)
         })
@@ -196,7 +196,7 @@ export const buildCdCdRelationship = (
     points.push({
       key: chip,
       chip,
-      sequence: Math.min(...xRows.map(row => row.sequence)),
+      sequence: extent(xRows.map(row => row.sequence)).min,
       x: meanCd(xRows),
       y: meanCd(yRows)
     })

@@ -12,6 +12,7 @@ import { SK_SCALE, SK_STATE } from '~/utils/chartPalette'
 import type { WaferGeometry } from '~/utils/waferGeometry'
 import { buildWaferPoints, type WaferPoint } from '~/utils/waferPoints'
 import { nearestPoint } from '~/utils/chartNearest'
+import { extent } from '~/utils/stats'
 import { buildWaferAxis } from '~/utils/waferAxis'
 import { dieGridLineData } from '~/utils/waferDieGrid'
 import { formatWaferTooltip } from '~/utils/waferTooltip'
@@ -112,8 +113,7 @@ const focusPoint = computed(() => {
 const valueRange = computed(() => {
   const values = activePoints.value.map(p => p.value)
   if (values.length === 0) return { min: 0, max: 1 }
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+  const { min, max } = extent(values)
   return min === max ? { min: min - 0.5, max: max + 0.5 } : { min, max }
 })
 

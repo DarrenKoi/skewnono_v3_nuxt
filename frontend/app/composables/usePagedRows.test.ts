@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ref } from 'vue'
-import { usePagedRows } from './usePagedRows.ts'
+import { nextTick, ref } from 'vue'
+import { SITE_PAGE_SIZE, usePagedRows, usePagedSites } from './usePagedRows.ts'
 
 const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
@@ -54,4 +54,34 @@ test('tracks reactive rows', () => {
   assert.equal(total.value, 10)
   rows.value = rowsOf(60)
   assert.equal(pageCount.value, 3)
+})
+
+test('a per-point table mounts one page, however many points the wafer has', () => {
+  const rows = ref(rowsOf(150_000))
+  const { pagedRows, total } = usePagedSites(() => rows.value)
+
+  assert.equal(pagedRows.value.length, SITE_PAGE_SIZE)
+  assert.equal(total.value, 150_000)
+})
+
+test('a focused point brings its page; new rows without one start over', async () => {
+  const rows = ref(rowsOf(2000))
+  const focus = ref(-1)
+  const { page, pagedRows } = usePagedSites(() => rows.value, () => focus.value)
+  assert.equal(page.value, 1)
+
+  focus.value = 1234
+  await nextTick()
+  assert.ok(pagedRows.value.includes(rows.value[1234]!))
+
+  page.value = 4 // turning the page by hand is not undone by the old focus
+  await nextTick()
+  assert.equal(page.value, 4)
+
+  focus.value = -1
+  await nextTick()
+  assert.equal(page.value, 4)
+  rows.value = rowsOf(1500)
+  await nextTick()
+  assert.equal(page.value, 1)
 })

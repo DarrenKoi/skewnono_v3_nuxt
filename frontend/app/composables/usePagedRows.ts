@@ -1,7 +1,7 @@
 // `computed`/`toValue` are Nuxt auto-imports in app code, but importing them
 // explicitly is what lets `node --test` load this file directly — the unit
 // tests run outside the Nuxt build. `useFocusImageCtx.ts` does the same.
-import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 
 /** The 25/50/100 selector four tables offer. Not every table wants it — the
  *  device-statistics card grid pages by 12 — so it is an export, not a default. */
@@ -55,4 +55,24 @@ export const usePagedRows = <T>(
   })
 
   return { total, pageCount, pageStart, pageEnd, pagedRows }
+}
+
+/** Rows drawn at once by a table holding one row per measurement point. Above
+ *  any Hitachi parameter, so only a dense Provision wafer (>100k points for one
+ *  parameter) ever pages; mounting all of those hangs the tab. */
+export const SITE_PAGE_SIZE = 500
+
+/** `usePagedRows` for those tables, owning its page: new rows start from the
+ *  first page, and a focused row — picked by keyboard or on the wafer — brings
+ *  its page into view. `focusIndex` is -1 when nothing is focused. */
+export const usePagedSites = <T>(
+  rows: () => readonly T[],
+  focusIndex: () => number = () => -1
+) => {
+  const page = ref(1)
+  watch([rows, focusIndex], ([list, index], [before]) => {
+    if (index >= 0) page.value = Math.floor(index / SITE_PAGE_SIZE) + 1
+    else if (list !== before) page.value = 1
+  }, { immediate: true })
+  return { page, ...usePagedRows(rows, SITE_PAGE_SIZE, page) }
 }

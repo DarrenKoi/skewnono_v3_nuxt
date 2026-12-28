@@ -89,7 +89,10 @@
         :meta="`${spatial.sites.length} sites · ${spatial.failures.length} 실패`"
         icon="i-lucide-table"
       >
-        <div class="max-h-64 overflow-auto">
+        <div
+          ref="siteScroll"
+          class="max-h-64 overflow-auto"
+        >
           <table class="w-full border-collapse text-xs">
             <thead class="sticky top-0 z-10 bg-(--sk-surface)">
               <tr class="border-b border-(--sk-border) sk-label">
@@ -139,7 +142,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="s in spatial.sites"
+                v-for="s in pagedRows"
                 :key="s.sequence"
                 class="cursor-pointer border-b border-(--sk-border-soft) transition-colors duration-200 last:border-0"
                 :class="s.chip === analysis.focusedSite.value ? 'bg-(--sk-brand)/15' : 'hover:bg-(--sk-chip-bg)'"
@@ -173,6 +176,11 @@
             </tbody>
           </table>
         </div>
+        <EbeamSkewvoirSitePager
+          v-model:page="page"
+          :total="total"
+          :scroller="siteScroll"
+        />
       </EbeamSkewvoirPanelFrame>
     </template>
 
@@ -209,6 +217,9 @@ const spatial = computed(() =>
     { unit: props.analysis.activeUnit.value, model: props.analysis.radialModel.value }
   )
 )
+
+const siteScroll = useTemplateRef<HTMLElement>('siteScroll')
+const { page, total, pagedRows } = usePagedSites(() => spatial.value.sites)
 
 // Display-only measurement_score layer. Built beside the diagnosis, never inside
 // it, so the evidence chips below cannot read a score.

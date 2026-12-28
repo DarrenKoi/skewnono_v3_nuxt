@@ -157,6 +157,7 @@
 import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
 import type { FactorQuery } from '~/components/ebeam/skewvoir/factor/QueryBuilder.vue'
 import type { DistributionGroup } from '~/components/ebeam/skewvoir/DistributionChart.vue'
+import { extent } from '~/utils/stats'
 import { analyzeSpatial } from '~/utils/skewvoirAnalysis/spatial'
 import { isNamedParam } from '~/utils/skewvoirAnalysis/paramOrder'
 import { buildCdCdRelationship, buildCdFdcRelationship } from '~/utils/skewvoirAnalysis/relationships'
@@ -295,7 +296,7 @@ const groupBySeq = computed(() => {
     for (const s of spatial.value.sites) if (s.sector) m.set(s.sequence, s.sector)
   } else if (query.value.group === 'radius') {
     const radii = spatial.value.sites.map(s => s.radiusMm).filter((r): r is number => r != null)
-    const maxR = Math.max(...radii, 1)
+    const maxR = Math.max(extent(radii).max, 1)
     for (const s of spatial.value.sites) {
       if (s.radiusMm == null) continue
       const frac = s.radiusMm / maxR

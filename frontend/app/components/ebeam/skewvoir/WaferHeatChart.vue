@@ -9,6 +9,7 @@
 import type { EChartsOption } from 'echarts'
 import { SK_SCALE } from '~/utils/chartPalette'
 import { scaleFormatter } from '~/utils/scaleLabel'
+import { extent } from '~/utils/stats'
 
 // A wafer heat map from PRE-COMPUTED points [chipX, chipY, value]. Unlike
 // WaferMap (which aggregates raw MsrFileRows), this renders whatever the caller
@@ -36,11 +37,10 @@ const valueRange = computed(() => {
   const vals = props.points.map(p => p[2])
   if (vals.length === 0) return { min: 0, max: 1 }
   if (props.symmetric) {
-    const m = Math.max(...vals.map(Math.abs)) || 0.5
+    const m = extent(vals.map(Math.abs)).max || 0.5
     return { min: -m, max: m }
   }
-  const min = Math.min(...vals)
-  const max = Math.max(...vals)
+  const { min, max } = extent(vals)
   // All sites equal (e.g. a single-wafer σ map is all zeros) → min===max makes
   // ECharts' continuous visualMap divide by zero. Widen to a unit range so the
   // map renders a flat mid-color instead of a degenerate/blank scale.

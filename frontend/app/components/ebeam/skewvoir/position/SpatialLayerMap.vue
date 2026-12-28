@@ -93,6 +93,7 @@ import type { SpatialResult, SpatialLayerKey, SpatialScorePoint } from '~/utils/
 import type { WaferGeometry } from '~/utils/waferGeometry'
 import { SK_SCALE, SK_SEQ, SK_STATE } from '~/utils/chartPalette'
 import { nearestPoint } from '~/utils/chartNearest'
+import { extent } from '~/utils/stats'
 
 const props = defineProps<{
   spatial: SpatialResult
@@ -168,11 +169,10 @@ const range = computed(() => {
   const vals = points.value.map(p => p.value)
   if (vals.length === 0) return { min: -1, max: 1 }
   if (layer.value === 'raw' || isScore.value) {
-    const min = Math.min(...vals)
-    const max = Math.max(...vals)
+    const { min, max } = extent(vals)
     return min === max ? { min: min - 0.5, max: max + 0.5 } : { min, max }
   }
-  const m = Math.max(0.5, ...vals.map(Math.abs))
+  const m = Math.max(0.5, extent(vals.map(Math.abs)).max)
   return { min: -m, max: m }
 })
 

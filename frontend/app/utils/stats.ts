@@ -10,6 +10,21 @@ export const mean = (values: number[]): number => {
   return sum / values.length
 }
 
+// Smallest and largest of a set that scales with measurement rows. Never spread
+// such a set into Math.min/Math.max: each element becomes a call argument, and V8
+// throws "Maximum call stack size exceeded" from ~120k of them — a size one
+// Provision wafer reaches for a single parameter. Otherwise identical to the
+// spread: NaN propagates, and an empty set gives { Infinity, -Infinity }.
+export const extent = (values: readonly number[]): { min: number, max: number } => {
+  let min = Infinity
+  let max = -Infinity
+  for (const v of values) {
+    min = Math.min(min, v)
+    max = Math.max(max, v)
+  }
+  return { min, max }
+}
+
 // Two-pass sample std (n-1). The one-pass sumsq/n - m^2 shortcut is faster but
 // catastrophically cancels when the mean is large relative to the spread — it can
 // even return a negative variance. CD values sit at ~1e2 nm with ~1 nm spread, so
@@ -152,7 +167,6 @@ export const fitLine = (pairs: [number, number][]): [[number, number], [number, 
   const fit = linearFit(pairs)
   if (!fit) return null
   const xs = pairs.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)).map(([x]) => x)
-  const min = Math.min(...xs)
-  const max = Math.max(...xs)
+  const { min, max } = extent(xs)
   return [[min, fit.slope * min + fit.intercept], [max, fit.slope * max + fit.intercept]]
 }

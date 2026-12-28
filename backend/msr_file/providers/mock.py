@@ -103,6 +103,12 @@ pages of one wafer TIFF: the office pickle carries them in
 office pickle written before that column has only bare IDs and shows no image;
 home always has the column. See ``_with_amat_images``.
 
+ROW COUNT (2026-12-28). One Provision wafer can hold more than ~120,000 rows for
+a SINGLE parameter -- a lower bound read back from the "Maximum call stack size
+exceeded" the office page threw; the real count is OFFICE-VERIFY. The mock stays
+at hundreds of rows so home requests stay fast, which means home cannot show a
+row-scale failure: frontend/app/utils/rowScale.test.ts drives that size instead.
+
 UNKNOWN-SAFE SIGNATURE BOUNDARY (Task 2). The response DELIBERATELY carries no
 ``site_layout_hash``, ``recipe_revision``, ``coordinate_transform_version`` or
 ``sequence_timestamp``. The frontend compatibility signature

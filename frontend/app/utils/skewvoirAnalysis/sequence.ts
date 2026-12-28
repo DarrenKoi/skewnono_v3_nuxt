@@ -36,7 +36,7 @@
 import type { MsrFileRow, FdcParamSummary, FdcCategory } from '~/composables/useMsrFileApi'
 import type { SequenceAxisMode } from './types.ts'
 import { isMeasuredRow } from '../msrRows.ts'
-import { linearFit } from '../stats.ts'
+import { extent, linearFit } from '../stats.ts'
 
 // Re-exported so consumers have one import surface for the axis-mode type.
 export type { SequenceAxisMode } from './types.ts'
@@ -148,10 +148,11 @@ const statsOf = (points: SeqPoint[], unit: string): SeqStats => {
     p.measured && p.value != null && Number.isFinite(p.value))
   const values = measured.map(p => p.value)
   const fit = linearFit(measured.map(p => [p.sequence, p.value]))
+  const { min, max } = extent(values)
   return {
     start: values.length ? values[0]! : Number.NaN,
     end: values.length ? values[values.length - 1]! : Number.NaN,
-    range: values.length ? Math.max(...values) - Math.min(...values) : Number.NaN,
+    range: values.length ? max - min : Number.NaN,
     slope: fit ? fit.slope : Number.NaN,
     missing: points.length - measured.length,
     n: measured.length,

@@ -41,7 +41,7 @@
 // carries an explicit `.ts` extension.
 import type { MsrFileRow, MsrParamSummary, FdcParamSummary, ExeDetailInfo, AlignmentInfo } from '~/composables/useMsrFileApi'
 import { measuredRows, paramValues } from '../msrRows.ts'
-import { mean, median, sampleStd, linearFit } from '../stats.ts'
+import { extent, mean, median, sampleStd, linearFit } from '../stats.ts'
 import { overviewSites, type ParamCoverage } from '../overview.ts'
 import { DEFAULT_METHOD_CONFIG, type MethodConfig } from '../anomaly/types.ts'
 import { parseWaferGeometry, siteRadiusMm } from '../waferGeometry.ts'
@@ -227,8 +227,8 @@ const spatialFeature = (source: FeatureSource, parameter: string): DerivedValue<
   }
   const fit = linearFit(pairs)
   if (!fit) return null
-  const radii = pairs.map(p => p[0])
-  const span = Math.max(...radii) - Math.min(...radii)
+  const { min, max } = extent(pairs.map(p => p[0]))
+  const span = max - min
   return {
     value: fit.slope * span,
     unit: paramUnit(source, parameter),
@@ -273,11 +273,12 @@ const dynamicFdcFeatures = (source: FeatureSource): Record<string, DerivedValue<
     }
     const values = pairs.map(p => p[1])
     const fit = linearFit(pairs)
+    const { min, max } = extent(values)
     out[key] = {
       value: {
         mean: mean(values),
         std: sampleStd(values),
-        range: values.length ? Math.max(...values) - Math.min(...values) : Number.NaN,
+        range: values.length ? max - min : Number.NaN,
         slope: fit ? fit.slope : Number.NaN
       },
       unit: source.fdc_params.find(p => p.name === key)?.unit ?? '',
