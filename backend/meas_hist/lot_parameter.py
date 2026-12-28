@@ -30,7 +30,6 @@ from backend.meas_hist.contracts import (
     MeasHistRow,
 )
 from backend.meas_hist.data import MAX_RESULT_WINDOW, RETENTION_DAYS, search_meas_hist
-from backend.msr_file.data import get_msr_file
 
 
 _LOG = logging.getLogger(__name__)
@@ -145,6 +144,10 @@ def _why_nothing(ranges: list[LotParameterRange]) -> str:
 
 def _read(rows: list[MeasHistRow]) -> tuple[list[tuple[MeasHistRow, dict[str, Any]]], int, int]:
     """(row, file) of each file that could be read, how many are gone, how many broke."""
+    # Not at the top: msr_file's mock reads meas_hist's, whose package loads this
+    # module, so an import that starts at msr_file would meet itself half-loaded.
+    from backend.msr_file.data import get_msr_file
+
     files, missing, broken = [], 0, 0
     for row in rows:
         try:

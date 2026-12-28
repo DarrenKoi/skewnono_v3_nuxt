@@ -12,6 +12,9 @@ Run from repo root:  .venv/bin/python -m pytest backend/msr_file
 """
 
 import logging
+import subprocess
+import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -22,6 +25,20 @@ from backend.msr_file.providers import office_example
 from backend.msr_file.providers.mock import DYNAMIC_FDC_SPECS
 
 _MSR = "20260701_ADI_CD_BIAS_001_RAEA240031_ECXDX123"
+
+
+def test_adapter_imports_on_its_own():
+    """``python -m backend.msr_file.providers.office`` is how the office tries it.
+
+    In a fresh interpreter, because msr_file and meas_hist read each other: the
+    app and the full suite load meas_hist first, which hides a cycle that fails
+    every other order.
+    """
+    run = subprocess.run(
+        [sys.executable, "-c", "import backend.msr_file.providers.office_example"],
+        cwd=Path(__file__).resolve().parents[3], capture_output=True, text=True, check=False,
+    )
+    assert run.returncode == 0, run.stderr
 
 
 def _df(rows: list[dict]) -> pd.DataFrame:

@@ -84,7 +84,7 @@ def files(monkeypatch):
             if isinstance(found, Exception):
                 raise found
             return found
-        monkeypatch.setattr(lot_parameter, "get_msr_file", read)
+        monkeypatch.setattr("backend.msr_file.data.get_msr_file", read)
     return replace
 
 
