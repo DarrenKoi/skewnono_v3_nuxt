@@ -68,6 +68,8 @@ export interface ExeDetailInfo {
   wafer_size: string
   map_offset: string
   map_origin: string
+  // Provision: the UNC folder of the run's images, which image_site_path is below.
+  provision_results_image_path?: string
 }
 
 export interface AlignmentInfo {

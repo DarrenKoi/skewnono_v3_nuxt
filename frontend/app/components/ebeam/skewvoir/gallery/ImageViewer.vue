@@ -214,6 +214,7 @@ const props = defineProps<{
   eqp_ip: string
   class_name: string
   msr: string
+  run_path: string
   /** recipe+parameter scope for the remembered sub-image pick. Passed in rather
    * than derived here because this viewer takes review entries, not the
    * analysis context that knows the recipe. Null disables the memory. */

@@ -146,7 +146,7 @@
                 :key="s.sequence"
                 class="cursor-pointer border-b border-(--sk-border-soft) transition-colors duration-200 last:border-0"
                 :class="s.chip === analysis.focusedSite.value ? 'bg-(--sk-brand)/15' : 'hover:bg-(--sk-chip-bg)'"
-                @click="onFocus(s.chip)"
+                @click="onFocus(s.chip, s.sequence)"
               >
                 <td class="px-1.5 py-1.5 font-mono tabular-nums">
                   {{ s.sequence }}
@@ -244,9 +244,10 @@ const formatValue = (chip: SpatialEvidence): string => {
 }
 
 // Link map ↔ table ↔ drawer ↔ SEM through focusedSite (chip) + focusedSequence.
-const onFocus = (chip: string) => {
+// The map names a die only; a table row is one point.
+const onFocus = (chip: string, sequence = props.analysis.focusedSequence.value) => {
   props.analysis.setFocusedSite(chip)
-  const site = siteOnDie(spatial.value.sites, chip, props.analysis.focusedSequence.value)
+  const site = siteOnDie(spatial.value.sites, chip, sequence)
   if (site) props.analysis.setFocusedSequence(site.sequence)
   drawerOpen.value = true
 }

@@ -39,7 +39,7 @@
             :key="p.key"
             class="cursor-pointer border-b border-(--sk-border-soft) transition-colors duration-200 last:border-0"
             :class="p.chip === focusedSite ? 'bg-(--sk-brand)/15' : 'hover:bg-(--sk-chip-bg)'"
-            @click="emit('focus', p.chip)"
+            @click="emit('focus', p.chip, p.sequence)"
           >
             <td class="px-1.5 py-1.5 font-mono">
               {{ p.chip }}
@@ -83,7 +83,7 @@ const props = defineProps<{
   focusedSite: string | null
 }>()
 
-const emit = defineEmits<{ focus: [chip: string] }>()
+const emit = defineEmits<{ focus: [chip: string, sequence?: number] }>()
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const { page, total, pagedRows } = usePagedSites(() => props.points)

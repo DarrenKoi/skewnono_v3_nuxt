@@ -229,6 +229,7 @@
       :eqp_ip="focusCtx.eqp_ip"
       :class_name="focusCtx.class_name"
       :msr="focusCtx.msr"
+      :run_path="focusCtx.run_path"
       :variant-key="variantKey"
       @update:index="viewerIndex = $event"
       @close="viewerOpen = false"

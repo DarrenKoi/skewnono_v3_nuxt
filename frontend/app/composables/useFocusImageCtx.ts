@@ -5,6 +5,8 @@ export interface FocusImageCtx {
   eqp_ip: string
   class_name: string
   msr: string
+  /** Provision: the run's own image folder, '' when the file records none. */
+  run_path: string
 }
 
 // The (eqp_ip, class_name, msr) an msr_image request needs. Empty strings when
@@ -30,7 +32,8 @@ export function useFocusImageCtx(analysis: SkewvoirAnalysis): ComputedRef<FocusI
     return {
       eqp_ip: fresh?.eqp_ip || row?.eqp_ip || '',
       class_name: fresh?.class_name || row?.class_name || '',
-      msr
+      msr,
+      run_path: fresh?.exe_detail_info.provision_results_image_path ?? ''
     }
   })
 }

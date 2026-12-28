@@ -18,7 +18,7 @@ there it is ``class_name``, and if the run is not in that folder,
 import logging
 import re
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
@@ -257,6 +257,28 @@ def unc_folder(run: str, row: Mapping[str, Any]) -> str:
     return "/" + "/".join([_drive_root(row, _SHARE_DRIVES[share[1]]), *inside[1:]])
 
 
+def _or_reread(ask: Callable[[], Any]) -> Any:
+    """``ask()``, and once more from a fresh measurement file if that finds nothing:
+    what is kept here can be from before the run was loaded again, in this worker
+    and not in the one that answered the page."""
+    try:
+        return ask()
+    except ImageNotFound:
+        _read_site_folders.cache_clear()
+        return ask()
+
+
+def confirm_site_folder(eqp_ip: str, msr: str, sequence: int, run: str, site: str) -> None:
+    """Refuse a page that was given another folder for this row than the file has.
+    What the page says is only compared, never used as a path."""
+    def compare() -> None:
+        recorded, sites = site_folders(eqp_ip, msr)
+        if (recorded, sites.get(sequence)) != (run, site):
+            raise ImageNotFound(f"{msr} was loaded again with other image folders; reload the page")
+
+    _or_reread(compare)
+
+
 def provision_site_dir(row: Mapping[str, Any], msr: str, sequence: int) -> str:
     """The folder on the data host with the TIFFs of one measured row."""
     run, sites = site_folders(row["eqp_ip"], msr)
@@ -272,13 +294,17 @@ def provision_site_dir(row: Mapping[str, Any], msr: str, sequence: int) -> str:
 
 def provision_site_tiff(row: Mapping[str, Any], msr: str, site: tuple[str, int, str]) -> str:
     """The path of a TIFF named by ``parse_site_tiff``, refused if the row's folder
-    is no longer the one the name was made for."""
+    is not the one the name was made for."""
     tiff, sequence, tag = site
     validate_segment(tiff, "name")
-    folder = provision_site_dir(row, msr, sequence)
-    if folder_tag(folder) != tag:
-        raise ImageNotFound(f"sequence {sequence} of {msr} has another image folder now")
-    return f"{folder}/{tiff}"
+
+    def folder() -> str:
+        found = provision_site_dir(row, msr, sequence)
+        if folder_tag(found) != tag:
+            raise ImageNotFound(f"sequence {sequence} of {msr} has another image folder now")
+        return found
+
+    return f"{_or_reread(folder)}/{tiff}"
 
 
 def provision_data_ip(row: Mapping[str, Any]) -> str:

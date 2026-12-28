@@ -298,7 +298,8 @@ def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
     )
 
 
-_DENIED = (b"denied", b"permission", "거부".encode(), "거부".encode("cp949"))
+_DENIED = (b"denied", b"permission", b"access", b"not allowed", *(
+    word.encode(charset) for word in ("거부", "권한") for charset in ("utf-8", "cp949")))
 
 
 def _says_missing(exc: Exception) -> bool:

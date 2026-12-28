@@ -55,3 +55,9 @@ The author answered under your findings in `codex-review.md`; the fixes are the 
 the branch (`git show HEAD`). Check each answer against the code, look for anything the fixes broke,
 and append `# 2차 확인` to `codex-review.md`: resolved / open per finding, plus new findings in the
 same format. Still READ-ONLY for every source file.
+
+# Third pass
+
+Only check the last commit (`git show HEAD`) against the author's "Author 응답 (2차)": 1, 5, 9, 10, and
+whether the commit broke anything. Items marked 유지 are decided. Append `# 3차 확인` (short) to
+`codex-review.md`. READ-ONLY for every source file.

@@ -329,9 +329,10 @@ const groupDist = computed<DistributionGroup[]>(() => {
 })
 
 // Scatter/table click → move the focused site + SEM preview (acceptance).
-const onFocus = (chip: string) => {
+// The scatter names a die only; a table row is one point.
+const onFocus = (chip: string, sequence = props.analysis.focusedSequence.value) => {
   props.analysis.setFocusedSite(chip)
-  const site = siteOnDie(spatial.value.sites, chip, props.analysis.focusedSequence.value)
+  const site = siteOnDie(spatial.value.sites, chip, sequence)
   if (site) props.analysis.setFocusedSequence(site.sequence)
   drawerOpen.value = true
 }

@@ -626,6 +626,25 @@ def test_a_run_loaded_again_with_another_folder_never_shows_the_old_picture(site
         _site_level(sites, old)
 
 
+def test_a_worker_that_kept_the_old_folder_still_serves_the_new_picture(sites):
+    office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
+    sites.payload["rows"][0]["image_site_path"] = "Site2"  # listed by another worker
+    assert abs(_site_level(sites, _site_name("top.tif", 1, "Site2")) - 200) <= 2
+
+
+def test_a_page_with_the_new_folder_gets_the_new_folder_at_once(sites):
+    run = sites.payload["exe_detail_info"]["provision_results_image_path"]
+    office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
+    amat.confirm_site_folder("10.0.0.8", "M1", 1, run, "Site1")
+    assert sites.reads == ["M1"], "nothing changed, nothing read"
+    sites.payload["rows"][0]["image_site_path"] = "Site2"
+    amat.confirm_site_folder("10.0.0.8", "M1", 1, run, "Site2")
+    assert office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg) == [_site_name("top.tif", 1, "Site2")]
+    for stale in ((run, "Site1"), (run + "2", "Site2")):  # a page opened before the reload
+        with pytest.raises(ImageNotFound):
+            amat.confirm_site_folder("10.0.0.8", "M1", 1, *stale)
+
+
 def test_one_number_with_two_folders_has_no_folder(sites):
     sites.payload["rows"].append({"sequence": 1, "mp_image_names": [], "image_site_path": "Site2"})
     sites.payload["rows"].append({"sequence": 2, "mp_image_names": [], "image_site_path": "\\Site2\\"})
@@ -646,6 +665,9 @@ def test_a_data_host_that_does_not_answer_is_not_an_empty_site(sites):
         (OSError("down"), SourceUnavailable), (office.TransferTimeout("slow"), SourceUnavailable),
         (error_perm("530 login"), SourceUnavailable), (korean, ImageNotFound),
         (error_perm("550 Permission denied"), SourceUnavailable),
+        (error_perm("550 Access not allowed"), SourceUnavailable),
+        (error_perm("550 접근 권한이 없습니다"), SourceUnavailable),
+        (error_perm("550 The system cannot find the file specified."), ImageNotFound),
         (UnicodeDecodeError("utf-8", "550 액세스 거부".encode("cp949"), 4, 5, "invalid"), SourceUnavailable),
         (error_perm("550 액세스 거부".encode("cp949").decode("latin-1")), SourceUnavailable),
     ):
@@ -743,6 +765,9 @@ def test_a_site_of_a_provision_run_lists_and_serves_its_tiffs(client):
     assert names and all(parse_site_tiff(n)[1] == site["sequence"] for n in names)
     r = client.get("/api/msr-image", query_string={**query, "name": names[0], "preview": 1})
     assert (r.status_code, r.mimetype) == (200, "image/webp")
+    folder = {"run_path": file["exe_detail_info"]["provision_results_image_path"], "site_path": site["image_site_path"]}
+    assert get(sequence=site["sequence"], **folder).get_json()["images"] == names
+    assert get(sequence=site["sequence"], **{**folder, "site_path": "Elsewhere"}).status_code == 404
     for wrong in (f"absent.tif@{site['sequence']}-00000000.webp", names[0].replace(f"@{site['sequence']}-", "@999999-")):
         assert client.get("/api/msr-image", query_string={**query, "name": wrong}).status_code == 404
     assert get(sequence="x").status_code == 400 and get(sequence=10**9).status_code == 404

@@ -42,7 +42,7 @@ const index = defineModel<number>({ required: true })
 // The remembered pick can be the 200th file of the next point too. Moves this list
 // only (scrollIntoView would move the page), and not when the pick is in sight.
 const list = ref<HTMLElement | null>(null)
-watch([() => props.names, index], () => {
+const showPick = () => {
   const box = list.value
   const item = box?.children[index.value] as HTMLElement | undefined
   if (!box || !item) return
@@ -50,5 +50,7 @@ watch([() => props.names, index], () => {
   if (top < box.scrollTop || top + item.offsetHeight > box.scrollTop + box.clientHeight) {
     box.scrollTop = top - (box.clientHeight - item.offsetHeight) / 2
   }
-}, { immediate: true, flush: 'post' })
+}
+onMounted(showPick)
+watch([() => props.names, index], showPick, { flush: 'post' })
 </script>

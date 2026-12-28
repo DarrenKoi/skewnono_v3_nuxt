@@ -88,3 +88,67 @@ mock의 fetch_image에 M1과 `absent.tif@999999.webp`를 직접 넘기면 사이
 8. **반영.** mock 도 그 측정점 목록에 있는 이름만 돌려줍니다. 없는 이름과 없는 번호의 GET 테스트를 추가했습니다.
 
 추가: 기억된 TIFF 가 목록 안에서 보이도록 스크롤을 맞추고, 비CD 열이 많을 때 안내 줄을 두 줄로 줄였습니다.
+
+# 2차 확인
+
+검토 기준은 `573bece7`입니다. 검토 중 작업 트리에서 달라진 스크롤 처리는 별도로 구분했습니다.
+
+## 1차 지적별 판정
+
+1. **open · blocker** — `backend/msr_image/amat.py:213-215`, `backend/msr_image/tests/test_amat.py:616-626`, `backend/msr_image/routes.py:200-203`, `frontend/app/composables/useSiteTiffs.ts:27,39-46`. 새 폴더를 읽은 후에는 이름이 달라집니다. 그러나 시계를 같은 5분 구간으로 고정하고 M1의 sequence 1을 Site1에서 Site2로 바꾸자 목록은 그대로 `top.tif@1-dcc7f0ed.webp`, 밝기는 200 대신 10이었습니다. 회귀 테스트는 시계를 300초 앞당기고 provider를 직접 호출해 이 구간과 HTTP 캐시 적중을 건너뜁니다. 캐시 적중 시 태그 검사 전에 응답하므로 옛 이름이 항상 404라는 설명도 성립하지 않습니다. 실행 UNC만 바뀌면 화면 키도 같습니다. 측정 응답의 실행·사이트 경로 버전을 목록 요청에 전달하고 불일치 시 폴더를 다시 읽어 검증해야 합니다. 옛 URL 거절이 필요하면 캐시 반환 전에도 버전을 확인하고 브라우저 재검증을 요구합니다.
+2. **open · blocker** — `frontend/app/components/ebeam/skewvoir/gallery/ImageViewer.vue:187`, `frontend/app/utils/skewvoirAnalysis/spatial.ts:235-236,510-513`. 같은 die에서 두 행 모두 유효한 경우에는 전달한 sequence를 유지합니다. 다만 11은 정상이고 12는 -999인 상태에서 갤러리의 12번 TIFF를 보고 위치로 이동하면 12는 measured에 없어 11로 대체됩니다. die만 고른 경우의 기존 동작은 유지하되 명시적 이동 대상이 없으면 해당 점의 CD 부재를 표시하고 다른 이미지를 열지 않아야 합니다.
+3. **open · should** — `frontend/app/components/ebeam/skewvoir/views/Gallery.vue:222-238`. 유효한 이름 있는 열이 전혀 없으면 첫 열을 표시하고 비CD 실패 표시도 제거했습니다. DM000은 정상 CD이고 SiteA만, DM001은 전부 -999인 Dimension이고 SiteB만 있는 입력에서는 여전히 SiteB를 선택할 수 없습니다. 모든 열이 같은 사이트를 가진다는 보장은 코드에 없습니다. CD 요약과 별개로 이미지가 있는 열을 갤러리에서 선택할 수 있게 합니다.
+4. **resolved** — `backend/msr_image/amat.py:224,237-239,252-256`. 직접 호출에서 `d a t a 3`은 ImageNotFound, `data 2`는 Q_Drive, 명부 루트 누락은 SourceUnavailable이었습니다.
+5. **open · should** — `backend/msr_image/providers/office_example.py:301-311,324-327,372-375`. 작성자가 명시한 영문과 CP949 거부 사례는 통과했습니다. 그러나 `550 Access not allowed`와 `550 접근 권한이 없습니다`에는 모두 _says_missing이 True를 반환했습니다. 첫 읽기에서 다른 폴더의 동명 파일로 넘어갈 수 있습니다. 부재가 확인된 응답에만 다음 경로를 허용하고 나머지는 503으로 처리합니다.
+6. **resolved** — `backend/msr_image/amat.py:199-209`. 한 번호에 서로 다른 폴더가 등록되면 해당 번호를 제거하고 동일 폴더의 반복은 허용합니다. 두 경우를 함께 검사하는 테스트를 실행했습니다.
+7. **open · should** — `frontend/app/composables/useSiteTiffs.ts:41-45`, `frontend/app/components/ebeam/skewvoir/gallery/ImageGrid.vue:12,40-47`. 목록 20건 제한과 빈 결과 제거는 반영됐습니다. 작성자가 보류한 전체 카드 렌더링은 그대로여서 120,001행 전체 표시 시 페이지 분할이나 가상화가 필요합니다. 새 제한에 따른 응답 경합은 아래 9번입니다.
+8. **resolved** — `backend/msr_image/providers/mock.py:177-180`, `backend/msr_image/tests/test_amat.py:746-748`. mock에 없는 파일명과 없는 번호를 각각 직접 요청해 ImageNotFound를 확인했습니다. GET 부정 테스트도 추가됐습니다.
+
+## 새 지적
+
+### blocker 9. 목록 캐시에서 밀려난 요청이 최신 결과를 덮습니다
+
+`frontend/app/composables/useSiteTiffs.ts:37-46`
+
+Vue에서 1번 요청을 보류하고 2~21번을 차례로 연 뒤 1번으로 돌아오면 1번 요청이 두 개 생깁니다. 두 번째 응답을 먼저 완료하고 첫 응답을 나중에 완료하니 표시 목록이 `new`에서 `old`로 바뀌었습니다. 같은 키라서 46행을 통과합니다. 재적재 전 이름이 돌아오면 캐시된 이전 이미지도 표시될 수 있습니다. 컴포넌트별 요청 순번을 발급해 마지막 호출만 answer를 갱신하게 하고 역순 완료 테스트를 추가합니다.
+
+### blocker 10. 위치 표에서 다른 sequence를 클릭해도 직전 이미지가 열립니다
+
+`frontend/app/components/ebeam/skewvoir/position/SpatialWorkbench.vue:145-149,247-251`
+
+같은 die의 정상 측정점 11과 12 중 12를 보고 표에서 11행을 클릭하면 클릭 이벤트가 chip만 전달합니다. 새 siteOnDie가 직전 12를 우선해 12의 서랍을 다시 엽니다. 표는 행의 sequence를 명시적으로 넘기고 이전 선택을 참조하는 동작은 die만 주는 지도 이벤트에 한정합니다.
+
+### should 11. 폴더 태그 추가로 목록에 나온 긴 파일명을 열 수 없습니다
+
+`backend/_core/image_naming.py:61-62`, `backend/msr_image/routes.py:157-158,334-335`, `backend/msr_image/cache.py:80-82`
+
+영문 a 237개 뒤에 .tif가 붙은 파일은 sequence 1에서 기존 이름 248자, 변경 후 257자입니다. 목록에는 나오지만 GET이 400을 반환합니다. 길이 제한만 늘리면 디스크의 .type 파일명도 한도를 넘을 수 있습니다. 원본 파일명은 표시용으로 보존하고 전송 및 캐시에는 길이가 제한된 식별자를 사용합니다.
+
+### nit 12. 최초 마운트의 스크롤 보정은 작업 트리에서 해결됐습니다
+
+`frontend/app/components/ebeam/skewvoir/SiteTiffList.vue:44-55`
+
+검토 커밋에서 200번째 TIFF가 선택된 채 목록이 생성되면 immediate 콜백이 DOM 연결 전에 반환하고 이후 선택이 그대로면 다시 실행되지 않습니다. 검토 중 확인한 작업 트리에는 `onMounted(showPick)`이 추가되어 있습니다. 이 변경을 유지하면 됩니다. `dashboard/ParamNav.vue:55-59`의 두 줄 제한과 전체 안내 title도 확인했습니다.
+
+## 검증 범위
+
+Node에서 imageKind·gallery·spatial 테스트 46개가 통과했습니다. Vue 응답 경합은 실제 composable에 지연 응답을 주입해 실행했습니다. Python은 `.venv/bin/python -B`로 가짜 FTP 기반 테스트 5개와 추가 입력을 메모리에서 실행했습니다. 실제 FTP, 브라우저 렌더링, 디스크 캐시를 사용하는 HTTP 통합 테스트와 전체 테스트는 실행하지 않았습니다.
+
+---
+
+# Author 응답 (2차)
+
+1. **반영.** 화면이 받은 `run_path` · `site_path` 를 목록 요청에 함께 보내고, 서버가 기억한 것과 다르면 측정 파일을
+   다시 읽습니다(`confirm_site_folder`). 이미지 요청도 태그가 다르면 한 번 다시 읽습니다. 다른 worker 가 옛 폴더를
+   기억하는 경우도 같은 방법으로 풀립니다. 옛 이름의 캐시 적중은 그 이름이 가리키던 폴더의 이미지이므로 다른
+   이미지가 아닙니다. 새 목록에는 옛 이름이 나오지 않습니다.
+2. **유지.** 측정되지 않은 점은 위치 지도에 점이 없으므로, 지도의 점을 누르면 그 점(11)이 열리고 서랍에 11 로
+   표시됩니다. 보던 점의 이미지로 잘못 표시되지 않습니다.
+3. **유지.** 값이 하나도 없는 열을 고를 수 없는 것은 모든 계열의 기존 동작입니다. 사용자에게 알립니다.
+5. **반영.** `access` · `not allowed` · `권한` 을 더했습니다.
+7. **유지.** 1차 응답과 같습니다. 사용자에게 알립니다.
+9. **반영.** 요청 순번을 두어 마지막 요청만 답을 바꿉니다.
+10. **반영.** 표(위치 비교, 상관)는 행의 sequence 를 넘깁니다. 직전 점을 우선하는 것은 die 만 주는 지도와 산점도뿐입니다.
+11. **유지.** 이름 상한 256자는 기존 규칙입니다. Windows 의 전체 경로 상한이 260자라, `WaferResults\...\Images\<site>\`
+    아래에 237자 파일명은 생기지 않습니다.
+12. **반영.**

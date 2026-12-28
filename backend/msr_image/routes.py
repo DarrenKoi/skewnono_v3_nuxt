@@ -8,7 +8,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 
 from backend._core.image_naming import parse_frame_name, parse_site_tiff
 from backend.msr_image import data
-from backend.msr_image.amat import FAMILIES, resolve_class
+from backend.msr_image.amat import FAMILIES, confirm_site_folder, resolve_class
 from backend.msr_image.cache import cache_key, make_cache
 from backend.msr_image.config import load_config
 from backend.msr_image.contracts import FetchedImage, ImageListResponse, ImageLocator
@@ -131,6 +131,8 @@ def list_images_route():
         class_name = resolve_class(args["eqp_ip"], args["class_name"])
         if sequence and class_name != "provision":
             raise InvalidLocator("sequence is for Provision measurements only")
+        if sequence and (run := request.args.get("run_path")) and (site := request.args.get("site_path")):
+            confirm_site_folder(args["eqp_ip"], args["msr"], int(sequence), run, site)
         names = (
             data.list_site_images(args["eqp_ip"], args["msr"], int(sequence)) if sequence
             else data.list_images(args["eqp_ip"], class_name, args["msr"])

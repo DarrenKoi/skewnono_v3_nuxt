@@ -905,7 +905,9 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
           { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관. Provision 이미지는 이름이 .webp로 끝나므로 넣지 마십시오(넣으면 0장)' },
-          { name: 'sequence', kind: 'query', required: false, note: 'Provision 전용. /api/msr-file의 row에 image_site_path가 있으면 그 row의 sequence를 넣으십시오. 그 측정점 폴더의 TIFF 목록을 반환합니다. 이런 MSR은 sequence 없이 부르면 0장입니다' }
+          { name: 'sequence', kind: 'query', required: false, note: 'Provision 전용. /api/msr-file의 row에 image_site_path가 있으면 그 row의 sequence를 넣으십시오. 그 측정점 폴더의 TIFF 목록을 반환합니다. 이런 MSR은 sequence 없이 부르면 0장입니다' },
+          { name: 'run_path', kind: 'query', required: false, note: 'Provision 전용. site_path와 함께 쓰며 생략해도 됩니다. /api/msr-file의 exe_detail_info.provision_results_image_path. 서버가 아는 폴더와 다르면 측정 파일을 다시 읽어 확인합니다' },
+          { name: 'site_path', kind: 'query', required: false, note: 'Provision 전용. row의 image_site_path' }
         ],
         response: '{ msr, class_name, images: string[], total }',
         example: {

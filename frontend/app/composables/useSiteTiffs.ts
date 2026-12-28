@@ -7,6 +7,9 @@ export interface ImageSite {
   path?: string
 }
 
+/** What listSiteImages takes; as JSON, the key of one listing. */
+type Asked = [eqpIp: string, className: string, msr: string, sequence: number, runPath: string, sitePath: string]
+
 // The last few listings: the SEM panel, the viewer and the drawer all ask about the
 // same point, and each answer is a trip to the data host. A failed or empty one is
 // forgotten, so looking again asks again.
@@ -23,8 +26,10 @@ export const useSiteTiffs = (ctx: () => FocusImageCtx, site: () => ImageSite | n
 
   const key = computed(() => {
     const where = site()
-    const { eqp_ip, class_name, msr } = ctx()
-    return where?.path && eqp_ip ? JSON.stringify([eqp_ip, class_name, msr, where.sequence, where.path]) : ''
+    const { eqp_ip, class_name, msr, run_path } = ctx()
+    return where?.path && eqp_ip
+      ? JSON.stringify([eqp_ip, class_name, msr, where.sequence, run_path, where.path] satisfies Asked)
+      : ''
   })
 
   // Held with the key it answers, so one point's TIFFs never show under another.
@@ -34,16 +39,19 @@ export const useSiteTiffs = (ctx: () => FocusImageCtx, site: () => ImageSite | n
   const state = computed(() =>
     !key.value ? 'idle' : !current.value ? 'loading' : current.value.names ? 'done' : 'failed')
 
+  // Only the last question may answer: the same point can be asked about twice, and
+  // the first answer can arrive second.
+  let turn = 0
   const load = async (wanted: string) => {
+    const mine = ++turn
     if (!wanted) return
-    const [eqp_ip, class_name, msr, sequence] = JSON.parse(wanted) as [string, string, string, number]
-    const request = listed.get(wanted) ?? listSiteImages(eqp_ip, class_name, msr, sequence)
+    const request = listed.get(wanted) ?? listSiteImages(...JSON.parse(wanted) as Asked)
     listed.delete(wanted) // re-set below: the Map's order is the order of use
     listed.set(wanted, request)
     if (listed.size > KEPT) listed.delete(listed.keys().next().value!)
     const found = await request.catch(() => null)
     if (!found?.length && listed.get(wanted) === request) listed.delete(wanted)
-    if (key.value === wanted) answer.value = { key: wanted, names: found }
+    if (mine === turn) answer.value = { key: wanted, names: found }
   }
   watch(key, load, { immediate: true })
 

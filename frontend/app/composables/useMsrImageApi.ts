@@ -28,11 +28,14 @@ export const useMsrImageApi = () => {
     `${joinApiPath(base, '/msr-image')}?${q(eqp_ip, class_name, msr)}`
     + `&name=${encodeURIComponent(name)}${opts?.preview ? '&preview=1' : ''}`
 
-  // The TIFFs in one Provision row's image folder. Use it through useSiteTiffs.
+  // The TIFFs in one Provision row's image folder. Use it through useSiteTiffs. The
+  // two paths are what this page was given; the server compares them, so a file loaded
+  // again meanwhile cannot answer with its former folder.
   const listSiteImages = async (
-    eqp_ip: string, class_name: string, msr: string, sequence: number
+    eqp_ip: string, class_name: string, msr: string, sequence: number, runPath: string, sitePath: string
   ): Promise<string[]> => {
     const url = `${joinApiPath(base, '/msr-images')}?${q(eqp_ip, class_name, msr)}&sequence=${sequence}`
+      + `&run_path=${encodeURIComponent(runPath)}&site_path=${encodeURIComponent(sitePath)}`
     return (await $fetch<{ images: string[] }>(url)).images
   }
 
