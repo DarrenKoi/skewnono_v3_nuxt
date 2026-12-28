@@ -39,8 +39,19 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
   404 이며 다른 페이지로 대신하지 않습니다. 구간 읽기(REST)를 지원하지 않는 서버는 503 이고,
   파일 전체를 받는 우회 경로는 없습니다. 찾은 페이지 위치는 프로세스 안에
   5분 동안 기억합니다. 위치를 찾는 데 20초가 넘으면 503 으로 답하고, 다시 요청하면 이어서 찾습니다.
-- **예전 pickle**: `provision_image_refs` 가 없으면 이미지 ID 만 있으므로 이미지를 보이지 않습니다.
-  다시 적재해야 합니다. ID 가 정수가 아니거나 1보다 작은 쌍도 버립니다. 로그에 `has no provision_image_refs` 가 남습니다.
+- **Provision 사이트 폴더** (2026-12-29): `provision_image_refs` 가 비어 있고 실행 UNC
+  (`provision_results_image_path`)와 row 의 상대 경로(`provision_image_site_path`)가 모두 있으면, 그
+  측정점의 폴더에 있는 TIFF 목록을 보입니다. `GET /api/msr-images?...&sequence=<row 의 sequence>` 가
+  폴더 하나를 조회합니다. 실행 전체를 한꺼번에 조회하지는 않습니다(row 가 12만 개일 수 있습니다).
+  - UNC 의 공유명 `data1` · `data2` · `data3` · `data4` 를 `P_Drive` · `Q_Drive` · `R_Drive` ·
+    `S_Drive` 로 바꿉니다(office 확인 2026-12-29). 실행마다 정하며 `Data2`, `data 2` 도 `data2` 입니다.
+    다른 공유명은 404 입니다.
+  - 접속은 UNC 의 서버가 아니라 확인된 `data_ip` 로만 합니다. 루트의 대소문자는 장비 명부의
+    `spreadsheet_path` 를 따릅니다.
+  - 이미지 이름은 `<TIFF 파일명>@<sequence>.webp` 입니다. 뒤의 숫자는 페이지가 아닙니다. IMAGELIST
+    숫자는 쓰지 않습니다. TIFF 에 페이지가 둘 이상이면 어느 것인지 알 수 없으므로 404 입니다.
+- **예전 pickle**: `provision_image_refs` 도 두 경로도 없으면 이미지 ID 만 있으므로 이미지를 보이지 않습니다.
+  다시 적재해야 합니다. ID 가 정수가 아니거나 1보다 작은 쌍도 버립니다. 로그에 `has neither provision_image_refs` 가 남습니다.
 - **보존**: 두 계열 모두 기존 캐시 prefix 아래에 저장하므로 72시간 정리 작업 둘(앱의
   `image_cache_purge`, Airflow `minio_purge_image_cache`)이 그대로 지웁니다.
 
@@ -65,6 +76,9 @@ VeritySEM 도 `utf-8` 이면 장비의 한글 "없음" 응답을 550 으로 알�
 `OFFICE-VERIFY`: `verity_report_dir` 의 표기와 KLA 헤더 두 값의 표기입니다. 5번 smoke 가 VeritySEM
 장비마다 실제로 쓴 폴더와 세 필드, 헤더 값을 함께 찍습니다. `KLA header` 가 폴더 이름과 다르면 예전
 문서의 복원만 404 가 되고 다른 측정의 이미지가 나오지는 않습니다.
+
+`OFFICE-VERIFY`: Provision 사이트 폴더의 상대 경로 모양, `spreadsheet_path` 와 다른 드라이브의 대소문자,
+TIFF 한 개가 1페이지인지입니다. 5번 smoke 가 UNC, 바꾼 FTP 경로, TIFF 개수를 찍고 한 장을 열어 봅니다.
 
 `OFFICE-VERIFY`: Provision `Images` 가 `Spreadsheet` 폴더의 옆인지 안인지(둘 다 차례로 찾습니다),
 data host 가 REST 를 지원하는지, 840 페이지 TIFF 의 마지막 이미지를 처음 열 때 걸리는 시간입니다.

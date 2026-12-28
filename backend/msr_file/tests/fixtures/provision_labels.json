@@ -1,0 +1,9 @@
+{
+  "provision_results_image_path": "\\\\PROV-DATA\\data3\\WaferResults\\RUN_0001\\Images",
+  "provision_dm_labels": {
+    "DM000": {"measurement_name": "LINE_CD", "attribute_name": "Average", "measurement_type": "Dimension"},
+    "DM001": {"measurement_name": "LINE_CD", "attribute_name": "LER", "measurement_type": "Roughness"},
+    "DM002": {"measurement_name": "SPACE_CD", "attribute_name": "Average", "measurement_type": " dimension "},
+    "DM003": {"measurement_name": "NO_TYPE", "attribute_name": "", "measurement_type": null}
+  }
+}

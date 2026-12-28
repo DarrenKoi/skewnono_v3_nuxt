@@ -7,8 +7,13 @@
         Parameter
       </span>
       <span class="font-mono text-xs font-semibold text-(--sk-ink)">
-        {{ paramLabel(activeParam) }}
+        {{ paramLabel(activeParam, labels[activeParam]) }}
       </span>
+      <span
+        v-if="labels[activeParam]?.is_cd === null"
+        class="rounded-(--sk-r-sidebar) border border-(--sk-border) px-1.5 py-0.5 text-xs text-(--sk-ink-muted)"
+        title="측정 파일에 Labels Legend가 없어 이 항목이 CD인지 알 수 없습니다. 값은 그대로 집계합니다."
+      >CD 여부 미확인</span>
       <span
         v-if="selectedCount > 1"
         class="font-mono text-xs text-(--sk-ink-muted)"
@@ -46,6 +51,13 @@
       </button>
     </div>
 
+    <p
+      v-if="notCd.length"
+      class="sk-meta"
+    >
+      CD가 아니어서 집계에서 제외: {{ notCd.join(', ') }}
+    </p>
+
     <!-- Body — collapsed by default. A recipe can carry hundreds of parameters,
          and 파라미터 요약 already selects any of them from its table rows. -->
     <div
@@ -66,7 +78,7 @@
         :aria-pressed="c.selected"
         @click="onChipClick(c.parameter, $event)"
       >
-        {{ paramLabel(c.parameter) }}
+        {{ paramLabel(c.parameter, labels[c.parameter]) }}
         <span
           class="text-xs tabular-nums"
           :class="c.parameter === activeParam
@@ -91,6 +103,12 @@ const open = useSkewvoirParamNavOpen()
 const chipsId = useId()
 
 const activeParam = computed(() => props.analysis.activeParam.value)
+const labels = computed(() => props.analysis.paramLabels.value)
+// Only a type other than Dimension. A column the legend does not cover is counted.
+const notCd = computed(() =>
+  Object.entries(labels.value)
+    .filter(([, label]) => label.is_cd === false)
+    .map(([parameter, label]) => `${paramLabel(parameter, label)} (${label.measurement_type})`))
 const selectedSet = computed(() => new Set(props.analysis.selectedParams.value))
 const selectedCount = computed(() => props.analysis.selectedParams.value.length)
 

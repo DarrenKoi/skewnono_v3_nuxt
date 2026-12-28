@@ -6,13 +6,13 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
-from backend._core.image_naming import parse_frame_name
+from backend._core.image_naming import parse_frame_name, parse_site_tiff
 from backend.msr_image import data
 from backend.msr_image.amat import FAMILIES, resolve_class
 from backend.msr_image.cache import cache_key, make_cache
 from backend.msr_image.config import load_config
 from backend.msr_image.contracts import FetchedImage, ImageListResponse, ImageLocator
-from backend.msr_image.errors import MsrImageError, SourceUnavailable
+from backend.msr_image.errors import InvalidLocator, MsrImageError, SourceUnavailable
 from backend.msr_image.jobs import make_registry
 from backend.msr_image.paths import validate_segment, validate_tool_ip
 from backend.msr_image.preview import to_preview, wants_preview
@@ -121,11 +121,20 @@ def list_images_route():
     if ext and ext not in _EXT_GROUPS:
         allowed = ", ".join(sorted(_EXT_GROUPS))
         return jsonify({"error": f"unknown ext {ext!r}; allowed: {allowed}"}), 400
+    # Provision only: the TIFFs in the image folder of this one measured row.
+    sequence = (request.args.get("sequence") or "").strip()
+    if sequence and not (sequence.isascii() and sequence.isdigit()):
+        return jsonify({"error": "sequence must be a row's sequence number"}), 400
     try:
         validate_tool_ip(args["eqp_ip"], cfg.allowed_subnets)
         validate_segment(args["msr"], "msr")
         class_name = resolve_class(args["eqp_ip"], args["class_name"])
-        names = data.list_images(args["eqp_ip"], class_name, args["msr"])
+        if sequence and class_name != "provision":
+            raise InvalidLocator("sequence is for Provision measurements only")
+        names = (
+            data.list_site_images(args["eqp_ip"], args["msr"], int(sequence)) if sequence
+            else data.list_images(args["eqp_ip"], class_name, args["msr"])
+        )
     except MsrImageError as exc:
         return _error(exc)
     if ext:
@@ -148,8 +157,8 @@ def serve_image_route():
     if len(args["name"]) > 256:
         return jsonify({"error": "name too long"}), 400
     cfg = load_config()
-    # A Provision frame is WebP already, so it has no separate rendition.
-    preview = _wants_preview() and parse_frame_name(args["name"]) is None
+    # A Provision image is WebP already, so it has no separate rendition.
+    preview = _wants_preview() and not (parse_frame_name(args["name"]) or parse_site_tiff(args["name"]))
     # The content type the preview transform PRODUCED, when it changed one; None
     # on the plain path. Drives the served filename — see _served_name.
     converted_to = None

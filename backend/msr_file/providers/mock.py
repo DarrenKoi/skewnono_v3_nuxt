@@ -104,6 +104,23 @@ pages of one wafer TIFF: the office pickle carries them in
 office pickle written before that column has only bare IDs and shows no image;
 home always has the column. See ``_with_amat_images``.
 
+PROVISION SITE FOLDERS (user-confirmed 2026-12-29). Some Provision runs keep one
+folder of TIFFs per row instead: ``provision_image_refs`` is empty, the pickle's
+``exe_detail_info.provision_results_image_path`` is the run's UNC folder and the
+row's ``provision_image_site_path`` the way below it. The number the row still
+holds (IMAGELIST) is not a page. Here every run of ``_SITE_FOLDER_RECIPE`` is one.
+The UNC is ``\\\\server\\data3\\WaferResults\\...\\Images``, with a share that goes by run
+(data1 to data4, also written ``Data2`` or ``data 2``; office 확인 2026-12-29).
+Fabricated (OFFICE-VERIFY): the folder names below WaferResults and of the sites, that
+a whole run is of one kind, and that the parameters of one point share a folder.
+
+PROVISION PARAMETERS (user-confirmed 2026-12-29) are the CSV's columns, ``DM000``.
+What they are stands in ``exe_detail_info.provision_dm_labels``, copied from the
+CSV's Labels Legend by the loader, on newly loaded files only: here every run from
+``_LEGEND_SINCE`` on. Only ``Dimension`` is a CD. Older files do not say
+(``is_cd`` None), and write -999 where there is no value. The names, attributes and
+the type of a column that is not a Dimension are fabricated (OFFICE-VERIFY).
+
 NO FDC ON AMAT (user-confirmed 2026-12-28; the real pickles are OFFICE-VERIFY).
 VeritySEM and Provision measurements carry no FDC: ``fixed_fdc``, ``dynamic_fdc``
 and ``fdc_params`` are empty. Everything FDC above is Hitachi only.
@@ -142,7 +159,7 @@ import math
 import random
 from functools import lru_cache
 from statistics import fmean, pstdev, stdev
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple, NotRequired, TypedDict
 
 from backend._core.image_naming import (
     HV_SEM_STEM_SUFFIXES,
@@ -156,7 +173,8 @@ from backend.meas_hist.providers.mock import find_meas_hist_by_msr
 # (see contracts.py's PARALLEL CONTRACT NOTICE) — that duplication exists to
 # leave the fragile mock-pin surface untouched, and a contract added today has
 # no such history to preserve.
-from backend.msr_file.contracts import MsrArtifact, MsrArtifactError
+from backend.msr_file.contracts import MsrArtifact, MsrArtifactError, ParameterLabel
+from backend.msr_file.provision import LABELS_KEY, NO_VALUE, cd_value, parameter_labels
 
 __all__ = [
     "MsrFileRow",
@@ -182,8 +200,8 @@ class MsrFileRow(TypedDict):
     mp_number: int
     parameter: str
     # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None when
-    # mp_number < 0 — a point with no data has no measurement — and on every row
-    # of an image-only run. Emitting a float
+    # mp_number < 0 — a point with no data has no measurement — on every row
+    # of an image-only run, and on a parameter that is not a CD. Emitting a float
     # here is what silently contaminated every mean, sigma and anomaly verdict.
     cd_value: float | None
     no_of_mp_image: int
@@ -193,6 +211,7 @@ class MsrFileRow(TypedDict):
     # several images per targeting point and suffix the shared stem (-U/-T/-M/-L,
     # user-confirmed 2026-08-08). Mirrors contracts.MsrFileRow.
     mp_image_names: list[str]
+    image_site_path: NotRequired[str]  # Provision site folder. See contracts.
     meas_condition_mag: int      # pickle "meas_condition mag"
     meas_condition_vac: int      # pickle "meas_condition vac"
     meas_condition_pixel: str    # pickle "meas_condition pixel"
@@ -243,6 +262,7 @@ class ExeDetailInfo(TypedDict):
     wafer_size: str
     map_offset: str
     map_origin: str
+    provision_results_image_path: NotRequired[str]  # See contracts.
 
 
 class AlignmentInfo(TypedDict):
@@ -277,6 +297,7 @@ class MsrFileResponse(TypedDict):
     sequence_count: int
     health: float
     parameters: list[MsrParamSummary]
+    parameter_labels: dict[str, ParameterLabel]  # Provision; else {}. See contracts.
     fdc_params: list[FdcParamSummary]
     # Per-MSR scalar FDC (docs §fixed_fdc): one value for the whole measurement.
     fixed_fdc: dict[str, float]
@@ -920,6 +941,50 @@ def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> lis
     return rows
 
 
+_SITE_FOLDER_RECIPE = "P1A/P1A_BL_03_STD/PITCH"
+_LEGEND_SINCE = "2026-04-20"
+# (measurement name, attribute name, measurement type) of DM000, DM001, DM002.
+_LEGEND = (
+    ("LINE_CD", "Average", "Dimension"),
+    ("LINE_CD", "LER", "Roughness"),
+    ("SPACE_CD", "Average", "Dimension"),
+)
+
+
+def _as_provision(
+    rows: list[MsrFileRow], exe: ExeDetailInfo, parent: MeasHistRow
+) -> dict[str, ParameterLabel]:
+    """Turn a run into a Provision one, in place; returns its parameter labels.
+
+    Parameters become CSV columns, and a run of ``_SITE_FOLDER_RECIPE`` names a
+    folder per point in place of its images.
+    """
+    names = list(dict.fromkeys(row["parameter"] for row in rows if row["parameter"]))
+    column = {name: f"DM{index:03d}" for index, name in enumerate(names)}
+    legend = {
+        dm: dict(zip(("measurement_name", "attribute_name", "measurement_type"), entry, strict=True))
+        for dm, entry in zip(column.values(), _LEGEND, strict=False)
+    }
+    raw = {LABELS_KEY: legend} if parent["timestamp"] >= _LEGEND_SINCE else {}
+    labels = parameter_labels(raw, column.values())
+    in_folders = parent["recipe_name"] == _SITE_FOLDER_RECIPE
+    if in_folders:
+        # The drive goes by run, and the share is not always spelled alike.
+        share = ("data1", "data2", "Data2", "data 2", "data3", "data4")[_seed(exe["wafer_id"]) % 6]
+        exe["provision_results_image_path"] = (
+            f"\\\\PROV-DATA\\{share}\\WaferResults\\{exe['wafer_id']}\\Images"
+        )
+    points: dict[str, int] = {}
+    for row in rows:
+        row["parameter"] = column.get(row["parameter"], "")
+        row["cd_value"] = cd_value(row["cd_value"], labels.get(row["parameter"]))
+        point = points.setdefault(row["stage_coordinate"], len(points) + 1)
+        if in_folders and row["mp_image_names"]:
+            row["image_site_path"] = f"Site{point:04d}"
+            row.update(mp_image_names=[], mp_image_name_01="", no_of_mp_image=0)
+    return labels
+
+
 def _build_rows(
     msr: str,
     class_name: str,
@@ -1250,6 +1315,9 @@ def get_msr_file(
         fixed_fdc, dynamic_fdc, fdc_params = {}, {}, []
     else:
         fixed_fdc, dynamic_fdc, fdc_params = _build_fdc(msr, sequences, health)
+    exe = _exe_detail_info(msr, parent, class_name, program_key)
+    provision = parent is not None and parent["tool_type"] == "provision"
+    labels = _as_provision(rows, exe, parent) if provision else {}
 
     return MsrFileResponse(
         msr=msr,
@@ -1262,10 +1330,11 @@ def get_msr_file(
         sequence_count=rows[-1]["sequence"] if rows else 0,
         health=health,
         parameters=_summaries(rows),
+        parameter_labels=labels,
         fdc_params=fdc_params,
         fixed_fdc=fixed_fdc,
         dynamic_fdc=dynamic_fdc,
-        exe_detail_info=_exe_detail_info(msr, parent, class_name, program_key),
+        exe_detail_info=exe,
         alignment=_alignment(msr, health),
         spm_dict=_spm_dict(msr),
         total=len(rows),
@@ -1315,6 +1384,11 @@ def _pickle_records(rows: list[MsrFileRow]) -> list[dict[str, Any]]:
             for key, value in row.items()
             if key not in _CONTRACT_ONLY_COLUMNS
         }
+        if site_path := rec.pop("image_site_path", ""):
+            rec["provision_image_site_path"] = site_path
+            rec["provision_image_refs"] = ()
+            # IMAGELIST: a number that looks like an image ID and is not one.
+            rec["mp_image_name 01"] = str(row["sequence"])
         # One numbered column per image, as the office pickle stores them.
         frames = [parse_frame_name(name) for name in row["mp_image_names"]]
         pairs = zip(row["mp_image_names"], frames, strict=True)
@@ -1325,6 +1399,15 @@ def _pickle_records(rows: list[MsrFileRow]) -> list[dict[str, Any]]:
             rec["provision_image_refs"] = tuple(frames)
         out.append(rec)
     return out
+
+
+def _pickle_exe(payload: MsrFileResponse) -> dict[str, Any]:
+    """``exe_detail_info`` as the pickle has it: the legend stands in it."""
+    legend = {
+        name: {key: value for key, value in label.items() if key != "is_cd"}
+        for name, label in payload["parameter_labels"].items() if label["measurement_type"]
+    }
+    return {**payload["exe_detail_info"], **({LABELS_KEY: legend} if legend else {})}
 
 
 def _raw_msr_text(payload: MsrFileResponse) -> str:
@@ -1378,9 +1461,12 @@ def get_msr_artifact(msr: str, kind: str) -> MsrArtifact:
 
     # Mirrors the office pickle's top-level keys (docs §msr_file_pickle.txt) so
     # a script written against a home download opens an office one unchanged.
+    records = pd.DataFrame(_pickle_records(payload["rows"]))
+    if payload["parameter_labels"] and all(la["is_cd"] is None for la in payload["parameter_labels"].values()):
+        records["cd_value"] = records["cd_value"].fillna(NO_VALUE)  # an old Provision file
     document = {
-        "df_result_data": pd.DataFrame(_pickle_records(payload["rows"])),
-        "exe_detail_info": payload["exe_detail_info"],
+        "df_result_data": records,
+        "exe_detail_info": _pickle_exe(payload),
         "alignment": payload["alignment"],
         "spm_dict": payload["spm_dict"],
         "fixed_fdc": payload["fixed_fdc"],

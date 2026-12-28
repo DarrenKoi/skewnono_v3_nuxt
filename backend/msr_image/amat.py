@@ -6,6 +6,7 @@ is worked out from our own records instead (office 확인 2026-12-23):
 
     VeritySEM  tool IP   {output_path}/{recipe folder}/Images/{run}/{name}
     Provision  data IP   Images/{TIFF} next to spreadsheet_path; one page of it
+                         or, per measured row, a folder of TIFFs (provision_site_dir)
 
 The KLA file name comes from the measurement's own meas_hist document; the IPs
 and root folders from the tool's sem_list row. The VeritySEM recipe folder is
@@ -17,6 +18,7 @@ there it is ``class_name``, and if the run is not in that folder,
 import logging
 import re
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -91,8 +93,7 @@ def family_row(eqp_ip: str, family: str) -> Mapping[str, Any]:
     return row
 
 
-def row_image_names(eqp_ip: str, msr: str) -> list[str]:
-    """Every image the measurement's own file names, in measurement order."""
+def _measurement(eqp_ip: str, msr: str) -> Mapping[str, Any]:
     from backend.msr_file.data import get_msr_file
 
     try:
@@ -103,6 +104,13 @@ def row_image_names(eqp_ip: str, msr: str) -> list[str]:
         raise SourceUnavailable(f"measurement file could not be read: {exc}") from exc
     if payload is None or payload["eqp_ip"] != eqp_ip:
         raise ImageNotFound(f"no measurement file of {eqp_ip}: {msr}")
+    return payload
+
+
+def row_image_names(eqp_ip: str, msr: str) -> list[str]:
+    """Every image the measurement's own file names, in measurement order. A row
+    that has a site folder names none; its folder is listed on its own."""
+    payload = _measurement(eqp_ip, msr)
     return list(dict.fromkeys(n for row in payload["rows"] for n in row["mp_image_names"]))
 
 
@@ -175,6 +183,73 @@ def provision_tiff_paths(row: Mapping[str, Any], tiff: str) -> list[str]:
         raise SourceUnavailable(f"no spreadsheet_path for {row['eqp_id']} in sem_list")
     folders = [root] if root.parent == PurePosixPath("/") else [root.parent, root]
     return [str(folder / "Images" / tiff) for folder in folders]
+
+
+# Kept because every TIFF of a site asks, and each answer costs the whole pickle.
+# A measurement without site folders raises, so it is asked again once reloaded.
+# ponytail: 4 measurements per worker (one can hold 120,000 rows).
+@lru_cache(maxsize=4)
+def _site_folders(eqp_ip: str, msr: str) -> tuple[str, dict[int, str]]:
+    payload = _measurement(eqp_ip, msr)
+    run = payload["exe_detail_info"].get("provision_results_image_path", "")
+    sites = {r["sequence"]: r["image_site_path"] for r in payload["rows"] if r.get("image_site_path")}
+    if not run or not sites:
+        raise ImageNotFound(f"no image folder is recorded for {msr}")
+    return run, sites
+
+
+def _segments(path: str) -> list[str]:
+    return [part for part in re.split(r"[\\/]+", path) if part]
+
+
+# The share a run was written to -> the drive on the data host's FTP server
+# (office 확인 2026-12-29).
+_SHARE_DRIVES = {"data1": "P", "data2": "Q", "data3": "R", "data4": "S"}
+_DRIVE_ROOT = re.compile(r"[a-z]_drive", re.IGNORECASE)
+
+
+def _drive_root(row: Mapping[str, Any], letter: str) -> str:
+    """``R_Drive``, in the letter case this tool's sem_list row shows.
+
+    The row shows one drive, that of ``spreadsheet_path`` (``/P_Drive/...`` on one
+    tool, ``/p_drive`` on another); the others are taken to be spelled like it
+    (OFFICE-VERIFY).
+    """
+    seen = next(iter(_segments(row.get("spreadsheet_path") or "")), "")
+    if not _DRIVE_ROOT.fullmatch(seen):
+        return f"{letter}_Drive"
+    return (letter.lower() if seen[0].islower() else letter) + seen[1:]
+
+
+def unc_folder(run: str, row: Mapping[str, Any]) -> str:
+    r"""``\\server\data3\WaferResults\a`` as the FTP path ``/R_Drive/WaferResults/a``.
+
+    The drive comes from the share of this very run: a tool writes to several.
+    ``Data2`` and ``data 2`` are ``data2``. The server name is not used, the
+    connection always goes to the tool's confirmed data IP (office 확인 2026-12-29).
+    """
+    if not re.match(r"[\\/]{2}[^\\/]", run):
+        raise ImageNotFound(f"the run's image path is not a UNC path: {run!r}")
+    _server, *inside = _segments(run)
+    share = "".join(inside[0].split()).casefold() if inside else ""
+    if share not in _SHARE_DRIVES:
+        raise ImageNotFound(f"no FTP drive is known for the share of {run!r}")
+    for part in inside[1:]:
+        validate_segment(part, "image folder")
+    return "/" + "/".join([_drive_root(row, _SHARE_DRIVES[share]), *inside[1:]])
+
+
+def provision_site_dir(row: Mapping[str, Any], msr: str, sequence: int) -> str:
+    """The folder on the data host with the TIFFs of one measured row."""
+    run, sites = _site_folders(row["eqp_ip"], msr)
+    if sequence not in sites:
+        raise ImageNotFound(f"no image folder is recorded for sequence {sequence} of {msr}")
+    site = _segments(sites[sequence])
+    if not site:
+        raise ImageNotFound(f"the image folder of sequence {sequence} of {msr} has no name")
+    for part in site:
+        validate_segment(part, "image folder")
+    return "/".join([unc_folder(run, row), *site])
 
 
 def provision_data_ip(row: Mapping[str, Any]) -> str:

@@ -40,6 +40,11 @@ the original KLA header (user-confirmed 2026-12-28).
 Here both list exactly the names msr_file's mock put in the rows, no folder
 search or TIFF read happens, and every image is found.
 
+A Provision row with an ``image_site_path`` names no image; its folder on the data
+host is listed when the row is looked at (user-confirmed 2026-12-29). One real site
+held 271 TIFFs (office 확인 2026-12-29), so every fifth one here does. Fabricated
+(OFFICE-VERIFY): the other counts, the names, and that each TIFF holds one page.
+
 SECURITY, and the reason `paths.validate_*` exists: the backend connects to
 whatever IP the client sends, making the eqp_ip check an SSRF guard, and
 class_name/msr/name are interpolated into both an FTP path and a filesystem
@@ -51,7 +56,7 @@ import hashlib
 from collections.abc import Callable
 
 from backend._core.cond_cursor import FRAME, format_cursor_info
-from backend._core.image_naming import HV_SEM_STEM_SUFFIXES
+from backend._core.image_naming import HV_SEM_STEM_SUFFIXES, parse_site_tiff, site_tiff_name
 from backend.msr_image import amat
 from backend.msr_image.contracts import FetchedImage, ImageLocator
 
@@ -104,6 +109,14 @@ def list_images(eqp_ip: str, class_name: str, msr: str) -> list[str]:
     return names
 
 
+def list_site_images(eqp_ip: str, msr: str, sequence: int) -> list[str]:
+    folder = amat.provision_site_dir(amat.family_row(eqp_ip, "provision"), msr, sequence)
+    seed = _seed(folder)
+    count = 271 if seed % 5 == 0 else 1 + seed % 4
+    site = folder.rsplit("/", 1)[-1]
+    return [site_tiff_name(f"{site}_{n}.tif", sequence) for n in range(1, count + 1)]
+
+
 def _svg(locator: ImageLocator) -> bytes:
     hue = _seed(locator.name) % 360
     return (
@@ -144,14 +157,14 @@ def _cond(locator: ImageLocator) -> str:
     ))
 
 
-def _frame_webp(locator: ImageLocator, image_id: int) -> bytes:
+def _frame_webp(locator: ImageLocator, caption: str) -> bytes:
     """A real WebP: a Provision page is WebP by the time the adapter returns it."""
     from io import BytesIO
 
     from PIL import Image, ImageDraw
 
     im = Image.new("L", (240, 240), 60 + _seed(locator.name) % 120)
-    ImageDraw.Draw(im).text((12, 112), f"{locator.msr}\nID {image_id}", fill=255)
+    ImageDraw.Draw(im).text((12, 112), f"{locator.msr}\n{caption}", fill=255)
     out = BytesIO()
     im.save(out, "WEBP")
     return out.getvalue()
@@ -160,8 +173,9 @@ def _frame_webp(locator: ImageLocator, image_id: int) -> bytes:
 def fetch_image(locator: ImageLocator) -> FetchedImage:
     if locator.class_name in amat.FAMILIES:  # neither family has a cond sidecar
         if locator.class_name == "provision":
-            _, image_id = amat.require_frame(locator.name)
-            return FetchedImage(_frame_webp(locator, image_id), "image/webp", None)
+            site = parse_site_tiff(locator.name)
+            caption = site[0] if site else f"ID {amat.require_frame(locator.name)[1]}"
+            return FetchedImage(_frame_webp(locator, caption), "image/webp", None)
         return FetchedImage(_svg(locator), "image/svg+xml", None)
     # Bytes are always the SVG placeholder, but .tif names carry image/tiff so
     # the frontend's TIFF download-fallback path is reachable offline.

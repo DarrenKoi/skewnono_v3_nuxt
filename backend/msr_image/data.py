@@ -20,6 +20,11 @@ def list_images(eqp_ip: str, class_name: str, msr: str) -> list[str]:
     return _provider().list_images(eqp_ip, class_name, msr)
 
 
+def list_site_images(eqp_ip: str, msr: str, sequence: int) -> list[str]:
+    """Provision: the TIFFs in the image folder of one measured row."""
+    return _provider().list_site_images(eqp_ip, msr, sequence)
+
+
 def fetch_image(locator: ImageLocator) -> FetchedImage:
     return _provider().fetch_image(locator)
 

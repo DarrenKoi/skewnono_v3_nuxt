@@ -147,7 +147,9 @@
       v-else
       class="flex h-96 items-center justify-center sk-body"
     >
-      {{ analysis.activeParamLabel.value }} 이미지가 없습니다.
+      {{ inSiteFolders
+        ? '이 실행의 이미지는 측정점마다 폴더에 있습니다. 측정 1개만 볼 때 측정점을 열면 TIFF 목록이 나옵니다.'
+        : `${analysis.activeParamLabel.value} 이미지가 없습니다.` }}
     </div>
 
     <!-- Enlarged viewer (single scope). -->
@@ -345,5 +347,6 @@ const images = computed(() =>
   paramImageRows(props.analysis.siteRows.value, props.analysis.activeParam.value)
     .flatMap(r => rowImageNames(r).map(name => ({ name, chip: r.chip_number, cd: r.cd_value })))
 )
+const inSiteFolders = computed(() => props.analysis.siteRows.value.some(r => r.image_site_path))
 const imagesLattice = computed(() => buildChipLattice(images.value.map(i => i.chip)))
 </script>

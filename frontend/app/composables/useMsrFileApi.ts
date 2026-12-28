@@ -28,7 +28,8 @@ export interface MsrFileRow {
   mp_number: number
   parameter: string
   // NULLABLE: null when mp_number < 0 — a point with metadata but no data has no
-  // measurement — and on every row of an image-only run (image_only). Never coerce this to 0; gate it via utils/msrRows.
+  // measurement — on every row of an image-only run (image_only), and on every row of
+  // a parameter that is not a CD (parameter_labels). Never coerce this to 0; gate it via utils/msrRows.
   cd_value: number | null
   no_of_mp_image: number
   mp_image_name_01: string
@@ -40,6 +41,9 @@ export interface MsrFileRow {
   // office adapter copy, a cached payload) — never index it directly; read it
   // via utils/msrRows rowImageNames(), whose _01 fallback covers exactly that.
   mp_image_names?: string[]
+  // Provision: the row names a folder instead of images. mp_image_names is then
+  // empty, and composables/useSiteTiffs lists the folder when the row is looked at.
+  image_site_path?: string
   meas_condition_mag: number
   meas_condition_vac: number
   meas_condition_pixel: string
@@ -92,6 +96,15 @@ export interface MsrParamSummary {
   unit: string
 }
 
+// What a Provision parameter (DM000) is, from the CSV's Labels Legend. `is_cd` is
+// null when the file has no legend entry: nobody knows, and its values stay.
+export interface ParameterLabel {
+  measurement_name: string
+  attribute_name: string
+  measurement_type: string
+  is_cd: boolean | null
+}
+
 export type FdcStatus = 'ok' | 'warning' | 'bad'
 
 // FDC param category (docs/datatables/hitachi/hardware.txt abnormal-behavior groups).
@@ -134,7 +147,11 @@ export interface MsrFileResponse {
   sequence_count: number
   // Per-MSR abnormality scalar in [0, 1]; biases both CD drift and FDC drift.
   health: number
+  // CD summaries. A parameter known not to be a CD is in parameter_labels only.
   parameters: MsrParamSummary[]
+  // Provision: every named parameter of the file. Empty for the other families, and
+  // absent from an older office adapter.
+  parameter_labels?: Record<string, ParameterLabel>
   fdc_params: FdcParamSummary[]
   // Per-MSR scalar FDC (one value per measurement).
   fixed_fdc: Record<string, number>

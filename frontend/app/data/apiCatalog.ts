@@ -240,6 +240,7 @@ const MSR_PAYLOAD_NOTES = [
   '측정값은 rows[].cd_value이고 parameters에는 count, mean, std(표본 표준편차, n-1), min, max가 미리 계산되어 있습니다. 요약만 필요하면 parameters만 쓰십시오.',
   'cd_value가 null인 row는 측정값이 없는 점입니다. 0으로 바꾸지 말고 빼십시오.',
   'image_only가 true인 MSR은 이미지만 찍은 VeritySEM 실행입니다. cd_value가 모두 null이고 parameters가 비어 있으며, 좌표와 이미지 파일명은 rows에 있습니다. null은 아직 판정되지 않은 것이며 CD 값을 그대로 담습니다.',
+  'Provision의 parameter는 CSV 열 이름(DM000)입니다. 무엇을 잰 것인지는 parameter_labels에 있습니다. is_cd가 true인 것만 CD(Dimension)입니다. false이면 cd_value가 모두 null이고 parameters에 없으며, null이면 측정 파일에 Legend가 없어 CD인지 알 수 없는 것입니다. 다른 장비군은 parameter_labels가 비어 있습니다.',
   'parameter 이름이 빈 문자열인 것은 본 측정 전의 준비 측정입니다. 통계에서 빼십시오. count가 1일 때의 std 0은 "안정적"이라는 뜻이 아닙니다.',
   'MSR 한 건이 수백 KB입니다. 응답을 통째로 화면에 출력하거나 LLM 대화에 붙여 넣지 마십시오.'
 ]
@@ -903,7 +904,8 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
           { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
-          { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관. Provision 이미지는 이름이 .webp로 끝나므로 넣지 마십시오(넣으면 0장)' }
+          { name: 'ext', kind: 'query', required: false, note: 'jpg(.jpg/.jpeg) 또는 tif(.tif/.tiff)로 필터. 대소문자 무관. Provision 이미지는 이름이 .webp로 끝나므로 넣지 마십시오(넣으면 0장)' },
+          { name: 'sequence', kind: 'query', required: false, note: 'Provision 전용. /api/msr-file의 row에 image_site_path가 있으면 그 row의 sequence를 넣으십시오. 그 측정점 폴더의 TIFF 목록을 반환합니다. 이런 MSR은 sequence 없이 부르면 0장입니다' }
         ],
         response: '{ msr, class_name, images: string[], total }',
         example: {
@@ -920,7 +922,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
           { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
-          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩' },
+          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩. sequence로 얻은 목록의 이름은 "top.tif@12.webp"이고 12는 sequence입니다' },
           { name: 'preview', kind: 'query', required: false, note: '1이면 TIFF를 브라우저용 WebP로 변환해 반환. 분석용이면 생략해 원본을 받으십시오' }
         ],
         response: 'image/jpeg | image/tiff | image/webp(Provision)',

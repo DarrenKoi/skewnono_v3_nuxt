@@ -11,7 +11,9 @@ template, so what passes here is what runs there.
 Run from repo root:  .venv/bin/python -m pytest backend/msr_file
 """
 
+import json
 import logging
+import pickle
 import subprocess
 import sys
 from pathlib import Path
@@ -20,8 +22,9 @@ import pandas as pd
 import pytest
 
 from backend._core.contract_check import assert_matches
+from backend.meas_hist.providers import mock as meas_hist_mock
 from backend.msr_file.contracts import MsrFileResponse
-from backend.msr_file.providers import office_example
+from backend.msr_file.providers import mock, office_example
 from backend.msr_file.providers.mock import DYNAMIC_FDC_SPECS
 
 _MSR = "20260701_ADI_CD_BIAS_001_RAEA240031_ECXDX123"
@@ -515,6 +518,115 @@ def test_provision_rows_name_their_tiff_and_image_id():
     assert [r["mp_image_names"] for r in rows] == [["w.tif#1.webp", "w.tif#2.webp"], ["w.tif#3.webp"], [], [], [], []]
     assert [r["no_of_mp_image"] for r in rows] == [2, 1, 0, 0, 0, 0]
     assert rows[0]["mp_image_name_01"] == "w.tif#1.webp"
+
+
+# ── Provision: what DM000 is, and what is not a value (user-confirmed 2026-12-29)
+#
+# The fixture is the exe_detail_info the loader is asked to write, from the CSV's
+# Labels Legend. Names and the non-Dimension type are made up (OFFICE-VERIFY).
+
+_LEGEND_EXE = json.loads((Path(__file__).parent / "fixtures/provision_labels.json").read_text("utf-8"))
+
+
+def _provision_file(records, exe):
+    parent = {"eqp_model_cd": "PROVISION_10", "class_name": "P1A/P1A_GT", "eqp_ip": "10.0.0.8"}
+    return office_example.build_response(
+        "M1", parent, {"df_result_data": pd.DataFrame(records), "exe_detail_info": exe})
+
+
+def _dm_rows(*columns, values=(40.0, 42.0)):
+    return [
+        {"sequence": i, "mp_number": 0, "parameter": dm, "cd_value": value, "stage_coordinate": "1,1"}
+        for i, (dm, value) in enumerate(((dm, v) for dm in columns for v in values), start=1)
+    ]
+
+
+def test_only_a_dimension_is_summarized_as_cd():
+    response = _provision_file(_dm_rows("DM000", "DM001", "DM002", "DM003", "DM004"), _LEGEND_EXE)
+    assert response["parameter_labels"]["DM000"] == {
+        "measurement_name": "LINE_CD", "attribute_name": "Average",
+        "measurement_type": "Dimension", "is_cd": True,
+    }
+    # DM003 has no type and DM004 is not in the legend: not known, so not dropped.
+    assert {dm: la["is_cd"] for dm, la in response["parameter_labels"].items()} == {
+        "DM000": True, "DM001": False, "DM002": True, "DM003": None, "DM004": None,
+    }
+    assert {p["parameter"]: p["mean"] for p in response["parameters"]} == dict.fromkeys(
+        ("DM000", "DM002", "DM003", "DM004"), 41.0)
+    # No consumer of the rows can count it either.
+    assert [r["cd_value"] for r in response["rows"] if r["parameter"] == "DM001"] == [None, None]
+    assert response["total"] == 10
+
+
+@pytest.mark.parametrize("exe", [{}, {"provision_dm_labels": None}, {"provision_dm_labels": {}}])
+def test_without_a_legend_nobody_knows_whether_it_is_a_cd(exe):
+    response = _provision_file(_dm_rows("DM000"), exe)
+    assert response["parameter_labels"]["DM000"]["is_cd"] is None
+    assert [(p["parameter"], p["count"], p["mean"]) for p in response["parameters"]] == [("DM000", 2, 41.0)]
+
+
+@pytest.mark.parametrize("no_value", [-999, -999.0, "-999", "-999.000"])
+def test_minus_999_is_no_value_in_a_provision_file(no_value):
+    response = _provision_file(_dm_rows("DM000", values=(40.0, no_value, 42.0, -99.9)), {})
+    assert [r["cd_value"] for r in response["rows"]] == [40.0, None, 42.0, -99.9]
+    [summary] = response["parameters"]
+    assert (summary["count"], summary["min"]) == (3, -99.9)
+    only_missing = _provision_file(_dm_rows("DM000", values=(no_value,)), {})
+    assert only_missing["parameters"] == [] and only_missing["total"] == 1
+
+
+def test_minus_999_stays_a_value_elsewhere():
+    parent = {"eqp_model_cd": "CG6300", "class_name": "OVL", "eqp_ip": "10.0.0.1"}
+    response = office_example.build_response(
+        "M1", parent, {"df_result_data": _dm_rows("OVERLAY_X", values=(-999,)), "exe_detail_info": {}})
+    assert response["rows"][0]["cd_value"] == -999 and response["parameter_labels"] == {}
+
+
+def test_a_row_without_refs_points_at_its_folder_and_never_at_a_page(caplog):
+    site = {"parameter": "DM000", "cd_value": 1.0, "mp_image_name 01": "7", "no_of_mp_image": 1}
+    records = [
+        {**site, "sequence": 1, "provision_image_refs": (), "provision_image_site_path": "Site0001"},
+        {**site, "sequence": 2, "provision_image_refs": None, "provision_image_site_path": "Site0002"},
+        {**site, "sequence": 3, "provision_image_refs": (("w.tif", 3),), "provision_image_site_path": "Site0003"},
+        {**site, "sequence": 4, "provision_image_refs": (), "provision_image_site_path": None},
+    ]
+    response = _provision_file(records, _LEGEND_EXE)
+    assert [r.get("image_site_path") for r in response["rows"]] == ["Site0001", "Site0002", None, None]
+    assert [r["mp_image_names"] for r in response["rows"]] == [[], [], ["w.tif#3.webp"], []]
+    assert response["exe_detail_info"]["provision_results_image_path"] == "\\\\PROV-DATA\\data3\\WaferResults\\RUN_0001\\Images"
+    # Without the run's folder the row's own half leads nowhere.
+    alone = _provision_file(records[:1], {})
+    assert "image_site_path" not in alone["rows"][0]
+    assert "provision_results_image_path" not in alone["exe_detail_info"]
+
+
+def test_a_file_that_only_has_folders_is_not_called_old(caplog):
+    record = {"sequence": 1, "parameter": "DM000", "cd_value": 1.0, "provision_image_site_path": "Site0001"}
+    _provision_file([record], _LEGEND_EXE)
+    assert "predates" not in caplog.text
+
+
+def test_the_office_adapter_reads_a_home_provision_file_the_way_home_does():
+    """mock.py and the adapter say the same about one file, of every kind home has."""
+    kinds = {}
+    for parent in meas_hist_mock.search_meas_hist(tool_type="provision", limit=200)["rows"]:
+        home = mock.get_msr_file(parent["msr"])
+        is_cd = {label["is_cd"] for label in home["parameter_labels"].values()}
+        folders = any("image_site_path" in row for row in home["rows"])
+        kinds.setdefault((folders, False in is_cd, None in is_cd), parent)
+    assert {(folders, unknown) for folders, _, unknown in kinds} == {
+        (True, True), (True, False), (False, True), (False, False)}
+    assert any(not_cd for _, not_cd, _ in kinds)
+    for parent in kinds.values():
+        home = mock.get_msr_file(parent["msr"])
+        document = pickle.loads(mock.get_msr_artifact(parent["msr"], "pkl")["data"])
+        office = office_example.build_response(parent["msr"], parent, document)
+        for key in ("parameters", "parameter_labels", "rows"):
+            assert office[key] == home[key], (parent["msr"], key)
+        assert office["exe_detail_info"].get("provision_results_image_path") == \
+            home["exe_detail_info"].get("provision_results_image_path")
+        if None in {label["is_cd"] for label in home["parameter_labels"].values()}:
+            assert -999 in set(document["df_result_data"]["cd_value"])
 
 
 def test_an_old_provision_pickle_shows_no_image_and_says_why(caplog):

@@ -7,7 +7,8 @@ and tests/test_contract.py imports it directly as a mock-pin linchpin). This
 module therefore duplicates those 7 TypedDicts verbatim as the provider-
 independent canonical contract, with ExeDetailInfo additionally augmented by
 the 4 office-gated metadata keys (as NotRequired) that mock.py deliberately
-omits and office.py is required to emit once connected. This is an accepted,
+omits and office.py is required to emit once connected. ``ParameterLabel`` is
+defined here only; mock.py imports it. This is an accepted,
 controller-approved deviation from the usual "move contracts out of mock.py"
 pattern, scoped to this feature only.
 """
@@ -18,6 +19,7 @@ from typing import NotRequired, TypedDict
 __all__ = [
     "MsrFileRow",
     "MsrParamSummary",
+    "ParameterLabel",
     "FdcParamSummary",
     "ExeDetailInfo",
     "AlignmentInfo",
@@ -38,8 +40,9 @@ class MsrFileRow(TypedDict):
     mp_number: int
     parameter: str
     # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None when
-    # mp_number < 0 — a point with no data has no measurement — and on every row
-    # of an image-only run (MsrFileResponse.image_only).
+    # mp_number < 0 — a point with no data has no measurement — on every row
+    # of an image-only run (MsrFileResponse.image_only), and on every row of a
+    # parameter that is not a CD (parameter_labels[...]["is_cd"] is False).
     cd_value: float | None
     no_of_mp_image: int
     mp_image_name_01: str
@@ -51,6 +54,11 @@ class MsrFileRow(TypedDict):
     # representative first image; consumers that render or warm images must
     # read THIS list or they silently drop every non-first HV-SEM image.
     mp_image_names: list[str]
+    # Provision only, and only on a row whose images the pickle does not name:
+    # the row's image folder, relative to exe_detail_info's
+    # provision_results_image_path. mp_image_names is then [], and
+    # GET /api/msr-images?...&sequence= lists the TIFFs of the folder.
+    image_site_path: NotRequired[str]
     meas_condition_mag: int      # pickle "meas_condition mag"
     meas_condition_vac: int      # pickle "meas_condition vac"
     meas_condition_pixel: str    # pickle "meas_condition pixel"
@@ -76,6 +84,16 @@ class MsrParamSummary(TypedDict):
     # 2026-08-08) — the office values are "just a number" because nm is the
     # assumed unit. Both providers get this from mock._unit via mock._summaries.
     unit: str
+
+
+class ParameterLabel(TypedDict):
+    """What a Provision parameter (``DM000``) is, from the CSV's Labels Legend."""
+    measurement_name: str
+    attribute_name: str
+    measurement_type: str
+    # Dimension or not. None: the file has no legend entry, so nobody knows. Its
+    # values are then served, and summarized, as they always were.
+    is_cd: bool | None
 
 
 class FdcParamSummary(TypedDict):
@@ -114,6 +132,8 @@ class ExeDetailInfo(TypedDict):
     wafer_size: str
     map_offset: str
     map_origin: str
+    # Provision: the UNC folder the run wrote its images to, as recorded.
+    provision_results_image_path: NotRequired[str]
     site_layout_hash: NotRequired[str]
     recipe_revision: NotRequired[str]
     coordinate_transform_version: NotRequired[str]
@@ -154,7 +174,11 @@ class MsrFileResponse(TypedDict):
     total_images: int
     sequence_count: int
     health: float
+    # CD summaries: a parameter that is known not to be a CD is not in here.
     parameters: list[MsrParamSummary]
+    # Provision: every named parameter of the file. {} for the other families,
+    # where the parameter name says what it is.
+    parameter_labels: dict[str, ParameterLabel]
     fdc_params: list[FdcParamSummary]
     # Per-MSR scalar FDC (docs §fixed_fdc): one value for the whole measurement.
     fixed_fdc: dict[str, float]

@@ -86,7 +86,10 @@ export interface ReviewEntry {
   // every writer remembered it. Call `reviewImage(entry)` instead; it cannot
   // disagree with the list because it IS the list's head.
   images: string[]
-  hasImage: boolean
+  /** Provision: the row's image folder, whose TIFFs are listed only once the point
+   * is opened (composables/useSiteTiffs). '' when the row names its images. */
+  sitePath: string
+  hasImage: boolean // names an image, or a folder of them
   monitor: VendorMonitor | null // vendor-score monitoring badge, separate from reasons
   evidenceBacked: boolean // failure || residual — gates the `이상·실패 우선` filter
   // Acquisition metadata (viewer/drawer display only — never classification input).
@@ -277,7 +280,8 @@ export const buildReviewQueue = (
       residual,
       reasons,
       images,
-      hasImage: images.length > 0,
+      sitePath: r.image_site_path ?? '',
+      hasImage: images.length > 0 || !!r.image_site_path,
       monitor,
       evidenceBacked,
       mag: r.meas_condition_mag,

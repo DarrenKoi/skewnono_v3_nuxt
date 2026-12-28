@@ -45,8 +45,17 @@ export const namedParams = <T extends { parameter: string }>(items: T[]): T[] =>
 // one, and it matches how the rest of the UI already renders an absent value.
 export const UNNAMED_PARAM_LABEL = '-'
 
-export const paramLabel = (parameter: string): string =>
-  isNamedParam(parameter) ? parameter : UNNAMED_PARAM_LABEL
+//
+// A Provision parameter is a CSV column (DM000); what it measures stands beside it
+// when the file says so (MsrFileResponse.parameter_labels).
+export const paramLabel = (
+  parameter: string,
+  label?: { measurement_name: string, attribute_name: string }
+): string => {
+  if (!isNamedParam(parameter)) return UNNAMED_PARAM_LABEL
+  const meaning = [label?.measurement_name, label?.attribute_name].filter(Boolean).join(' ')
+  return meaning ? `${parameter} · ${meaning}` : parameter
+}
 
 type ParamRank = [mp: number, seq: number]
 

@@ -56,7 +56,7 @@
                 ? 'font-semibold text-(--sk-brand-ink)'
                 : selectedSet.has(s.parameter) ? 'font-medium text-(--sk-brand-ink)' : 'text-(--sk-ink)'"
             >
-              {{ paramLabel(s.parameter) }}
+              {{ paramLabel(s.parameter, analysis.paramLabels.value[s.parameter]) }}
             </td>
             <td class="px-1.5 py-1 text-right font-mono tabular-nums text-(--sk-ink)">
               {{ s.count }}

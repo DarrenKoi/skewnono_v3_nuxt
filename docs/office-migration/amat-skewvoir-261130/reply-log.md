@@ -7,6 +7,9 @@ Office agent 의 회신을 원문 그대로 남기고, 읽은 방법과 반영�
 | 1 | 2026-12-07 | 03 (적재기 출력 규격), 04 (점검표) | 측정 이력 · MSR 부모 조회 연결, 스큐보아 계열 페이지 |
 | 2 | 2026-12-23 | 01 의 C (측정 이미지) | VeritySEM · Provision 이미지 연결 |
 | 3 | 2026-12-28 | 01 의 C (측정 이미지) | VeritySEM 이미지 폴더, 이미지 전용 실행 |
+| 4 | 2026-12-28 | Home 의 질문 (FDC 화면) | VeritySEM · Provision 에 FDC 없음 |
+| 5 | 2026-12-28 | Home 의 질문 (FDC 화면) | FDC 경고 로그와 탭 제거 |
+| 6 | 2026-12-29 | 01 의 C (측정 이미지), 03 (적재기 출력 규격) | Provision 사이트 TIFF, `-999`, CD 판정 |
 
 ## 회신 1 — 2026-12-07
 
@@ -168,3 +171,59 @@ Home 의 질문에 대한 답:
 - `msr_file` office adapter 는 이 두 계열에서 `dynamic_fdc keys do not match the row sequences` 경고를
   남기지 않습니다. Hitachi 는 그대로 남깁니다. `office.py` 를 갱신해야 적용됩니다.
 - 스큐보아 분석에서 이 두 계열은 FDC 분석 탭이 없습니다. `view=fdc` 링크는 측정 개요로 열립니다.
+
+## 회신 6 — 2026-12-29 (Provision 사이트 TIFF, -999, Labels Legend)
+
+사용자가 전달한 요청입니다.
+
+### 원문
+
+> Provision skewvoir에서 provision pickle에 exe_detail_info.provision_results_image_path (실행 UNC)와
+> df_result_data.provision_image_site_path(행별 상대 경로)를 추가했어.
+> provision_image_refs가 비어있고 두 경로가 있으면, 검증된 FTP 경로로 변환해 해당 사이트의 TIFF목록을
+> 보여주세요. IMASGELIST 숫자는 페이지 번호로 쓰지 마세요.
+>
+> 기존 Provision pickle의 -999는 집계에서 제외해주세요.
+>
+> 사내 데이터 수집을 할 때 provision csv의 Labels Legend를 파싱해 DM 열별 측정명, 속성명, 측정 유형을
+> pickle에 넣는 방식으로 진행하겠다. 너 (home agent)는 fixture로 DM000의 의미를 메타데이터에서 읽고,
+> Dimesion만 CD 집계에 포함해 주세요. Legend가 없는 기존 것은 CD 여부를 미확인으로 처리해 주세요.
+
+추가 회신(같은 날):
+
+> office에서 검증한 매핑
+> UNC \\서버\data3\WaferResults\...\Images -> FTP /R_Drive/WaferResults/.../Images. FTP 접속 대상은
+> UNC의 서버 주소 대신 장비 목록의 확인된 data_ip.
+>
+> 드라이브는 장비별로 하나로 고정하지 않고, 실행마다 ResultsImagePath의 UNC 공유명을 읽어 결정해 주세요.
+> 확인된 규칙은 data1/2/3/4 -> P/Q/R/S_Drive입니다. 공유명은 Data2, data 2도 같은 값으로 처리하고, FTP
+> 루트는 장비 목록에 보이는 실제 대소문자를 사용해 주세요. 사이트 한 곳에 TIFF가 271개인 표본도
+> 있었습니다.
+
+### 읽은 방법
+
+- "Legend가 없는 기존 것은 미확인" 은 회신 3 의 `verity_image_only` 와 같은 뜻으로 읽었습니다. 값은
+  예전처럼 집계하고, 화면에 "CD 여부 미확인" 을 표시합니다. 기존 pickle 의 `-999` 를 집계에서 빼 달라는
+  요청도 기존 pickle 을 계속 집계한다는 뜻입니다.
+- "장비 목록에 보이는 실제 대소문자" 는 장비 명부의 `spreadsheet_path` 로 읽었습니다. 명부에는 드라이브가
+  하나만 보이므로 나머지 드라이브도 같은 표기(`/p_drive` 이면 `/r_drive`)로 봅니다. `OFFICE-VERIFY` 입니다.
+- TIFF 에 페이지가 둘 이상이면 어느 페이지인지 알려 주는 값이 없으므로 열지 않습니다.
+
+### 적재기에 요청하는 pickle 모양
+
+Legend 를 넣을 key 이름은 회신에 없어 Home 이 정했습니다. 이름이 다르면 모두 미확인으로 나옵니다.
+
+```python
+payload["exe_detail_info"]["provision_dm_labels"] = {
+    "DM000": {"measurement_name": "...", "attribute_name": "...", "measurement_type": "Dimension"},
+    "DM001": {"measurement_name": "...", "attribute_name": "...", "measurement_type": "..."},
+}
+```
+
+key 는 `df_result_data` 의 `parameter` 값과 글자가 같아야 합니다.
+
+### 반영 (home)
+
+- 규칙은 `backend/msr_file/MIGRATION.md` 의 Status 와 `backend/msr_image/MIGRATION.md` 의 AMAT 절에, 필드는
+  `docs/datatables/hitachi/msr_file_pickle.txt` 에 있습니다.
+- Office 에서는 `msr_file` 과 `msr_image` 의 `office.py` 를 함께 갱신해야 합니다.

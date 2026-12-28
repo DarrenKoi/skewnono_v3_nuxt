@@ -54,7 +54,9 @@ def _runs_by_recipe(min_runs: int = 5) -> dict[str, list[dict]]:
 def _named_params(msr: str) -> tuple[str, ...]:
     payload = mock.get_msr_file(msr)
     assert payload is not None, f"{msr} has no detail payload"
-    return tuple(p["parameter"] for p in payload["parameters"] if p["parameter"])
+    # A Provision column that is not a CD has no summary, but it was measured.
+    summarized = {p["parameter"] for p in payload["parameters"] if p["parameter"]}
+    return tuple(sorted(summarized | payload["parameter_labels"].keys()))
 
 
 # ── PROGRAM: what a recipe measures ──────────────────────────────────────────

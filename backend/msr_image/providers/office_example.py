@@ -24,11 +24,14 @@ AMAT (office 확인 2026-12-23; folders in ../amat.py):
   bytes are read (``FtpClient.read_range`` + ../tiff_frames.py) and it is
   served as WebP. Through the Windows proxy this needs a proxy host that has
   ``/read_range_sknn_v3``; an older one answers 404 and the image is a 503.
+  A run whose file names no TIFF but has a folder per measured row
+  (user-confirmed 2026-12-29) is listed one row at a time, ``list_site_images``.
 
 Neither has a cond sidecar.
 """
 
 import logging
+import re
 from collections.abc import Callable, Mapping
 from ftplib import all_errors, error_perm
 from functools import lru_cache
@@ -46,7 +49,7 @@ else:
     from ftp_handler.core import FtpClient
     from ftp_handler.direct_downloader import FtpFleetDownloader, HostSpec, ListDir
 
-from backend._core.image_naming import parse_frame_name
+from backend._core.image_naming import parse_frame_name, parse_site_tiff, site_tiff_name
 from backend.ebeam.tool_files.resolve import resolve_tool
 from backend.msr_image import amat
 from backend.msr_image.config import ImageConfig, load_config
@@ -62,7 +65,7 @@ from backend.msr_image.minio_cache import is_not_found
 from backend.msr_image.paths import cond_path, image_dir
 from backend.msr_image.preview import to_preview
 from backend.msr_image.single_flight import single_flight
-from backend.msr_image.tiff_frames import FrameIndex, PageMissing, TiffError
+from backend.msr_image.tiff_frames import FrameIndex, PageMissing, SeveralPages, TiffError
 from ftp_handler.core import TransferTimeout
 
 OnFile = Callable[[str, FetchedImage | None, str | None], None]
@@ -295,16 +298,54 @@ def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
     )
 
 
+def _says_missing(exc: Exception) -> bool:
+    """A 550. A refusal in the host's own charset arrives as a decode error that
+    still holds the raw reply."""
+    raw = getattr(exc, "object", b"") or str(exc).encode()
+    return isinstance(raw, bytes) and raw.startswith(b"550")
+
+
+def list_site_images(
+    eqp_ip: str, msr: str, sequence: int, _config: ImageConfig | None = None
+) -> list[str]:
+    """The TIFFs in the image folder of one measured row (amat.provision_site_dir)."""
+    cfg = _config or load_config()
+    row = amat.family_row(eqp_ip, "provision")
+    folder = amat.provision_site_dir(row, msr, sequence)
+    try:
+        with _data_client(cfg, row) as ftp:
+            found = ftp.list_details(folder, deadline=_RANGE_DEADLINE)
+    except (*all_errors, TransferTimeout, UnicodeError) as exc:
+        if isinstance(exc, (error_perm, UnicodeError)) and _says_missing(exc):
+            raise ImageNotFound(f"no image folder on the data host: {folder}") from exc
+        raise SourceUnavailable(f"data host listing failed via {_TRANSPORT}: {exc}") from exc
+    tiffs = [
+        f.name for f in found
+        if not f.is_dir and f.name.lower().endswith((".tif", ".tiff")) and not f.name.startswith(".")
+    ]
+    # One site held 271 (office 확인 2026-12-29): 2 before 10.
+    tiffs.sort(key=lambda name: [int(t) if t.isdecimal() else t.lower() for t in re.split(r"(\d+)", name)])
+    return [site_tiff_name(name, sequence) for name in tiffs]
+
+
 def _fetch_frame(
-    ftp: FtpClient, row: Mapping[str, Any], name: str, budget: float | None = None
+    ftp: FtpClient, row: Mapping[str, Any], msr: str, name: str, budget: float | None = None
 ) -> FetchedImage:
-    tiff, image_id = amat.require_frame(name)
     data_ip = amat.provision_data_ip(row)
+    site = parse_site_tiff(name)
+    if site:
+        # The file is the image. Nothing says which page to show if it has several
+        # (IMAGELIST is not a page number), so such a file is refused.
+        tiff, sequence = site
+        image_id, paths = 1, [f"{amat.provision_site_dir(row, msr, sequence)}/{tiff}"]
+    else:
+        tiff, image_id = amat.require_frame(name)
+        paths = amat.provision_tiff_paths(row, tiff)
     # Always in this order, so one name always means one file. A tool that uses
     # the second folder costs a refused read per image until the office check
     # settles which one it is. Only a plain "no such file" on the first read
     # moves on; any other trouble must not switch to a namesake.
-    for path in amat.provision_tiff_paths(row, tiff):
+    for path in paths:
         index = _frame_index(data_ip, path)
         opened = index.known
 
@@ -315,16 +356,15 @@ def _fetch_frame(
             return data
 
         try:
-            page = index.extract(read, image_id, budget)
+            page = index.extract(read, image_id, budget, only=site is not None)
+        except SeveralPages as exc:
+            raise ImageNotFound(f"{tiff} has several pages and nothing says which one to show") from exc
         except PageMissing as exc:
             raise ImageNotFound(f"{tiff} has no image {image_id}") from exc
         except TiffError as exc:
             raise SourceUnavailable(f"{tiff} is unreadable: {exc}") from exc
         except (error_perm, UnicodeError) as exc:
-            # A refusal in the host's own charset arrives as a decode error that
-            # still holds the raw reply.
-            raw = getattr(exc, "object", b"") or str(exc).encode()
-            if not opened and isinstance(raw, bytes) and raw.startswith(b"550"):
+            if not opened and _says_missing(exc):
                 continue
             raise SourceUnavailable(f"data host refused a range read: {exc}") from exc
         frame = to_preview(FetchedImage(page, "image/tiff", None))
@@ -334,7 +374,7 @@ def _fetch_frame(
     raise ImageNotFound(f"TIFF not found on the data host: {tiff}")
 
 
-def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
+def _provision_download(cfg, row, msr: str, names: list[str], on_file: OnFile) -> None:
     """One connection, pages in file order: the page chain is walked once and
     progress is reported from the first page on."""
     if not names:
@@ -350,7 +390,7 @@ def _provision_download(cfg, row, names: list[str], on_file: OnFile) -> None:
             fetched, error = None, dead
             if not dead:
                 try:
-                    fetched = _fetch_frame(ftp, row, name)
+                    fetched = _fetch_frame(ftp, row, msr, name)
                     in_a_row = 0
                 except MsrImageError as exc:
                     error = str(exc)
@@ -370,7 +410,8 @@ def list_images(eqp_ip, class_name, msr, _config: ImageConfig | None = None) -> 
     cfg = _config or load_config()
     if class_name == "provision":
         # The TIFF folder is shared by every wafer; only the measurement file
-        # says which pages are this run's.
+        # says which pages are this run's. A run with a folder per row names none
+        # here: it can have 120,000 rows, so each is listed when it is looked at.
         return amat.row_image_names(eqp_ip, msr)
     directory, _ = _source(eqp_ip, class_name, msr)
     # Listing paths are FULL remote paths (ftp_handler normalizes NLST output
@@ -410,7 +451,7 @@ def fetch_image(locator: ImageLocator, _config: ImageConfig | None = None) -> Fe
         row = amat.family_row(locator.eqp_ip, "provision")
         try:
             with _data_client(cfg, row) as ftp:
-                return _fetch_frame(ftp, row, locator.name, _WALK_BUDGET)
+                return _fetch_frame(ftp, row, locator.msr, locator.name, _WALK_BUDGET)
         except (*all_errors, TransferTimeout, UnicodeError) as exc:
             raise SourceUnavailable(f"data host fetch failed via {_TRANSPORT}: {exc}") from exc
     directory, has_cond = _source(locator.eqp_ip, locator.class_name, locator.msr)
@@ -442,7 +483,7 @@ def download_all(eqp_ip, class_name, msr, names, on_file: OnFile, concurrency=6,
     cache and counts."""
     cfg = _config or load_config()
     if class_name == "provision":
-        _provision_download(cfg, amat.family_row(eqp_ip, "provision"), names, on_file)
+        _provision_download(cfg, amat.family_row(eqp_ip, "provision"), msr, names, on_file)
         return
     directory, has_cond = _source(eqp_ip, class_name, msr)
     n = max(1, min(concurrency, cfg.ftp_concurrency))
@@ -537,6 +578,18 @@ if __name__ == "__main__":
             try:
                 probe_ip, probe_msr = text(doc.get("eqp_ip")), text(doc.get("msr"))
                 in_file = amat.row_image_names(probe_ip, probe_msr)
+                if not in_file and probe_family == "provision":
+                    try:
+                        run, sites = amat._site_folders(probe_ip, probe_msr)
+                    except ImageNotFound:
+                        pass  # neither names nor folders; reported below
+                    else:
+                        probe_seq = min(sites)
+                        print(f"provision: {run!r} + {sites[probe_seq]!r}")
+                        probe_row = amat.family_row(probe_ip, "provision")
+                        print(f"  folder {amat.provision_site_dir(probe_row, probe_msr, probe_seq)}")
+                        in_file = list_site_images(probe_ip, probe_msr, probe_seq)
+                        print(f"  {len(in_file)} TIFFs {in_file[:3]}")
                 if not in_file:
                     print(f"{probe_family}: CHECK -- no image name in the pickle (loaded before the patch?)")
                     continue

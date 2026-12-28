@@ -86,6 +86,9 @@ columns : value (examples)
                     backend/msr_file/providers/mock.py 의
                     _program_params 를 참고하시기 바랍니다.
 "cd_value" :43.14, None
+                    **Provision**: 예전 pickle 은 값이 없는 자리에 -999 가 들어 있습니다
+                    (user-confirmed 2026-12-29). 앱은 측정값 없음(None)으로 읽어 집계에서 뺍니다.
+                    Provision 에만 적용하며 다른 계열의 -999 는 값 그대로 둡니다.
                     단위 컬럼은 없습니다. cd_value 는 단위 없는 숫자이고, 그
                     숫자는 보통 나노미터입니다 (user-confirmed 2026-08-08).
                     즉 "단위를 모른다" 가 아니라 "nm 이라서 안 적는다" 입니다.
@@ -197,6 +200,14 @@ columns : value (examples)
                     예: (("wafer.tif", 1), ("wafer.tif", 2), ("wafer.tif", 3)), 없으면 ().
                     ID 는 int 이며 TIFF 안의 페이지 번호(1부터)입니다. 패치 전 pickle 에는
                     이 column 이 없고 ID 만 있어, TIFF 를 알 수 없으므로 다시 적재해야 합니다.
+"provision_image_site_path": **Provision 전용** (user-confirmed 2026-12-29). 이 row 의 이미지 폴더이며
+                    exe_detail_info 의 provision_results_image_path 아래 상대 경로입니다.
+                    provision_image_refs 가 비어 있고 두 경로가 모두 있을 때만 씁니다. 폴더 하나에
+                    TIFF 가 여러 개이며 271개인 표본이 있었습니다(office 확인 2026-12-29). pickle 에
+                    TIFF 이름은 없으므로 측정점을 열 때 FTP 로 목록을 받습니다.
+                    함께 있는 IMAGELIST 숫자는 **페이지 번호가 아닙니다**. 앱은 쓰지 않습니다.
+                    OFFICE-VERIFY: 상대 경로의 실제 모양, TIFF 한 개가 1페이지인지(여러 페이지면
+                    어느 페이지인지 알 수 없어 앱이 열지 않습니다).
 "meas_condition mag": magnification value (0, 250030, 250044)
 "meas_condition vac": voltage acceleration (0, 500,..)
 "meas_condition pixel": "0,0", "512,512"
@@ -227,6 +238,24 @@ columns : value (examples)
 "wafer_size" : "300000000" — wafer 지름 nm (= 300 mm; mm 아님)
 "map_offset" : "0,4610000" — die grid offset nm (x,y)
 "map_origin" : "12,15" — 원점 die 의 array index (nm 좌표쌍 아님)
+"provision_results_image_path" : **Provision 전용** (user-confirmed 2026-12-29). 실행의 이미지 폴더, UNC
+    (CSV 의 ResultsImagePath). 예: \\<서버>\data3\WaferResults\...\Images
+    FTP 경로로 바꾸는 규칙 (office 확인 2026-12-29):
+      공유명 data1 / data2 / data3 / data4 → P_Drive / Q_Drive / R_Drive / S_Drive
+      \\<서버>\data3\WaferResults\...\Images → /R_Drive/WaferResults/.../Images
+    - 드라이브는 장비마다 하나가 아닙니다. 실행마다 이 값의 공유명으로 정합니다.
+    - Data2, "data 2" 는 data2 와 같습니다. 그 밖의 공유명은 추측하지 않고 이미지 없음으로 둡니다.
+    - 접속 대상은 UNC 의 서버가 아니라 장비 명부의 확인된 data_ip 입니다.
+    - FTP 루트의 대소문자는 장비 명부에 보이는 것을 따릅니다. 명부에는 spreadsheet_path 의 드라이브
+      하나만 보이므로(/P_Drive 또는 /p_drive) 나머지 드라이브도 같은 표기로 봅니다(OFFICE-VERIFY).
+"provision_dm_labels" : **Provision 전용, 적재 예정** (2026-12-29 home 이 정한 이름). CSV 의 Labels
+    Legend 를 DM 열마다 옮긴 dict 입니다. key 는 df_result_data 의 parameter 와 같은 글자입니다.
+      {"DM000": {"measurement_name": 측정명, "attribute_name": 속성명, "measurement_type": 측정 유형}, ...}
+    - measurement_type 이 Dimension 인 열만 CD 입니다(대소문자 · 앞뒤 공백 무시).
+    - Dimension 이 아닌 열은 cd_value 를 None 으로 내보내고 parameters 에 넣지 않습니다.
+    - 이 key 가 없거나, 열이 없거나, 유형이 비어 있으면 CD 여부 미확인입니다. 값은 예전처럼 집계하고
+      화면에 "CD 여부 미확인" 을 표시합니다.
+    OFFICE-VERIFY: Dimension 외에 어떤 유형이 있는지, parameter 가 모두 DM 열 이름인지.
 
   wafer map 은 RECIPE 속성입니다 (chip_array / chip_pitch / wafer_size /
   map_origin + 측정 site 집합). recipe 는 고정된 측정 프로그램이므로 같은

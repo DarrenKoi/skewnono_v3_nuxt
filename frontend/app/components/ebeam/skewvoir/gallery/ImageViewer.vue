@@ -18,7 +18,7 @@
             class="h-full w-full"
           />
           <div
-            v-else-if="activeName && loading"
+            v-else-if="(activeName && loading) || siteTiffs.state.value === 'loading'"
             class="flex h-full items-center justify-center gap-2 text-white/70"
           >
             <UIcon
@@ -34,12 +34,12 @@
               name="i-lucide-image-off"
               class="h-8 w-8"
             />
-            <span class="text-sm">{{ activeName ? '이미지 로드 실패' : '이미지 없음' }}</span>
+            <span class="text-sm">{{ activeName ? '이미지 로드 실패' : siteTiffs.note.value ?? '이미지 없음' }}</span>
             <button
-              v-if="activeName"
+              v-if="activeName || siteTiffs.state.value === 'failed'"
               type="button"
               class="mt-1 inline-flex items-center gap-1 rounded-md border border-white/30 px-2.5 py-1 font-mono text-xs text-white/80 hover:text-white"
-              @click="retry"
+              @click="activeName ? retry() : siteTiffs.retry()"
             >
               <UIcon
                 name="i-lucide-rotate-ccw"
@@ -131,6 +131,14 @@
           :names="entry.images"
         />
 
+        <!-- Provision: the TIFFs in this point's own folder. -->
+        <EbeamSkewvoirSiteTiffList
+          v-if="siteTiffs.names.value.length"
+          v-model="variantIndex"
+          :names="siteTiffs.names.value"
+          class="max-h-64 shrink-0"
+        />
+
         <!-- The stage shows the WebP rendition; the original TIFF is served
              untouched here. -->
         <a
@@ -196,7 +204,7 @@
 <script setup lang="ts">
 import type { WaferGeometry } from '~/utils/waferGeometry'
 import { isTiffName } from '~/utils/imageKind'
-import { REASON_META, chipReasons, reviewImage, type ReviewEntry } from '~/utils/skewvoirAnalysis/gallery'
+import { REASON_META, chipReasons, type ReviewEntry } from '~/utils/skewvoirAnalysis/gallery'
 
 const props = defineProps<{
   open: boolean
@@ -228,8 +236,13 @@ const chips = computed(() => (entry.value ? chipReasons(entry.value) : []))
 // panel and the site drawer, so arrowing through the review queue holds the
 // depth the reviewer chose. Derived from the entry's own names, so an entry
 // lacking that suffix falls back to its first image without a reset watcher.
+const siteTiffs = useSiteTiffs(
+  () => props,
+  () => (props.open && entry.value ? { sequence: entry.value.sequence, path: entry.value.sitePath } : null)
+)
+const images = computed(() => entry.value?.images.length ? entry.value.images : siteTiffs.names.value)
 const variantIndex = useSkewvoirVariantIndex(
-  () => entry.value?.images ?? [],
+  images,
   () => props.variantKey
 )
 
@@ -237,11 +250,7 @@ const variantIndex = useSkewvoirVariantIndex(
 // the index is out of range (a stale index during an entry swap). That fallback
 // read `entry.image` until 2026-08-09 — the same value by invariant, which is
 // exactly why the second field was worth deleting.
-const activeName = computed<string | null>(() => {
-  const current = entry.value
-  if (!current) return null
-  return current.images[variantIndex.value] ?? reviewImage(current)
-})
+const activeName = computed<string | null>(() => images.value[variantIndex.value] ?? images.value[0] ?? null)
 
 const isTiff = computed(() => isTiffName(activeName.value))
 const downloadUrl = computed(() => {

@@ -14,6 +14,15 @@
   (`("wafer.tif", 12)` → `wafer.tif#12.webp`). 그 column 이 없는 예전 pickle 은 이미지가 0장이며
   다시 적재해야 합니다. 나머지는 `msr_image/MIGRATION.md` 의 AMAT 절에 있습니다.
 
+- Provision 사이트 폴더 (2026-12-29): `provision_image_refs` 가 비어 있고 두 경로가 모두 있는 row 는
+  `image_site_path` 를 내보냅니다. 이름과 장수는 폴더를 조회해야 알 수 있어 `mp_image_names` 는 비어 있습니다.
+- Provision CD 판정 (2026-12-29): `parameter` 는 CSV 열 이름(`DM000`)입니다. 적재기가 Labels Legend 를
+  `exe_detail_info.provision_dm_labels` 에 넣으면 `parameter_labels` 로 내보내고, `Dimension` 이 아닌 열은
+  `cd_value` 를 `None` 으로 하고 `parameters` 에서 뺍니다. Legend 가 없으면 `is_cd` 가 `None`(미확인)이며
+  값을 그대로 집계합니다. `-999` 는 측정값 없음입니다. 규칙은 `provision.py`, pickle 의 모양은
+  `docs/datatables/hitachi/msr_file_pickle.txt` 에 있습니다. `python -m backend.msr_file.providers.office` 가
+  Provision 측정 1건의 판정을 찍습니다.
+
 - VeritySEM 이미지 전용 실행 (2026-12-28): 부모 문서의 `verity_image_only` 를 `image_only` 로
   내보냅니다. `true` 면 모든 `cd_value` 가 `None` 이고 `parameters` 가 비어, 이 응답을 쓰는 어느
   화면이나 API 도 CD 로 셀 수 없습니다. 좌표와 이미지 이름은 그대로 있습니다. 필드가 없는 예전
@@ -53,6 +62,7 @@
       sequence_count: int
       health: float
       parameters: list[MsrParamSummary]
+      parameter_labels: dict[str, ParameterLabel]
       fdc_params: list[FdcParamSummary]
       fixed_fdc: dict[str, float]
       dynamic_fdc: dict[str, dict[str, float]]

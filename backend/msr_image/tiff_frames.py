@@ -51,6 +51,10 @@ class PageMissing(TiffError):
     """The file has fewer pages than the requested number."""
 
 
+class SeveralPages(TiffError):
+    """The caller wanted the file's only page, and it has more than one."""
+
+
 class _Layout:
     """Byte order and the classic/BigTIFF field widths."""
 
@@ -102,8 +106,12 @@ class FrameIndex:
         """Has this file been opened before?"""
         return self._pages is not None
 
-    def extract(self, read: ReadAt, page: int, budget: float | None = None) -> bytes:
+    def extract(
+        self, read: ReadAt, page: int, budget: float | None = None, only: bool = False
+    ) -> bytes:
         """Page ``page`` (1-based) as a standalone single-page TIFF.
+
+        ``only``: no page may follow it, else ``SeveralPages``.
 
         ``budget`` bounds the seconds spent walking. What was found by then is
         kept, so asking again goes on from there.
@@ -120,6 +128,8 @@ class FrameIndex:
         if not offset:
             raise PageMissing(f"page {page}")
         entries, following = _read_page(block, pages.layout, offset)
+        if only and following:
+            raise SeveralPages(f"another page follows page {page}")
         with pages.lock:
             if len(pages.offsets) == page and following not in pages.offsets:
                 pages.offsets.append(following)  # saves the next page's walk this read

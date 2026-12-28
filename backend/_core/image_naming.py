@@ -43,3 +43,20 @@ def parse_frame_name(name: str) -> tuple[str, int] | None:
     """``(TIFF 파일명, 1-based page)``, or None when ``name`` is not a frame."""
     match = _FRAME_NAME.fullmatch(name)
     return (match["tiff"], int(match["id"])) if match else None
+
+
+# A Provision run may instead keep one folder of TIFFs per measured row. The pickle
+# then names the folder, not the files, and equal file names can sit in several
+# folders, so the app's name carries the row: "top.tif@12.webp" is top.tif in the
+# folder of sequence 12. The number is NOT a page.
+_SITE_TIFF = re.compile(r"(?P<tiff>.*\.tiff?)@(?P<sequence>[0-9]+)\.webp", re.IGNORECASE)
+
+
+def site_tiff_name(tiff: str, sequence: int) -> str:
+    return f"{tiff}@{sequence}.webp"
+
+
+def parse_site_tiff(name: str) -> tuple[str, int] | None:
+    """``(TIFF 파일명, sequence)``, or None when ``name`` is not a site TIFF."""
+    match = _SITE_TIFF.fullmatch(name)
+    return (match["tiff"], int(match["sequence"])) if match else None

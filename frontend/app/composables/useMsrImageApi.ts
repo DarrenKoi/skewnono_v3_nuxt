@@ -28,6 +28,14 @@ export const useMsrImageApi = () => {
     `${joinApiPath(base, '/msr-image')}?${q(eqp_ip, class_name, msr)}`
     + `&name=${encodeURIComponent(name)}${opts?.preview ? '&preview=1' : ''}`
 
+  // The TIFFs in one Provision row's image folder. Use it through useSiteTiffs.
+  const listSiteImages = async (
+    eqp_ip: string, class_name: string, msr: string, sequence: number
+  ): Promise<string[]> => {
+    const url = `${joinApiPath(base, '/msr-images')}?${q(eqp_ip, class_name, msr)}&sequence=${sequence}`
+    return (await $fetch<{ images: string[] }>(url)).images
+  }
+
   // The route URL-quotes the sidecar into one header line (newlines included).
   const condOf = (res: Response) => {
     const raw = res.headers.get('X-Msr-Cond')
@@ -73,5 +81,5 @@ export const useMsrImageApi = () => {
       budgeted(timeoutMs)
     )
 
-  return { imageUrl, fetchImageWithCond, startDownloadAll, pollJob }
+  return { imageUrl, listSiteImages, fetchImageWithCond, startDownloadAll, pollJob }
 }

@@ -66,8 +66,14 @@
             SEM 미리보기
           </p>
           <!-- HV-SEM sub-images of this point (-U/-T/-M/-L). NAVIGATE family. -->
+          <EbeamSkewvoirSiteTiffList
+            v-if="siteTiffs.names.value.length"
+            v-model="variantIndex"
+            :names="siteTiffs.names.value"
+            class="mb-2 max-h-40"
+          />
           <EbeamSkewvoirVariantChips
-            v-if="imageNames.length > 1"
+            v-else-if="imageNames.length > 1"
             v-model="variantIndex"
             :names="imageNames"
             class="mb-2"
@@ -103,7 +109,7 @@
                 v-else
                 class="flex h-40 items-center justify-center rounded-(--sk-r-chip) border border-dashed border-(--sk-border) sk-body"
               >
-                {{ imageFailed ? '이미지 로드 실패' : '측정 이미지가 없습니다.' }}
+                {{ imageFailed ? '이미지 로드 실패' : siteTiffs.note.value ?? '측정 이미지가 없습니다.' }}
               </div>
               <!-- The preview above is the server-side WebP rendition of a
                    TIFF original; this link serves the untouched file. -->
@@ -166,13 +172,24 @@ const site = computed(() => {
 // SEM micrograph(s) for the focused site's sequence, from the raw row. One on
 // CD-SEM; several stem-suffixed sub-images on HV-SEM (user-confirmed
 // 2026-08-08), offered as variants below the preview.
-const imageNames = computed(() => {
+const siteRow = computed(() => {
   const s = site.value
-  if (!s) return []
-  const row = props.analysis.siteRows.value.find(
+  return s && props.analysis.siteRows.value.find(
     r => r.parameter === props.analysis.activeParam.value && isMeasuredRow(r) && r.sequence === s.sequence
   )
-  return row ? rowImageNames(row) : []
+})
+
+// Every image in this drawer belongs to the FOCUS MSR — same context as the
+// gallery (focusRow's eqp_ip/class_name + focusMsr).
+const focusCtx = useFocusImageCtx(props.analysis)
+
+// A Provision row may name a folder of TIFFs instead; it is listed once the drawer
+// is open on that site.
+const siteTiffs = useSiteTiffs(() => focusCtx.value, () =>
+  props.open && siteRow.value ? { sequence: siteRow.value.sequence, path: siteRow.value.image_site_path } : null)
+const imageNames = computed(() => {
+  const named = siteRow.value ? rowImageNames(siteRow.value) : []
+  return named.length ? named : siteTiffs.names.value
 })
 
 // Shared with the SEM Image panel and the gallery viewer: one remembered
@@ -183,10 +200,6 @@ const variantKey = useSkewvoirVariantKey(props.analysis)
 const variantIndex = useSkewvoirVariantIndex(imageNames, variantKey)
 
 const imageName = computed(() => imageNames.value[variantIndex.value] ?? imageNames.value[0] ?? null)
-
-// Every image in this drawer belongs to the FOCUS MSR — same context as the
-// gallery (focusRow's eqp_ip/class_name + focusMsr).
-const focusCtx = useFocusImageCtx(props.analysis)
 
 const downloadUrl = computed(() => {
   const name = imageName.value

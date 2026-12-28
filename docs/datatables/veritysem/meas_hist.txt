@@ -66,6 +66,9 @@ verity_image_only -> boolean: VeritySEM 전용. true 면 이미지만 찍고 CD 
   CSV 의 이미지 ID 는 모두 1~N 이었습니다. ID = 페이지 번호(1부터)이며 별도 ID 태그는 없습니다.
   어느 TIFF 인지는 pickle 의 provision_image_refs 가 말합니다(../hitachi/msr_file_pickle.txt).
   Images 가 Spreadsheet 폴더의 옆인지 안인지는 장비별로 OFFICE-VERIFY 입니다.
+  wafer TIFF 대신 측정점마다 TIFF 폴더를 두는 실행도 있습니다(office 확인 2026-12-29). data IP 의
+  P/Q/R/S_Drive 아래이며, 어느 드라이브인지는 실행마다 pickle 의 provision_results_image_path 로 정합니다.
+  규칙은 ../hitachi/msr_file_pickle.txt 에 있습니다.
 - 읽는 곳과 캐시(72시간): backend/msr_image (MIGRATION.md 의 AMAT 절).
 
 남은 확인 (office)

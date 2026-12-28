@@ -17,6 +17,11 @@ export interface ImagePreviewOptions {
 export const isTiffName = (name: string | null | undefined): boolean =>
   typeof name === 'string' && /\.tiff?$/i.test(name)
 
+// A TIFF out of a Provision row's own folder travels as "top.tif@12.webp": served as
+// WebP, and 12 is the row's sequence, NOT a page (backend/_core/image_naming.py).
+export const siteTiffName = (name: string): string | null =>
+  /^(.*\.tiff?)@\d+\.webp$/i.exec(name)?.[1] ?? null
+
 // Short label for one of a measurement point's several images. HV-SEM suffixes
 // the shared stem per targeting sub-position (S04_M0004-01MP-U.jpeg → "U",
 // user-confirmed 2026-08-08); a name with no such suffix falls back to its
@@ -28,6 +33,9 @@ export const isTiffName = (name: string | null | undefined): boolean =>
 // NEXT TO its siblings must use imageVariantLabels below, which disambiguates
 // within the list — two chips both reading "U" are unclickable-apart.
 export const imageVariantLabel = (name: string, index: number): string => {
+  // A folder's TIFFs share no stem, so only the file name tells them apart.
+  const siteTiff = siteTiffName(name)
+  if (siteTiff) return siteTiff
   const stem = name.replace(/\.[^.]+$/, '')
   const match = /-([A-Za-z0-9]{1,3})$/.exec(stem)
   return match?.[1] ?? String(index + 1)

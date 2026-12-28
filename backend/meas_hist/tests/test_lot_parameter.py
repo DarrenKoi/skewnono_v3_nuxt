@@ -123,7 +123,9 @@ def test_the_only_recipe_in_scope_is_taken_and_its_parameters_are_listed(get):
     data = get(f"lot={LOT}&{WEEK}&tool_type=provision")
     assert (data["status"], data["recipe"]) == ("choose_parameter", "P2B/P2B_CT_02_HR/HOLE_CD")
     # The unnamed parameter is the setup shots before the measurement, not a choice.
-    assert {c["parameter"] for c in data["parameters"]} == {"EDGE", "LEVEL", "WAFER"}
+    # Nor is DM001, which the file's legend calls a Roughness.
+    assert {c["parameter"] for c in data["parameters"]} == {"DM000", "DM002"}
+    assert get(f"lot={LOT}&{WEEK}&tool_type=provision&parameter=DM001")["status"] == "choose_parameter"
     assert all(c["msr_count"] == 1 and c["valid_count"] == 34 for c in data["parameters"])
 
 

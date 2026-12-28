@@ -246,3 +246,12 @@ test('an image-only run is listed by position and file, with no CD and no failur
   assert.deepEqual([queue.counts.failure, queue.counts.evidenceBacked, queue.readiness.reason], [0, 0, null])
   assert.equal(queue.entries[0]!.stage, '150000000,150000000')
 })
+
+test('a point whose images are in a folder counts as having images', () => {
+  const [inFolder, none] = buildReviewQueue([
+    row({ sequence: 1, mp_image_name_01: '', image_site_path: 'Site0001' }),
+    row({ sequence: 2, mp_image_name_01: '' })
+  ], 'CD_TOP', geo()).entries
+  assert.deepEqual([inFolder!.sitePath, inFolder!.images, inFolder!.hasImage], ['Site0001', [], true])
+  assert.deepEqual([none!.sitePath, none!.hasImage], ['', false])
+})

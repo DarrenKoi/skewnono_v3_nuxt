@@ -319,11 +319,14 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   const activeParam = computed(() => resolveActiveParam(paramInput.value))
 
+  // What the focus file's Provision columns are; {} for the other families.
+  const paramLabels = computed(() => focusFile.value?.parameter_labels ?? {})
+
   // Display form of the active parameter — the unnamed MP renders as a stand-in
   // label instead of an empty string. Components interpolating the parameter
   // into user-facing text use this; row filtering always uses activeParam.
   const activeParamLabel = computed(() =>
-    imageOnlyRun.value && ws.scope.value === 'single' ? '이미지 전용' : paramLabel(activeParam.value))
+    imageOnlyRun.value && ws.scope.value === 'single' ? '이미지 전용' : paramLabel(activeParam.value, paramLabels.value[activeParam.value]))
 
   // --- Parameter multi-selection (compare several params side by side) ---
   // The URL `mp` stays the PRIMARY parameter (drives the single-param panels:
@@ -932,6 +935,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     shownKind,
     activeParam,
     activeParamLabel,
+    paramLabels,
     availableParams,
     // Re-exported so the Data Summary rows can switch the plotted parameter.
     // It replaced the header's parameter select, which read as dead chrome.

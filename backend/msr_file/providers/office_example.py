@@ -76,8 +76,10 @@ from backend.msr_file.contracts import (
     MsrArtifactError,
     MsrFileResponse,
     MsrFileRow,
+    ParameterLabel,
     SpmDict,
 )
+from backend.msr_file.provision import RUN_IMAGE_PATH_KEY, cd_value, parameter_labels
 # Cross-phase single sources: the FDC catalog (nominal/sigma/unit/category),
 # the ok/warning/bad thresholds, and the per-parameter CD summaries all come
 # from mock.py so Phase 1/2 can never disagree on what the numbers mean.
@@ -332,6 +334,16 @@ def _provision_image_names(rec: dict[str, Any]) -> list[str]:
     return names
 
 
+def _image_site_path(rec: dict[str, Any], run_path: str) -> str:
+    """The row's own image folder, when the row names no TIFF (user-confirmed
+    2026-12-29). Both halves of the path are needed. The number the row holds
+    beside it (IMAGELIST) is not a page and is not passed on."""
+    refs = rec.get("provision_image_refs")
+    if not run_path or (isinstance(refs, (tuple, list)) and refs):
+        return ""
+    return _text(rec.get("provision_image_site_path"))
+
+
 def _mp_image_fields_disagree(rec: dict[str, Any], names: list[str]) -> bool:
     """Did the row's raw image columns disagree with the derived list?
 
@@ -356,10 +368,18 @@ def _image_only(parent: dict[str, Any]) -> bool | None:
 
 
 def _row(
-    msr: str, rec: dict[str, Any], provision: bool = False, image_only: bool | None = None
+    msr: str,
+    rec: dict[str, Any],
+    provision: bool = False,
+    image_only: bool | None = None,
+    labels: dict[str, ParameterLabel] | None = None,
 ) -> MsrFileRow:
     meas_kind = _text(rec.get("meas_kind")) or None
     image_names = _provision_image_names(rec) if provision else _mp_image_names(rec)
+    parameter = _text(rec.get("parameter"))
+    value = None if image_only else _float_or_none(rec.get("cd_value"))
+    if provision:
+        value = cd_value(value, (labels or {}).get(parameter))
     return MsrFileRow(
         msr=msr,
         sequence=_int(rec.get("sequence")),
@@ -371,8 +391,8 @@ def _row(
         stage_coordinate=_text(rec.get("stage_coordinate")),
         dnum_group=_text(rec.get("dnum_group")),
         mp_number=_int(rec.get("mp_number"), default=-1),
-        parameter=_text(rec.get("parameter")),
-        cd_value=None if image_only else _float_or_none(rec.get("cd_value")),
+        parameter=parameter,
+        cd_value=value,
         # All three derived from ONE list, like the mock. They used to be read
         # independently — the first two straight off their raw columns, the
         # list through _mp_image_names (which drops empties and re-sorts by NN)
@@ -567,13 +587,27 @@ def build_response(
     records = _records(payload.get("df_result_data"))
     family = model_to_tool_type(_text(parent.get("eqp_model_cd")))
     provision = family == "provision"
-    if provision and records and not any("provision_image_refs" in rec for rec in records):
-        _log.warning(
-            "msr_file %s: Provision pickle has no provision_image_refs -- it predates the "
-            "loader patch, so its images stay hidden until it is loaded again", msr,
-        )
+    exe_raw = payload.get("exe_detail_info")
+    exe_raw = exe_raw if isinstance(exe_raw, dict) else {}
+    run_path = _text(exe_raw.get(RUN_IMAGE_PATH_KEY)) if provision else ""
+    labels = (
+        parameter_labels(exe_raw, {_text(rec.get("parameter")) for rec in records}) if provision else {}
+    )
     image_only = _image_only(parent)
-    rows = [_row(msr, rec, provision, image_only) for rec in records]
+    rows = [_row(msr, rec, provision, image_only, labels) for rec in records]
+    for rec, row in zip(records, rows, strict=True) if run_path else ():
+        if site_path := _image_site_path(rec, run_path):
+            row["image_site_path"] = site_path
+    if (
+        provision and records
+        and not any("provision_image_refs" in rec for rec in records)
+        and not any("image_site_path" in row for row in rows)
+    ):
+        _log.warning(
+            "msr_file %s: Provision pickle has neither provision_image_refs nor both image "
+            "paths -- it predates the loader patch, so its images stay hidden until it is "
+            "loaded again", msr,
+        )
     sequences = sorted({row["sequence"] for row in rows})
 
     # The image trio is derived from one list so the three can never disagree
@@ -635,8 +669,9 @@ def build_response(
     worst = max((s["drift_sigma"] for s in fdc_params), default=0.0)
     health = round(min(1.0, worst / FDC_BAD_SIGMA), 3)
 
-    exe_raw = payload.get("exe_detail_info")
-    exe_raw = exe_raw if isinstance(exe_raw, dict) else {}
+    exe_detail_info = _exe_detail(exe_raw, parent, rows, resolved_class)
+    if run_path:
+        exe_detail_info["provision_results_image_path"] = run_path
 
     return MsrFileResponse(
         msr=msr,
@@ -661,10 +696,11 @@ def build_response(
         # mock._summaries is the shared stats implementation (measured-rows-only
         # gate, sample stdev matching the frontend) — see its docstring.
         parameters=_summaries(rows),
+        parameter_labels=labels,
         fdc_params=fdc_params,
         fixed_fdc=fixed_fdc,
         dynamic_fdc=dynamic_fdc,
-        exe_detail_info=_exe_detail(exe_raw, parent, rows, resolved_class),
+        exe_detail_info=exe_detail_info,
         alignment=_alignment(payload.get("alignment")),
         spm_dict=_spm(payload.get("spm_dict")),
         total=len(rows),
@@ -766,3 +802,19 @@ if __name__ == "__main__":
         print(f"  {key} = {exe.get(key)!r}")
     missing = [k for k in ("site_layout_hash", "recipe_revision", "coordinate_transform_version", "sequence_timestamp") if not exe.get(k)]
     print("gate:", "OK" if not missing else f"MISSING {missing}")
+
+    # Provision: does the legend name the columns the rows use, and where are the images?
+    from backend.ebeam._office_meas_hist import AMAT_INDEX
+
+    hits = _os_search(AMAT_INDEX["provision"]).search_raw(body).get("hits", {}).get("hits", [])
+    result = get_msr_file(_text(hits[0]["_source"].get("msr"))) if hits else None
+    if result is None:
+        raise SystemExit("provision: no measurement file to look at")
+    print(f"provision {result['msr']}:")
+    for name, label in result["parameter_labels"].items():
+        print(f"  {name}: {label}")
+    print(f"  CD summaries: {[(p['parameter'], p['count']) for p in result['parameters']]}")
+    print(f"  {RUN_IMAGE_PATH_KEY} = {result['exe_detail_info'].get(RUN_IMAGE_PATH_KEY)!r}")
+    in_folder = [r["image_site_path"] for r in result["rows"] if r.get("image_site_path")]
+    named = sum(1 for r in result["rows"] if r["mp_image_names"])
+    print(f"  rows naming a TIFF: {named}, rows with a site folder: {len(in_folder)} {in_folder[:2]}")

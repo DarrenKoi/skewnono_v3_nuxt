@@ -11,8 +11,14 @@
            header sits OUTSIDE the render branches below so a TIFF-only or
            failed variant can still be switched away from. Both controls are
            NAVIGATE family: they change what is shown, they narrow no data. -->
+      <EbeamSkewvoirSiteTiffList
+        v-if="siteTiffs.names.value.length"
+        v-model="variantIndex"
+        :names="siteTiffs.names.value"
+        class="mb-2 max-h-28 shrink-0"
+      />
       <div
-        v-if="imageNames.length > 1"
+        v-else-if="imageNames.length > 1"
         class="mb-2 flex flex-wrap items-center justify-between gap-2"
       >
         <EbeamSkewvoirVariantChips
@@ -69,10 +75,10 @@
         </div>
       </div>
       <AppLoadingState
-        v-if="analysis.focusPending.value"
+        v-if="analysis.focusPending.value || siteTiffs.state.value === 'loading'"
         variant="inline"
         class="flex-1"
-        title="불러오는 중입니다."
+        :title="siteTiffs.note.value ?? '불러오는 중입니다.'"
       />
       <!-- The cache warmer is still pulling this parameter's images off the
            tool. Asking for one now would be a cold in-request FTP fetch, which
@@ -179,6 +185,18 @@
           v-if="missingReason"
           class="sk-meta"
         >{{ missingReason }}</span>
+        <button
+          v-if="siteTiffs.state.value === 'failed'"
+          type="button"
+          class="mt-1 inline-flex items-center gap-1.5 rounded-(--sk-r-sidebar) border border-(--sk-border) px-2.5 py-1 text-(--sk-ink-muted) transition-colors duration-200 sk-meta hover:text-(--sk-ink)"
+          @click="siteTiffs.retry()"
+        >
+          <UIcon
+            name="i-lucide-rotate-ccw"
+            class="h-3.5 w-3.5"
+          />
+          재시도
+        </button>
         <!-- A TIFF that failed to render is not a TIFF that failed to exist:
              the WebP preview is a server-side conversion, so an undecodable or
              unsupported original lands here while the file itself is fine to
@@ -263,8 +281,13 @@ const measuredRow = computed(() => {
 })
 
 // A point's image files: one on CD-SEM, several stem-suffixed on HV-SEM
-// (user-confirmed 2026-08-08).
-const imageNames = computed(() => (measuredRow.value ? rowImageNames(measuredRow.value) : []))
+// (user-confirmed 2026-08-08). A Provision row may name a folder of TIFFs instead.
+const siteTiffs = useSiteTiffs(() => focusCtx.value, () =>
+  measuredRow.value && { sequence: measuredRow.value.sequence, path: measuredRow.value.image_site_path })
+const imageNames = computed(() => {
+  const named = measuredRow.value ? rowImageNames(measuredRow.value) : []
+  return named.length ? named : siteTiffs.names.value
+})
 
 // List-aware labels (extension-disambiguated where one sub-position is listed
 // under several extensions) — the grid badges and the meta caption must say
@@ -285,7 +308,9 @@ const displayMode = usePersistedState<'single' | 'all'>(
 )
 
 const showAllGrid = computed(() =>
-  displayMode.value === 'all' && imageNames.value.length > 1 && !!focusCtx.value.eqp_ip)
+  // Never for a folder of TIFFs: 271 of them would each be a trip to the data host.
+  displayMode.value === 'all' && imageNames.value.length > 1 && !!focusCtx.value.eqp_ip
+  && !siteTiffs.names.value.length)
 
 // WHICH sub-image shows, remembered per recipe+parameter (2026-08-11). This
 // replaced a `ref(0)` reset on every msr/parameter/point change: which suffixes
@@ -351,6 +376,7 @@ const downloadName = computed(() =>
 const missingReason = computed(() => {
   const focused = props.analysis.focusedSequence.value
   if (loadFailed.value) return '이미지를 불러오지 못했습니다'
+  if (siteTiffs.note.value) return siteTiffs.note.value
   if (measuredName.value && !focusCtx.value.eqp_ip) return '장비 정보 없음'
   if (focused != null) return `seq ${focused} — 측정 실패 또는 이미지 누락`
   return null

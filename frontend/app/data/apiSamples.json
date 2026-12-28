@@ -18,7 +18,7 @@
  "GET /api/health/services": {
   "url": "/api/health/services",
   "sample": {
-   "checked_at": "2026-12-27T23:22:34Z",
+   "checked_at": "2026-12-28T23:39:49Z",
    "services": [
     {
      "detail": "mock · 6.2.7 · 1 node",
@@ -241,15 +241,15 @@
      "fab_name": "R3",
      "fac_id": "R3",
      "fdc_category": "bsi_beam_shape",
-     "timestamp": "2026-11-28T14:30:00",
-     "timestamp_date": "2026-11-28",
+     "timestamp": "2026-11-29T14:30:00",
+     "timestamp_date": "2026-11-29",
      "type": "total"
     },
     "... 외 179개"
    ],
    "eqp_id": "ECDX172",
    "fab_name": "R3",
-   "fetched_at": "2026-12-27T23:22:34+00:00",
+   "fetched_at": "2026-12-28T23:39:49+00:00",
    "service": "bsm",
    "summary": "beam_shape(type:total) 원시 문서를 시간순으로 제공합니다. filter/축을 선택해 추세와 360° 빔 형상을 확인하세요.",
    "tables": [],
@@ -276,18 +276,18 @@
     "... 외 5개"
    ],
    "family": "Mec.GunVacuum",
-   "fetched_at": "2026-12-27T23:22:34+00:00",
+   "fetched_at": "2026-12-28T23:39:49+00:00",
    "param": "ChamberPressure",
    "points": [
     {
-     "avg": 0.000313435,
+     "avg": 0.000314297,
      "changes": null,
      "last": null,
-     "max": 0.000314049,
-     "min": 0.00031282,
+     "max": 0.00031522,
+     "min": 0.000313374,
      "n_bad": 0,
-     "n_lines": 58,
-     "ts": "2026-12-21T08:30:00"
+     "n_lines": 67,
+     "ts": "2026-12-22T08:40:00"
     },
     "... 외 983개"
    ],
@@ -343,7 +343,7 @@
     "idw": "IDW_7923"
    },
    "recipe_id": "ADI/ADI_CD_BIAS_001",
-   "timestamp": "2026-12-28T08:22:34.908152",
+   "timestamp": "2026-12-29T08:39:49.708470",
    "tool_category": "cd-sem",
    "wafer_align_info": [
     {
@@ -840,7 +840,7 @@
    },
    "eq": null,
    "fab": "R3",
-   "fetched_at": "2026-12-28T08:22:34+09:00",
+   "fetched_at": "2026-12-29T08:39:49+09:00",
    "items": [
     {
      "count": 35,
@@ -1082,6 +1082,7 @@
    "health": 0.005,
    "image_only": null,
    "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+   "parameter_labels": {},
    "parameters": [
     {
      "count": 2,
@@ -1228,6 +1229,7 @@
      "health": 0.005,
      "image_only": null,
      "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
+     "parameter_labels": {},
      "parameters": [
       {
        "count": 2,
@@ -1508,7 +1510,7 @@
  "GET /api/{tool_slug}/recipe-tat/ranking": {
   "url": "/api/cdsem/recipe-tat/ranking?fab_name=R3&limit=100",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
@@ -1540,20 +1542,20 @@
     },
     "... 외 34개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/recipe-tat/summary": {
   "url": "/api/cdsem/recipe-tat/summary?fab_name=R3",
   "sample": {
-   "anchor_date": "2026-12-28",
+   "anchor_date": "2026-12-29",
    "avg_meastime": 487.7,
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem",
    "total_executions": 115,
    "total_recipes": 35,
@@ -1563,20 +1565,20 @@
  "GET /api/{tool_slug}/recipe-tat/daily-trend": {
   "url": "/api/hvsem/recipe-tat/daily-trend?fab_name=M14A",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "M14A"
    ],
    "lot_cd": null,
    "points": [
     {
-     "date": "2026-12-14",
+     "date": "2026-12-15",
      "exec_count": 6,
      "total_meastime": 4331
     },
     "... 외 14개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "hv-sem"
   }
  },
@@ -1593,18 +1595,18 @@
     },
     "... 외 113개"
    ],
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/recipe-tat/equipments": {
   "url": "/api/cdsem/recipe-tat/equipments?fab_name=R3",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "equipments": [
     {
      "avg_meastime": 771.86,
@@ -1644,14 +1646,14 @@
     "total_meastime": 56085,
     "window_seconds": 1296000
    },
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/recipe-tat/equipment-compare": {
   "url": "/api/cdsem/recipe-tat/equipment-compare?fab_name=R3&eqp_id=ECDX172,ECDX350",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "eqp_ids": [
     "ECDX172",
     "ECDX350"
@@ -1677,14 +1679,14 @@
     },
     "... 외 17개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem",
    "trends": [
     {
      "eqp_id": "ECDX172",
      "points": [
       {
-       "date": "2026-12-14",
+       "date": "2026-12-15",
        "exec_count": 0,
        "total_meastime": 0
       },
@@ -1701,18 +1703,18 @@
    "align_fail_count": 9,
    "align_fail_rate": 0.0783,
    "align_na_count": 7,
-   "anchor_date": "2026-12-28",
+   "anchor_date": "2026-12-29",
    "distinct_equipment": 5,
    "distinct_lots": 114,
    "distinct_recipes": 35,
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
    "meas_fail_count": 25,
    "meas_fail_rate": 0.2174,
    "meas_fail_threshold": 15.0,
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem",
    "total_executions": 115
   }
@@ -1720,7 +1722,7 @@
  "GET /api/{tool_slug}/fail-issue/daily-trend": {
   "url": "/api/cdsem/fail-issue/daily-trend?fab_name=R3",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
@@ -1728,20 +1730,20 @@
    "points": [
     {
      "align_fail_count": 2,
-     "date": "2026-12-14",
+     "date": "2026-12-15",
      "exec_count": 6,
      "meas_fail_count": 2
     },
     "... 외 14개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/fail-issue/align-ranking": {
   "url": "/api/hvsem/fail-issue/align-ranking?limit=50",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [],
    "limit": 50,
    "lot_cd": null,
@@ -1769,14 +1771,14 @@
     },
     "... 외 49개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "hv-sem"
   }
  },
  "GET /api/{tool_slug}/fail-issue/meas-ranking": {
   "url": "/api/cdsem/fail-issue/meas-ranking?fab_name=R3",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
@@ -1803,7 +1805,7 @@
     },
     "... 외 17개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
@@ -1821,18 +1823,18 @@
     },
     "... 외 113개"
    ],
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "fab_names": [
     "R3"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/fail-issue/equipments": {
   "url": "/api/cdsem/fail-issue/equipments?fab_name=R3",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "equipments": [
     {
      "align_expected": 1.375,
@@ -1880,14 +1882,14 @@
     "tool_count": 5,
     "total_executions": 115
    },
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem"
   }
  },
  "GET /api/{tool_slug}/fail-issue/equipment-compare": {
   "url": "/api/cdsem/fail-issue/equipment-compare?fab_name=R3&eqp_id=ECDX172,ECDX350",
   "sample": {
-   "end_date": "2026-12-28",
+   "end_date": "2026-12-29",
    "eqp_ids": [
     "ECDX172",
     "ECDX350"
@@ -1915,7 +1917,7 @@
     },
     "... 외 17개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "cd-sem",
    "trends": [
     {
@@ -1923,7 +1925,7 @@
      "points": [
       {
        "align_fail_count": 0,
-       "date": "2026-12-14",
+       "date": "2026-12-15",
        "exec_count": 0,
        "meas_fail_count": 0
       },
@@ -1946,8 +1948,8 @@
       "PCD346"
      ],
      "fab_name": "R3",
-     "first_used": "2026-05-30 02:10:04",
-     "last_used": "2026-08-20 23:33:58",
+     "first_used": "2026-05-31 02:10:04",
+     "last_used": "2026-08-21 23:33:58",
      "layer_id": "M1",
      "n_uses": 61,
      "product_id": "D9",
@@ -1966,10 +1968,10 @@
   "sample": {
    "daily": [
     {
-     "date": "2026-10-18",
+     "date": "2026-10-19",
      "fail_runs": 0,
      "meas_min": 50.0,
-     "meas_min_active": 41.32,
+     "meas_min_active": 42.14,
      "runs": 4,
      "wafers": 43
     },
@@ -1982,8 +1984,8 @@
     {
      "eqp_id": "MCD158",
      "fab_name": "R3",
-     "first_used": "2025-11-05 15:37:32",
-     "last_used": "2026-12-26 23:47:26",
+     "first_used": "2025-11-06 15:37:32",
+     "last_used": "2026-12-27 23:47:26",
      "n_uses": 429,
      "on_tool": false
     }
@@ -1993,20 +1995,20 @@
  "GET /api/{tool_slug}/recipe-usage/status": {
   "url": "/api/veritysem/recipe-usage/status",
   "sample": {
-   "anchor_date": "2026-12-27",
+   "anchor_date": "2026-12-28",
    "daily": [
     {
-     "date": "2026-12-14",
+     "date": "2026-12-15",
      "fail_runs": 46,
      "meas_min": 3296.03,
-     "meas_min_active": 2467.13,
+     "meas_min_active": 2473.59,
      "runs": 180,
      "wafers": 2286
     },
     "... 외 13개"
    ],
-   "data_start": "2026-10-14",
-   "end_date": "2026-12-27",
+   "data_start": "2026-10-15",
+   "end_date": "2026-12-28",
    "equipments": [
     {
      "avg_meas_min": 19.31,
@@ -2015,9 +2017,9 @@
      "fab_name": "R3",
      "fail_rate": 0.2339,
      "fail_runs": 80,
-     "last_start": "2026-12-27 20:49:33",
+     "last_start": "2026-12-28 20:49:33",
      "meas_min": 6603.17,
-     "meas_min_active": 5046.6,
+     "meas_min_active": 5005.34,
      "recipe_count": 7,
      "runs": 342,
      "top_recipe": "DI/D9/ACT/D9_ACT_HR",
@@ -2042,23 +2044,23 @@
      ],
      "fail_rate": 0.2036,
      "fail_runs": 34,
-     "last_start": "2026-12-27 16:14:32",
+     "last_start": "2026-12-28 16:14:32",
      "meas_min": 3120.65,
-     "meas_min_active": 2406.62,
+     "meas_min_active": 2365.53,
      "recipe_id": "FI/D9/POM/D9_POM_V2",
      "runs": 167,
      "wafers": 2115
     },
     "... 외 41개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "summary": {
     "active_tool_count": 16,
     "avg_meas_min": 18.8,
     "fail_rate": 0.2464,
     "fail_runs": 586,
     "meas_min": 44710.92,
-    "meas_min_active": 33973.9,
+    "meas_min_active": 33844.92,
     "recipe_count": 42,
     "runs": 2378,
     "tool_count": 17,
@@ -2070,23 +2072,23 @@
  "GET /api/{tool_slug}/recipe-usage/lots": {
   "url": "/api/veritysem/recipe-usage/lots?eqp_id=MCD158",
   "sample": {
-   "end_date": "2026-12-27",
+   "end_date": "2026-12-28",
    "eqp_id": "MCD158",
    "fab_names": [],
    "recipe_id": null,
    "rows": [
     {
-     "dt": "2026-12-26",
-     "dur_min": 35.92,
-     "end_tm": "2026-12-27 00:23:21",
+     "dt": "2026-12-27",
+     "dur_min": 6.24,
+     "end_tm": "2026-12-27 23:53:40",
      "eqp_id": "MCD158",
-     "lot_id": "M37155.1",
+     "lot_id": "T05515.2",
      "recipe_id": "FI/D9/VIA/D9_VIA",
-     "start_tm": "2026-12-26 23:47:26"
+     "start_tm": "2026-12-27 23:47:26"
     },
     "... 외 134개"
    ],
-   "start_date": "2026-12-14",
+   "start_date": "2026-12-15",
    "tool_type": "veritysem",
    "total": 135
   }
@@ -2825,10 +2827,10 @@
   "sample": {
    "tokens": [
     {
-     "created_at": "2026-12-27T23:22:34+00:00",
-     "id": "c839ced3be00",
+     "created_at": "2026-12-28T23:39:49+00:00",
+     "id": "8e7284f953de",
      "label": "api-samples",
-     "last_used_at": "2026-12-27T23:22:34+00:00"
+     "last_used_at": "2026-12-28T23:39:49+00:00"
     },
     "... 외 2개"
    ]
@@ -2838,18 +2840,18 @@
   "url": "/api/activity/summary",
   "sample": {
    "dau": 5,
-   "generated_at": "2026-12-27T23:22:36Z",
+   "generated_at": "2026-12-28T23:39:51Z",
    "mau": 9,
    "top_features_30d": [
     {
-     "count": 102,
+     "count": 104,
      "feature": "recipe_search"
     },
     "... 외 9개"
    ],
    "top_features_7d": [
     {
-     "count": 29,
+     "count": 30,
      "feature": "recipe_search"
     },
     "... 외 9개"

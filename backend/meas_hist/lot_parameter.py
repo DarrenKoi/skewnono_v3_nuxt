@@ -263,8 +263,12 @@ def get_lot_parameter(
     coverage.update(history=len(chosen), msr=len(with_file), read=len(files),
                     file_missing=missing, unreadable=broken)
 
-    # ── which parameter ── the unnamed one is the dummy points before the measurement.
-    names = [{r["parameter"] for r in file["rows"] if r["parameter"].strip()} for _, file in files]
+    # ── which parameter ── the unnamed one is the dummy points before the measurement,
+    # and a Provision column whose legend says it is not a Dimension is not a CD.
+    names = [
+        {r["parameter"] for r in file["rows"] if r["parameter"].strip()}
+        - {name for name, label in file.get("parameter_labels", {}).items() if label["is_cd"] is False}
+        for _, file in files]
     valid = [{s["parameter"]: s for s in file["parameters"]} for _, file in files]
     msr_count = Counter(name for each in names for name in each)
     whole = msr is not None or (offset == 0 and answer["next_offset"] is None)

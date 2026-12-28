@@ -115,3 +115,9 @@ test('default pick is unchanged when no unnamed MP is present', () => {
   assert.equal(pickDefault(['CD_TOP', 'CD_BOTTOM']), 'CD_TOP')
   assert.equal(pickDefault([]), '')
 })
+
+test('paramLabel puts what a Provision column measures beside its name', () => {
+  assert.equal(paramLabel('DM000', { measurement_name: 'LINE_CD', attribute_name: 'Average' }), 'DM000 · LINE_CD Average')
+  assert.equal(paramLabel('DM000', { measurement_name: 'LINE_CD', attribute_name: '' }), 'DM000 · LINE_CD')
+  assert.equal(paramLabel('DM000', { measurement_name: '', attribute_name: '' }), 'DM000')
+})

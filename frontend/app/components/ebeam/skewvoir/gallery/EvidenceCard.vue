@@ -82,6 +82,21 @@
         </div>
       </div>
 
+      <!-- Provision: this point has a folder of TIFFs. It is listed when the point
+           is opened, not for every card on the grid. -->
+      <button
+        v-else-if="entry.sitePath"
+        type="button"
+        class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center text-(--sk-ink-muted) transition-colors duration-200 hover:bg-(--sk-muted-surface) hover:text-(--sk-ink)"
+        @click="emit('open')"
+      >
+        <UIcon
+          name="i-lucide-folder-open"
+          class="h-5 w-5"
+        />
+        <span class="text-xs font-medium">TIFF 목록 보기</span>
+      </button>
+
       <!-- No image on this site — the evidence row stays. -->
       <div
         v-else
