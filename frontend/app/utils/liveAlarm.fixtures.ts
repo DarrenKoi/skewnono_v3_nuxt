@@ -17,7 +17,7 @@ export const makeAlarmEvent = (over: Partial<LiveAlarmEvent> = {}): LiveAlarmEve
   al_code: 'C06',
   al_type: 'warning',
   kind: 'align',
-  alarm_name: 'ALIGNMENT FAIL',
+  alarm_name: 'FAILURE IN DETECTION OF WAFER ALIGNMENT',
   occurred_at: '2026-07-23 10:00:00+09:00',
   occurred_epoch: 1,
   lot_id: 'NX4201.1',
@@ -27,7 +27,7 @@ export const makeAlarmEvent = (over: Partial<LiveAlarmEvent> = {}): LiveAlarmEve
   operation_desc: '',
   step_id: '1004',
   lot_type_cd: 'PROD',
-  meseventname: 'waferload',
-  eq_stat: 'proc',
+  meseventname: 'WaferLoad',
+  eq_stat: 'PROC',
   ...over
 })

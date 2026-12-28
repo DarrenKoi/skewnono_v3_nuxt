@@ -53,9 +53,12 @@ fac_id 값 집합 (user-confirmed 2026-08-03)
 
   | ALID | kind | AL_TEXT |
   | --- | --- | --- |
-  | 9006 | align | ALIGNMENT FAIL |
+  | 9006 | align | FAILURE IN DETECTION OF WAFER ALIGNMENT |
   | 9007 | meas | FAILURE IN DETECTION OF PATTERN |
   | 9035 | meas | FAILURE IN AUTO MEASUREMENT |
+
+  9006 의 문구는 2026-12-28 에 화면에 나온 그대로 고쳤습니다 (user-confirmed).
+  그전까지 이 표에는 ALIGNMENT FAIL 로 적혀 있었습니다.
 
   셋 다 **HITACHI 전용 코드**입니다. CD-SEM 과 HV-SEM 이 같은 코드를 씁니다.
   AMAT(VeritySEM/Provision) 장비의 측정 실패 코드는 아직 확인되지 않았습니다
@@ -78,8 +81,8 @@ DataFrame 컬럼
   | RAWID | int | row 고유 키 |
   | EQP_ID | str | 장비 ID. sem_list 의 eqp_id 와 같은 값 |
   | LOT_ID | str | lot ID |
-  | RECIPE_ID | str | recipe ID |
-  | OPERATION_DESC | str | step 명 |
+  | RECIPE_ID | str | recipe ID. class/recipe 형태이고 긴 것은 28자 정도 (user-confirmed 2026-12-28) |
+  | OPERATION_DESC | str | step 명. 띄어 쓴 영문 대문자, 20자 정도 (user-confirmed 2026-12-28) |
   | ALID | str | 알람 코드. 위 표 참조 |
   | AL_CODE | str | ALID 보다 상위 범주의 번호 키. 화면에서 쓰지 않습니다 |
   | AL_TEXT | str | 알람 설명. 화면에 그대로 보여주는 문구 |
@@ -88,9 +91,9 @@ DataFrame 컬럼
   | CASSETTE_ID | str | FOUP ID |
   | PPID | str | recipe ID (MES 표기) |
   | STEP_ID | str | process ID |
-  | MESEVENTNAME | str | waferload, endrun 등 이벤트 이름 |
+  | MESEVENTNAME | str | 이벤트 이름. 예: WaferLoad (user-confirmed 2026-12-28) |
   | ALARM_MODELNAME | str | 장비 model 명. 예: CG5000, CG6300 |
-  | EQ_STAT | str | proc, wait 등 장비 상태 |
+  | EQ_STAT | str | 장비 상태. 예: PROC (user-confirmed 2026-12-28) |
   | TIMESTAMP | str | UTC-9 시각의 문자열. 예: 2026-03-03T09:32:40 |
 
   위 목록이 전부는 아닙니다. 실제 DataFrame 에는 컬럼이 몇 개 더 있으나 화면에
@@ -110,10 +113,8 @@ DataFrame 컬럼
   사실이 아무 데도 드러나지 않습니다. 화면은 recipe_id 만 씁니다(recipe-search
   가 그 표기로 색인되어 있습니다).
 
-  AL_TEXT 길이 — 화면에 나오는 알람 문구는 보통 30~40자입니다 (user-confirmed
-  2026-12-28). 위 표의 문구는 14~31자이므로, ALID 번호까지 센 길이인지 실제
-  피드의 문구가 더 긴지는 OFFICE-VERIFY 입니다. 화면은 40자를 한 줄에 담도록
-  폭을 잡습니다.
+  AL_TEXT 길이 — 27~39자입니다 (user-confirmed 2026-12-28). 화면은 ALID 와
+  40자를 한 줄에 담도록 폭을 잡습니다.
 
   AL_CODE vs ALID — AL_CODE 는 ALID 보다 **상위 범주의 번호 키**입니다
   (user-confirmed 2026-08-03). 우리는 ALID 를 기준으로 봅니다. AL_CODE 는

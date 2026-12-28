@@ -93,10 +93,9 @@ def test_the_repeat_is_pronounced_enough_to_rank(at_minute):
 
 
 def test_every_non_empty_board_has_one_lot_on_two_tools(at_minute):
-    # The 사건 범위 card's "한 lot · 여러 장비" column keeps only lots seen on 2+
-    # tools. Cycling gives every event its own lot_id, so without the pattern
-    # `get_board` places deliberately that column is permanently 해당 없음 at
-    # home — a mock quietly asserting a lot never trips two tools.
+    # Cycling gives every event its own lot_id, so without the pattern
+    # `get_board` places deliberately the 관련 lot count always equals the alarm
+    # count at home — a mock quietly asserting a lot never trips two tools.
     for board in _cycle_boards(at_minute):
         if not board["events"]:
             continue

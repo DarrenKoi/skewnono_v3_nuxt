@@ -69,7 +69,7 @@ assert PRUNE_SEC >= BOARD_WINDOW_SEC, (
 # in the same sem_list roster report measurement failure under codes nobody
 # has looked up yet (user-confirmed 2026-08-03).
 #
-#   9006  align   ALIGNMENT FAIL
+#   9006  align   FAILURE IN DETECTION OF WAFER ALIGNMENT
 #   9007  meas    FAILURE IN DETECTION OF PATTERN
 #   9035  meas    FAILURE IN AUTO MEASUREMENT
 #
@@ -110,8 +110,8 @@ class AlarmEvent(TypedDict):
     operation_desc: str    # step 명
     step_id: str           # process id
     lot_type_cd: str
-    meseventname: str    # MESEVENTNAME — waferload / endrun / ...
-    eq_stat: str           # proc / wait / ...
+    meseventname: str    # MESEVENTNAME — WaferLoad / ...
+    eq_stat: str           # PROC / ...
 
     # Which fab this event belongs to, derived by the READER from the roster's
     # placement_of(eqp_id) at board-build time. Never written into the stored

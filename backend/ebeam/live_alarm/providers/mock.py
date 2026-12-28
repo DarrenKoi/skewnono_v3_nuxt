@@ -14,12 +14,12 @@ board — see `_HOT_BURST`. That correlation is FABRICATED: the shape is real
 (it is what the screen was built for), the RATE is not something home can
 know, and is marked OFFICE-VERIFY.
 
-The 사건 범위 card also reads the board along a lot axis ("한 lot · 여러 장비"),
-and cycling alone gives every event its own lot_id, so that column could never
-fill at home. `get_board` therefore makes ONE lot fail on two tools on every
-non-empty board — see the `lot_id` copy there. Same status as the burst: the
-shape is what the screen was built for; whether and how often a lot actually
-trips two tools inside the 20-minute window is OFFICE-VERIFY.
+The 관련 lot count beside the title differs from the alarm count only when one
+lot trips more than one alarm, and cycling alone gives every event its own
+lot_id. `get_board` therefore gives the second alarm the first one's lot when
+the first fab has two tools or more — see the `lot_id` copy there. Same status
+as the burst: how often a lot actually trips two tools inside the 20-minute
+window is OFFICE-VERIFY.
 
 Until 2026-08-03 the volume was `(now // 60) % 4`, i.e. 0..3 events spread
 over a dozen tools, and two alarms sharing a tool AND a recipe essentially
@@ -106,19 +106,18 @@ from backend.ebeam.live_alarm.contracts import (
 )
 
 
-_RECIPES = ("MONITOR/CD_TOP_01", "MONITOR/CD_BOT_04", "", "PROD/EV_MAIN_12")
+# The last one is invented, with the form and the 28 characters of a long office
+# name (user-confirmed 2026-12-28).
+_RECIPES = ("MONITOR/CD_TOP_01", "MONITOR/CD_BOT_04", "", "AB1CXXX/Z_AB1C_GATEACI2_BCDU")
 
 # alid -> the AL_TEXT the tool actually emits for it. Verbatim from the office
-# (user-confirmed 2026-08-03) because these strings are the row's headline: a
-# paraphrase here would teach a wrong label to anyone building the screen
+# (user-confirmed 2026-08-03, 9006 corrected 2026-12-28) because these strings
+# are the row's headline: a paraphrase here would teach a wrong label to anyone building the screen
 # against the mock. The alid set itself lives in contracts.ALID_KIND — this
 # table only supplies the wording, and asserts below that it covers the same
 # ids, so a new alid cannot be added there and silently render blank here.
-# Shorter than what the office sees: the alarm text there runs 30-40 characters
-# (user-confirmed 2026-12-28), these are 14-31. Whether the feed appends to them
-# is OFFICE-VERIFY, so the strings stay verbatim — check a layout with 40.
 _AL_TEXT = {
-    "9006": "ALIGNMENT FAIL",
+    "9006": "FAILURE IN DETECTION OF WAFER ALIGNMENT",
     "9007": "FAILURE IN DETECTION OF PATTERN",
     "9035": "FAILURE IN AUTO MEASUREMENT",
 }
@@ -128,12 +127,11 @@ assert set(_AL_TEXT) == set(ALID_KIND), (
     "the mock must emit exactly the alids contracts.ALID_KIND renders"
 )
 
-# MESEVENTNAME / EQ_STAT / AL_TYPE / LOT_TYPE_CD value SHAPES, not office
-# values: these are the spellings the office uses (lowercase-ish free text),
-# cycled so the screen sees more than one of each. Only the AL_TEXT strings
-# above are claimed to be exact.
-_MES_EVENTS = ("waferload", "endrun", "measstart")
-_EQ_STATS = ("proc", "wait")
+# Cycled so the screen sees more than one of each. "WaferLoad" and "PROC" are
+# spelled as the office shows them (user-confirmed 2026-12-28); the other
+# events and states follow that spelling by analogy: OFFICE-VERIFY.
+_MES_EVENTS = ("WaferLoad", "EndRun", "MeasStart")
+_EQ_STATS = ("PROC", "WAIT")
 _AL_TYPES = ("warning", "inform")
 
 # Set SKEWNONO_LIVE_ALARM_MOCK_STALE=1 to see the "feed died" screen at home.
@@ -232,9 +230,7 @@ def _event(
         "alarm_name": _AL_TEXT[alid],
         "occurred_at": occurred_at,
         "occurred_epoch": occurred,
-        # One lot can trip several alarms, so lot_id cycles slower than the
-        # event index — a board where every row had its own lot would hide
-        # the "same lot failing on three tools" case the screen is for.
+        # A lot of its own per event; get_board copies one to a second tool.
         "lot_id": f"NX{4200 + index // 2:04d}.{index % 2 + 1}",
         "cassette_id": f"FOUP{100 + index % 7:03d}",
         "recipe_id": recipe_id,
@@ -242,7 +238,8 @@ def _event(
         # agree (2026-08-03). Emitted anyway rather than hardcoded blank, so a
         # screen reading either name sees the same thing at home as at work.
         "ppid": recipe_id,
-        "operation_desc": "CD MEASUREMENT",
+        # An invented step name with the length and form of a real one.
+        "operation_desc": "BIT LINE ETCH ASI CD",
         "step_id": f"{1000 + index % 9:04d}",
         "lot_type_cd": "PROD" if index % 3 else "MONI",
         "meseventname": _MES_EVENTS[index % len(_MES_EVENTS)],

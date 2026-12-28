@@ -26,15 +26,15 @@ def _row(**over):
         "OPERATION_DESC": "CD MEASUREMENT",
         "ALID": "9006",
         "AL_CODE": "C06",
-        "AL_TEXT": "ALIGNMENT FAIL",
+        "AL_TEXT": "FAILURE IN DETECTION OF WAFER ALIGNMENT",
         "AL_TYPE": "warning",
         "LOT_TYPE_CD": "PROD",
         "CASSETTE_ID": "FOUP103",
         "PPID": "MONITOR/CD_TOP_01.rcp",
         "STEP_ID": "1004",
-        "MESEVENTNAME": "waferload",
+        "MESEVENTNAME": "WaferLoad",
         "ALARM_MODELNAME": "CG6300",
-        "EQ_STAT": "proc",
+        "EQ_STAT": "PROC",
         "TIMESTAMP": "2001-09-09T10:46:40",
     }
     row.update(over)
@@ -50,7 +50,7 @@ def test_every_documented_column_round_trips():
     assert event["al_code"] == "C06"
     assert event["al_type"] == "warning"
     assert event["kind"] == "align"
-    assert event["alarm_name"] == "ALIGNMENT FAIL"
+    assert event["alarm_name"] == "FAILURE IN DETECTION OF WAFER ALIGNMENT"
     assert event["lot_id"] == "NX4201.1"
     assert event["cassette_id"] == "FOUP103"
     assert event["recipe_id"] == "MONITOR/CD_TOP_01"
@@ -58,8 +58,8 @@ def test_every_documented_column_round_trips():
     assert event["operation_desc"] == "CD MEASUREMENT"
     assert event["step_id"] == "1004"
     assert event["lot_type_cd"] == "PROD"
-    assert event["meseventname"] == "waferload"
-    assert event["eq_stat"] == "proc"
+    assert event["meseventname"] == "WaferLoad"
+    assert event["eq_stat"] == "PROC"
 
 
 def test_the_measurement_alids_map_to_the_meas_kind():
@@ -164,7 +164,7 @@ def test_a_nan_utc9_falls_through_to_timestamp():
 
 def test_al_text_wins_over_the_legacy_alarm_name():
     row = _row(ALARM_NAME="Align Fail")
-    assert to_events([row], now=NOW)[0]["alarm_name"] == "ALIGNMENT FAIL"
+    assert to_events([row], now=NOW)[0]["alarm_name"] == "FAILURE IN DETECTION OF WAFER ALIGNMENT"
 
 
 def test_alarm_name_is_the_fallback_for_a_feed_without_al_text():

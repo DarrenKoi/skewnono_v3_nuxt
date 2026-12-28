@@ -20,7 +20,7 @@ office 쪽 코드를 다시 배포해야 합니다.
 
 | ALID | kind | AL_TEXT |
 | --- | --- | --- |
-| `9006` | align | ALIGNMENT FAIL |
+| `9006` | align | FAILURE IN DETECTION OF WAFER ALIGNMENT |
 | `9007` | meas | FAILURE IN DETECTION OF PATTERN |
 | `9035` | meas | FAILURE IN AUTO MEASUREMENT |
 
@@ -49,7 +49,7 @@ office 쪽 코드를 다시 배포해야 합니다.
 | `RECIPE_ID`, `PPID` | 아니오 | 같은 recipe 의 두 표기 |
 | `OPERATION_DESC`, `STEP_ID` | 아니오 | step 명 / process ID |
 | `LOT_TYPE_CD` | 아니오 | lot 종류 코드 |
-| `MESEVENTNAME`, `EQ_STAT` | 아니오 | `waferload`·`endrun` / `proc`·`wait` |
+| `MESEVENTNAME`, `EQ_STAT` | 아니오 | `WaferLoad` 등 / `PROC` 등 |
 | `ALARM_MODELNAME` | 아니오 | 장비 model 명 |
 | `TIMESTAMP` | 아니오 | `UTC9` 가 없을 때의 대체 값 |
 
