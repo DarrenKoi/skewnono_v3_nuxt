@@ -386,6 +386,16 @@ test('setIntegrity on a clean single-recipe set reports nothing to warn about', 
   assert.equal(out.loaded, 2)
 })
 
+test('an image-only member is counted as such, and its recipe is not mixed into the comparison', () => {
+  const resolved = [row('m1', 'TP01', 't1'), row('m2', 'TP02', 't2'), row('img', 'TP01', 't3', 'RCP_IMG')]
+  const files = new Map<string, OptionFileInput>([
+    ['m1', optFile(['WAFER'], [])], ['m2', { ...optFile(['WAFER'], []), image_only: false }],
+    ['img', { ...optFile([], []), image_only: true }]
+  ])
+  assert.deepEqual(setIntegrity(['m1', 'm2', 'img'], resolved, files),
+    { requested: 3, resolved: 3, loaded: 3, imageOnly: 1, recipeCount: 1 })
+})
+
 test('setIntegrity counts loaded as RESOLVED rows with a file, not the size of the files map', () => {
   const resolved = [
     { ...row('m1', 'TP01', 't1'), recipeName: 'RCP_A' },

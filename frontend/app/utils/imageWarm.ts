@@ -33,6 +33,10 @@ export const WARM_CEILING_MS = 15_000
  * ~300 files at the office-measured 0.2 s/file (msr_image_ftp.txt). */
 export const WARM_HOLD_MAX_MS = 60_000
 
+/** The most names one job accepts (_MAX_JOB_NAMES in backend/msr_image/routes.py);
+ * one more and the whole job is refused with a 400. */
+export const WARM_MAX_NAMES = 1000
+
 /** 'warming' — hold the image; anything else — request it now. */
 export type WarmStatus = 'idle' | 'warming' | 'ready' | 'gaveup'
 

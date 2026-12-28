@@ -24,6 +24,7 @@
             type="button"
             class="flex w-full items-center gap-2.5 rounded-(--sk-r-nav) px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="!canShow(mode.kind)"
+            :aria-disabled="!canShow(mode.kind)"
             :title="canShow(mode.kind) ? undefined : '이미지 전용 실행이라 CD 화면이 없습니다.'"
             :class="mode.kind === analysis.shownKind.value
               ? 'bg-(--sk-ink) text-(--sk-ink-fg)'

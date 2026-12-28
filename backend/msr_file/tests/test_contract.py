@@ -362,11 +362,14 @@ def test_mock_fdc_keys_are_spelled_as_the_pickle_schema_spells_them():
 
 def test_home_has_a_veritysem_run_of_each_image_only_state():
     """true / false / field absent all have to be openable at home."""
-    seen = {}
+    seen, by_recipe = {}, {}
     for row in meas_hist_mock.search_meas_hist(tool_type="veritysem", limit=200)["rows"]:
         payload = mock.get_msr_file(row["msr"])
         seen.setdefault(payload["image_only"], payload)
+        by_recipe.setdefault(row["recipe_name"], set()).add(payload["image_only"])
     assert set(seen) == {True, False, None}
+    # Only newly collected documents have the field, so one recipe holds both kinds.
+    assert {True, None} in by_recipe.values() and {False, None} in by_recipe.values()
     only = seen.pop(True)
     assert only["parameters"] == [] and all(r["cd_value"] is None for r in only["rows"])
     assert any(r["mp_image_names"] and r["chip_number"] for r in only["rows"])

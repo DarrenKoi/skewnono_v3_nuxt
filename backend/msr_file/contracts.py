@@ -37,8 +37,9 @@ class MsrFileRow(TypedDict):
     dnum_group: str
     mp_number: int
     parameter: str
-    # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None exactly when
-    # mp_number < 0 — a point with no data has no measurement.
+    # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None when
+    # mp_number < 0 — a point with no data has no measurement — and on every row
+    # of an image-only run (MsrFileResponse.image_only).
     cd_value: float | None
     no_of_mp_image: int
     mp_image_name_01: str

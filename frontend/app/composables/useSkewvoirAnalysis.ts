@@ -505,7 +505,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // Both views consume the same batch-fetched MsrFiles of the URL `msrs` set:
   // Time-Series builds the trend, Position Stack builds the composite map.
   // shouldLoadSet owns the rule (see utils/skewvoirAnalysis/curatedSet.ts).
-  const wantSet = computed(() => shouldLoadSet(ws.scope.value, ws.activeKind.value))
+  const wantSet = computed(() => shouldLoadSet(ws.scope.value, shownKind.value))
 
   // meas_hist row lookup by msr, for resolving the curated set + picker labels.
   // Built over BOTH families' rows so a cross-family pick resolves like any other.

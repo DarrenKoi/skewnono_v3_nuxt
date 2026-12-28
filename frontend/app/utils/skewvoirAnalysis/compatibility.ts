@@ -327,15 +327,15 @@ export function buildAnalysisManifest(
 
   // An image-only run has no CD: it takes part in no comparison, and if it is
   // the focus the first run that does have one is the reference instead.
-  const imageOnly = new Set(files.filter(f => f.image_only === true).map(f => f.msr))
-  const comparable = signatures.filter(s => !imageOnly.has(s.msr))
+  const imageOnlyMsrs = new Set(files.filter(f => f.image_only === true).map(f => f.msr))
+  const comparable = signatures.filter(s => !imageOnlyMsrs.has(s.msr))
   const reference = comparable.find(s => s.msr === focus) ?? comparable[0]
 
   const included: string[] = []
   const excluded: ExclusionEntry[] = []
 
   for (const sig of signatures) {
-    if (imageOnly.has(sig.msr)) {
+    if (imageOnlyMsrs.has(sig.msr)) {
       excluded.push({ msr: sig.msr, reasons: ['image-only'] })
       continue
     }

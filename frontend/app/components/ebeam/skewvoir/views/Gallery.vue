@@ -50,9 +50,10 @@
     >
       <p
         v-if="imageOnlyRun"
-        class="rounded-(--sk-r-nav) border border-(--sk-border-soft) bg-(--sk-chip-bg)/40 px-3 py-2 sk-meta"
+        class="rounded-(--sk-r-sidebar) border border-(--sk-border-soft) bg-(--sk-chip-bg)/40 px-3 py-2 sk-meta"
       >
         이미지 전용 실행입니다. CD 통계와 차트에서 제외하고, 이미지를 좌표와 파일명으로 표시합니다.
+        <span v-if="holdForWarm">{{ warmProgressLabel(imageWarm.done, imageWarm.total) }}</span>
       </p>
       <EbeamSkewvoirGalleryReviewFilters
         :model-value="filter"
@@ -80,7 +81,7 @@
             v-for="entry in cellEntries"
             :key="`${entry.chip}#${entry.sequence}`"
             :entry="entry"
-            :src="entryImageUrl(entry, { preview: true })"
+            :src="holdForWarm ? null : entryImageUrl(entry, { preview: true })"
             :original-src="entryImageUrl(entry)"
             :focused="entry.chip === analysis.focusedSite.value"
             :image-only-run="imageOnlyRun"
@@ -171,6 +172,7 @@
 import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
 import type { ReviewFilter } from '~/components/ebeam/skewvoir/gallery/ReviewFilters.vue'
 import { isTiffName } from '~/utils/imageKind'
+import { warmProgressLabel } from '~/utils/imageWarm'
 import { paramImageRows, rowImageNames } from '~/utils/msrRows'
 import { buildReviewQueue, resolveEvidenceOnly, reviewImage, type ReviewEntry } from '~/utils/skewvoirAnalysis/gallery'
 import type { ImagePreviewOptions } from '~/utils/imageKind'
@@ -221,6 +223,16 @@ const queue = computed(() =>
     { unit: props.analysis.activeUnit.value, imageOnlyRun: imageOnlyRun.value }
   )
 )
+
+// The dashboard warms an ordinary run's images before anyone reaches this grid. An
+// image-only run never shows the dashboard, so its images are warmed from here, and
+// the cards wait for them: a cold request is what the cloud ingress 502s. Positions
+// and file names are on screen meanwhile.
+const imageWarm = useMsrImageWarmer(focusCtx, computed(() => ({
+  id: 'image-only',
+  names: imageOnlyRun.value ? queue.value.entries.flatMap(e => e.images) : []
+})))
+const holdForWarm = computed(() => imageOnlyRun.value && imageWarm.value.status === 'warming')
 
 // The reviewer's EXPLICIT 이상·실패 우선 choice, seeded from the URL `filter`
 // key; null = untouched, which hands the decision to resolveEvidenceOnly's

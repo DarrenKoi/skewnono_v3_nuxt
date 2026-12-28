@@ -56,6 +56,9 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 5. `python -m backend.msr_image.providers.office` 를 실행합니다. 계열마다 장비 3대까지 이미지를
    1장씩 받아 `OK` / `FAIL` / `CHECK` 를 찍습니다.
 
+VeritySEM 도 `utf-8` 이면 장비의 한글 "없음" 응답을 550 으로 알아보지 못해, 예전 문서의 KLA 헤더
+복원을 시도하지 않고 503 이 됩니다. `latin-1` 이면 문제없습니다.
+
 사무실 PC 에서는 `SKEWNONO_TOOL_FTP_ENCODING=latin-1` 이 필요합니다. `utf-8` 이면 data host 의 한글
 "없음" 응답을 프록시가 원문대로 전하지 못해, 두 번째 `Images` 폴더를 찾지 않고 503 이 됩니다.
 
@@ -301,7 +304,8 @@ listing 에 숨김 폴더가 없었습니다. 지금은 들어 있습니다.
   office 어댑터는 이를 그대로 재사용합니다. `_ROOT`(`/HITACHI/DEVICE/HD`)가
   실제 장비 경로와 다르면 `paths.py`를 함께 확인해야 합니다.
 - 에러 매핑: 디렉터리 리스팅 실패는 `SourceUnavailable`, 이미지 파일이 없으면
-  `ImageNotFound`, 그 외 fetch 실패는 `SourceUnavailable`로 변환합니다. cond
+  `ImageNotFound`, 그 외 fetch 실패는 `SourceUnavailable`로 변환합니다. 단
+  VeritySEM 의 `Images` 폴더를 장비가 550 으로 거절하면 폴더가 없는 것이므로 `ImageNotFound` 입니다. cond
   파일 다운로드 실패는 에러로 취급하지 않고 `cond=None`으로 넘어갑니다.
 
 ## 환경 변수

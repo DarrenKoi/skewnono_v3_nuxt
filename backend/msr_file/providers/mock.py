@@ -81,8 +81,9 @@ usable as Python identifiers in a TypedDict: `class` -> `class_name` (keyword)
 and `object` -> `object_type` (shadows the builtin). The wire format uses the
 renamed keys and the frontend consumes them under those names.
 
-`cd_value` is NULLABLE (docs §df_result_data). It is None exactly when
-mp_number < 0 — a point with metadata but no data has no measurement. Every
+`cd_value` is NULLABLE (docs §df_result_data). It is None when mp_number < 0 — a
+point with metadata but no data has no measurement — and on every row of an
+image-only run (below). Every
 consumer must gate on this; see app/utils/msrRows.ts.
 
 IMAGES ARE A LIST (2026-08-08). The pickle numbers image columns
@@ -106,10 +107,11 @@ home always has the column. See ``_with_amat_images``.
 IMAGE-ONLY RUNS (user-confirmed 2026-12-28). A VeritySEM parent document may
 carry ``verity_image_only``, written by the office scheduler. true: the run only
 took images, so every ``cd_value`` is None and ``parameters`` is empty. false:
-an ordinary CD run. Absent (only newly collected documents have the field):
-undetermined, served as an ordinary run. All three exist here, fixed per recipe in
-``_IMAGE_ONLY`` so they can be searched for; which real recipes are image-only,
-and whether their rows name a parameter, is OFFICE-VERIFY.
+an ordinary CD run. Absent: undetermined, served as an ordinary run. Only newly
+collected documents have the field, so here every VeritySEM run from
+``_IMAGE_ONLY_SINCE`` on has it and no earlier one does: one recipe's history
+holds both kinds, as the office's does. The date, which recipe is image-only and
+whether its rows name a parameter are fabricated (OFFICE-VERIFY).
 
 ROW COUNT (2026-12-28). One Provision wafer can hold more than ~120,000 rows for
 a SINGLE parameter -- a lower bound read back from the "Maximum call stack size
@@ -175,8 +177,9 @@ class MsrFileRow(TypedDict):
     dnum_group: str
     mp_number: int
     parameter: str
-    # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None exactly when
-    # mp_number < 0 — a point with no data has no measurement. Emitting a float
+    # NULLABLE (docs §df_result_data: "cd_value": 43.14, None). None when
+    # mp_number < 0 — a point with no data has no measurement — and on every row
+    # of an image-only run. Emitting a float
     # here is what silently contaminated every mean, sigma and anomaly verdict.
     cd_value: float | None
     no_of_mp_image: int
@@ -873,9 +876,15 @@ def _row_image_names(msr: str, sequence: int, parameter: str, rng: random.Random
     return names
 
 
-# The parent document's verity_image_only, by recipe. Recipes not named here stand
-# for documents without the field. Fabricated: the real flag is set per run.
-_IMAGE_ONLY = {"MON/S2/DAILY": True, "FI/S2/POM/COMMON": False}
+_IMAGE_ONLY_SINCE = "2026-04-20"
+_IMAGE_ONLY_RECIPE = "MON/S2/DAILY"
+
+
+def _image_only(parent: MeasHistRow | None) -> bool | None:
+    """The parent document's ``verity_image_only``; None where it has no such field."""
+    if parent is None or parent["tool_type"] != "veritysem" or parent["timestamp"] < _IMAGE_ONLY_SINCE:
+        return None
+    return parent["recipe_name"] == _IMAGE_ONLY_RECIPE
 
 
 def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> list[MsrFileRow]:
@@ -1220,8 +1229,7 @@ def get_msr_file(
     rows = _with_amat_images(
         _build_rows(msr, class_name, total_images, health, program_key, eqp_id), parent
     )
-    verity = parent is not None and parent["tool_type"] == "veritysem"
-    image_only = _IMAGE_ONLY.get(program_key) if verity else None
+    image_only = _image_only(parent)
     if image_only:
         for row in rows:
             row["cd_value"] = None

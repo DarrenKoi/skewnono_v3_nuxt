@@ -376,6 +376,8 @@ export const buildToolSkew = (points: readonly TrendPoint[]): ToolSkewResult => 
 /** The MsrFile facts the parameter selector needs: which parameters exist, and
  *  the MP order rows that break coverage ties. */
 export interface OptionFileInput {
+  /** True: an image-only run, which has no CD to compare. */
+  image_only?: boolean | null
   parameters: MsrParamSummary[]
   rows: { parameter: string, mp_number: number, sequence: number }[]
 }
@@ -448,20 +450,27 @@ export interface SetIntegrity {
   resolved: number
   /** Resolved measurements whose MsrFile actually came back. */
   loaded: number
-  /** Distinct recipes in the set. >1 means tool skew is confounded. */
+  /** Loaded measurements that are image-only runs: on hand, but with no CD. */
+  imageOnly: number
+  /** Distinct recipes among the measurements that can carry CD. >1 means tool
+   *  skew is confounded; an image-only run contributes nothing to confound. */
   recipeCount: number
 }
 
 export const setIntegrity = (
   msrList: readonly string[],
   resolvedRows: readonly IntegrityRowInput[],
-  files: ReadonlyMap<string, unknown>
-): SetIntegrity => ({
-  requested: msrList.length,
-  resolved: resolvedRows.length,
-  loaded: resolvedRows.filter(r => files.has(r.msr)).length,
-  recipeCount: new Set(resolvedRows.map(r => r.recipeName)).size
-})
+  files: ReadonlyMap<string, Pick<OptionFileInput, 'image_only'>>
+): SetIntegrity => {
+  const cdRows = resolvedRows.filter(r => files.get(r.msr)?.image_only !== true)
+  return {
+    requested: msrList.length,
+    resolved: resolvedRows.length,
+    loaded: resolvedRows.filter(r => files.has(r.msr)).length,
+    imageOnly: resolvedRows.length - cdRows.length,
+    recipeCount: new Set(cdRows.map(r => r.recipeName)).size
+  }
+}
 
 /** The site facts one Sequence Trend line needs. `sequence` and `chip_number`
  *  on top of the distribution lens's fields: the x axis IS the sequence, and

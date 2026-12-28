@@ -11,7 +11,7 @@ The KLA file name comes from the measurement's own meas_hist document; the IPs
 and root folders from the tool's sem_list row. The VeritySEM recipe folder is
 ``verity_report_dir`` of that document. An older document has no such field:
 there it is ``class_name``, and if the run is not in that folder,
-``PROCESS_DEVICE``/``LAYER`` of the original KLA header (사용자 요청 2026-12-28).
+``PROCESS_DEVICE``/``LAYER`` of the original KLA header (user-confirmed 2026-12-28).
 """
 
 import logging

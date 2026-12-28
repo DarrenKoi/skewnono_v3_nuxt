@@ -44,6 +44,9 @@ def _runs_by_recipe(min_runs: int = 5) -> dict[str, list[dict]]:
         # UI cannot feed them into an analysis either.
         if not row["msr"]:
             continue
+        # An image-only run measures no CD, so it says nothing about a program.
+        if mock._image_only(row):
+            continue
         grouped[row["recipe_name"]].append(row)
     return {name: rows for name, rows in grouped.items() if len(rows) >= min_runs}
 
@@ -73,11 +76,8 @@ def test_every_run_of_a_recipe_measures_the_same_parameters():
 
 def test_recipe_parameter_set_is_never_empty():
     """An analysis needs something to plot. `parameters` may additionally carry
-    the unnamed settling-shot summary, which is why this checks NAMED ones. An
-    image-only run is the one exception: it measures no CD at all."""
+    the unnamed settling-shot summary, which is why this checks NAMED ones."""
     for recipe_name, rows in _runs_by_recipe().items():
-        if mock.get_msr_file(rows[0]["msr"])["image_only"]:
-            continue
         assert _named_params(rows[0]["msr"]), f"{recipe_name} measures nothing"
 
 

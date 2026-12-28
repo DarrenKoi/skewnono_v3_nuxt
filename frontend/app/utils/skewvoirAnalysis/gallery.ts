@@ -218,7 +218,8 @@ export const buildReviewQueue = (
   const residualReady: SpatialReadiness = spatial.readiness.radialTrend
 
   // Rows for this parameter, in measurement order — measured AND failed. Every
-  // one becomes an entry; an absent image never removes the evidence row.
+  // one becomes an entry; an absent image never removes the evidence row. An
+  // image-only run has no such evidence: there the images themselves are the rows.
   const paramRows = (imageOnlyRun ? distinctImageRows(rows) : rows.filter(r => r.parameter === parameter))
     .sort((a, b) => a.sequence - b.sequence)
 

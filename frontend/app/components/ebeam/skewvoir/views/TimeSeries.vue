@@ -382,6 +382,8 @@ const AXIS_OPTIONS: readonly { value: TsAxisMode, label: string, hint: string }[
 ]
 
 const integrity = computed(() => props.analysis.integrity.value)
+// The denominator of everything drawn here: loaded, and able to carry CD.
+const loadedCount = computed(() => integrity.value.loaded - integrity.value.imageOnly)
 
 // 선택 → 이력 조회 → 파일 로드: the three counts that locate a loss. 이력 조회
 // is every pick with a history row, so it is not shortened by the 30-member cap
@@ -497,21 +499,24 @@ const blocked = computed<{ title: string, hint: string }>(() => {
   // reason, not the selection. "비교할 측정을 추가하세요" on 선택 7 / 이력 조회
   // 0 told the user to add what they had already added.
   const lost = issueAlerts.value[0]
-  if (lost && integrity.value.loaded < 2) {
+  if (lost && loadedCount.value < 2) {
     return { title: lost.title, hint: stageCounts.value }
+  }
+  if (loadedCount.value === 0 && integrity.value.imageOnly > 0) {
+    return { title: '불러온 측정이 모두 이미지 전용 실행입니다.', hint: 'CD 가 없어 비교할 수 없습니다 — CD 측정을 추가하세요.' }
   }
   // Files loaded, and none of them has a value to draw for this parameter:
   // the selection is not short, so "add measurements" would be wrong again.
-  if (comparableCount.value === 0 && integrity.value.loaded >= 2) {
+  if (comparableCount.value === 0 && loadedCount.value >= 2) {
     return {
-      title: `불러온 측정 ${integrity.value.loaded}개에 ${props.analysis.activeParamLabel.value} 측정값이 없습니다.`,
+      title: `불러온 측정 ${loadedCount.value}개에 ${props.analysis.activeParamLabel.value} 측정값이 없습니다.`,
       hint: stageCounts.value
     }
   }
   if (comparableCount.value !== 1) {
     return { title: '비교할 측정을 추가하세요.', hint: '' }
   }
-  const loaded = integrity.value.loaded
+  const loaded = loadedCount.value
   const best = bestShared.value
   if (best) {
     return {
@@ -581,7 +586,6 @@ const onLensKeydown = (event: KeyboardEvent): void => {
 
 // --- Panel meta: report what silently fell out, never just what is drawn ---
 
-const loadedCount = computed(() => integrity.value.loaded)
 const trendCount = computed(() => props.analysis.trendPoints.value.length)
 
 // Measurements whose file loaded but does not carry the active parameter. This
@@ -589,7 +593,8 @@ const trendCount = computed(() => props.analysis.trendPoints.value.length)
 // than left for the reader to infer from a shorter-than-expected chart.
 const missingParam = computed(() => Math.max(0, loadedCount.value - trendCount.value))
 const missingParamMeta = computed(() =>
-  missingParam.value ? ` · 파라미터 없음 ${missingParam.value}/${loadedCount.value}` : ''
+  (missingParam.value ? ` · 파라미터 없음 ${missingParam.value}/${loadedCount.value}` : '')
+  + (integrity.value.imageOnly ? ` · 이미지 전용 ${integrity.value.imageOnly}건 제외` : '')
 )
 
 // A measurement whose timestamp will not parse has no position on a time axis,

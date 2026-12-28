@@ -314,12 +314,14 @@ const step = (delta: number) => {
   emit('update:index', next)
 }
 
-// A new image (a changed MSR context, entry step, or variant pick) reloads.
+// A new image (a changed MSR context, entry step, or variant pick) reloads. Only
+// while open: closed, this fetched the grid's first image before anyone asked for
+// it, ahead of the warm job. Opening loads it (the `open` watch below).
 watch(
   () => `${props.eqp_ip}|${props.class_name}|${props.msr}|${activeName.value ?? ''}`,
   () => {
     nonce.value = 0
-    loadImage()
+    if (props.open) loadImage()
   },
   { immediate: true }
 )

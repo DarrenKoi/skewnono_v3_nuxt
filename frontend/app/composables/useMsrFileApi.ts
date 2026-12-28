@@ -27,8 +27,8 @@ export interface MsrFileRow {
   dnum_group: string
   mp_number: number
   parameter: string
-  // NULLABLE: null exactly when mp_number < 0 — a point with metadata but no
-  // data has no measurement. Never coerce this to 0; gate it via utils/msrRows.
+  // NULLABLE: null when mp_number < 0 — a point with metadata but no data has no
+  // measurement — and on every row of an image-only run (image_only). Never coerce this to 0; gate it via utils/msrRows.
   cd_value: number | null
   no_of_mp_image: number
   mp_image_name_01: string

@@ -2,6 +2,7 @@ import type { ComputedRef } from 'vue'
 import type { FocusImageCtx } from '~/composables/useFocusImageCtx'
 import {
   WARM_HOLD_MAX_MS,
+  WARM_MAX_NAMES,
   WARM_POLL_MS,
   type WarmStatus,
   nextWarmState,
@@ -93,7 +94,11 @@ const runWarm = async (
       const postBudget = remainingBudgetMs(sinceProgress())
       if (postBudget === 0) return giveUp()
       try {
-        jobId = await api.startDownloadAll(ctx.eqp_ip, ctx.class_name, ctx.msr, names, postBudget)
+        // ponytail: past the job's name limit the rest load per image. Send a second
+        // job if a run with that many images turns out to be common.
+        jobId = await api.startDownloadAll(
+          ctx.eqp_ip, ctx.class_name, ctx.msr, names.slice(0, WARM_MAX_NAMES), postBudget
+        )
       } catch (err) {
         // A refusal means no job was created — so the retry re-POSTs rather
         // than resuming a poll. There is no job_id to resume.
