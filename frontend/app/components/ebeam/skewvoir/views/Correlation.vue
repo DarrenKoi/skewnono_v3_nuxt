@@ -160,7 +160,7 @@ import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
 import type { FactorQuery } from '~/components/ebeam/skewvoir/factor/QueryBuilder.vue'
 import type { DistributionGroup } from '~/components/ebeam/skewvoir/DistributionChart.vue'
 import { extent } from '~/utils/stats'
-import { analyzeSpatial } from '~/utils/skewvoirAnalysis/spatial'
+import { analyzeSpatial, siteOnDie } from '~/utils/skewvoirAnalysis/spatial'
 import { isNamedParam } from '~/utils/skewvoirAnalysis/paramOrder'
 import { buildCdCdRelationship, buildCdFdcRelationship } from '~/utils/skewvoirAnalysis/relationships'
 import type { AcrossMsrIdentity } from '~/utils/skewvoirAnalysis/acrossMsr'
@@ -331,7 +331,7 @@ const groupDist = computed<DistributionGroup[]>(() => {
 // Scatter/table click → move the focused site + SEM preview (acceptance).
 const onFocus = (chip: string) => {
   props.analysis.setFocusedSite(chip)
-  const site = spatial.value.sites.find(s => s.chip === chip)
+  const site = siteOnDie(spatial.value.sites, chip, props.analysis.focusedSequence.value)
   if (site) props.analysis.setFocusedSequence(site.sequence)
   drawerOpen.value = true
 }

@@ -17,12 +17,13 @@ there it is ``class_name``, and if the run is not in that folder,
 
 import logging
 import re
+import time
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
 
-from backend._core.image_naming import parse_frame_name
+from backend._core.image_naming import folder_tag, parse_frame_name
 from backend.ebeam._tool_specs import model_to_tool_type
 from backend.msr_image.errors import (
     ImageNotFound,
@@ -185,17 +186,33 @@ def provision_tiff_paths(row: Mapping[str, Any], tiff: str) -> list[str]:
     return [str(folder / "Images" / tiff) for folder in folders]
 
 
-# Kept because every TIFF of a site asks, and each answer costs the whole pickle.
-# A measurement without site folders raises, so it is asked again once reloaded.
-# ponytail: 4 measurements per worker (one can hold 120,000 rows).
+_KEEP_SECONDS = 300
+
+
+# Kept because every TIFF of a site asks, and each answer costs the whole pickle. Not
+# for longer than _KEEP_SECONDS (the caller passes the period): a run can be loaded
+# again. One without site folders raises, so it is asked again at once.
+# ponytail: 4 measurements per worker (120,000 rows take about 15 MB).
 @lru_cache(maxsize=4)
-def _site_folders(eqp_ip: str, msr: str) -> tuple[str, dict[int, str]]:
+def _read_site_folders(eqp_ip: str, msr: str, _period: int) -> tuple[str, dict[int, str]]:
     payload = _measurement(eqp_ip, msr)
     run = payload["exe_detail_info"].get("provision_results_image_path", "")
-    sites = {r["sequence"]: r["image_site_path"] for r in payload["rows"] if r.get("image_site_path")}
+    sites: dict[int, str] = {}
+    doubtful = set()  # one number, two folders: neither is certainly the row's
+    for row in payload["rows"]:
+        path = row.get("image_site_path")
+        if path and sites.setdefault(row["sequence"], path) != path:
+            doubtful.add(row["sequence"])
+    for sequence in doubtful:
+        del sites[sequence]
     if not run or not sites:
         raise ImageNotFound(f"no image folder is recorded for {msr}")
     return run, sites
+
+
+def site_folders(eqp_ip: str, msr: str) -> tuple[str, dict[int, str]]:
+    """``(the run's UNC folder, {sequence: folder below it})`` of one measurement."""
+    return _read_site_folders(eqp_ip, msr, int(time.monotonic() // _KEEP_SECONDS))
 
 
 def _segments(path: str) -> list[str]:
@@ -204,7 +221,8 @@ def _segments(path: str) -> list[str]:
 
 # The share a run was written to -> the drive on the data host's FTP server
 # (office 확인 2026-12-29).
-_SHARE_DRIVES = {"data1": "P", "data2": "Q", "data3": "R", "data4": "S"}
+_SHARE = re.compile(r"data\s*([1-4])", re.IGNORECASE)
+_SHARE_DRIVES = {"1": "P", "2": "Q", "3": "R", "4": "S"}
 _DRIVE_ROOT = re.compile(r"[a-z]_drive", re.IGNORECASE)
 
 
@@ -217,7 +235,7 @@ def _drive_root(row: Mapping[str, Any], letter: str) -> str:
     """
     seen = next(iter(_segments(row.get("spreadsheet_path") or "")), "")
     if not _DRIVE_ROOT.fullmatch(seen):
-        return f"{letter}_Drive"
+        raise SourceUnavailable(f"sem_list shows no FTP drive for {row['eqp_id']}")
     return (letter.lower() if seen[0].islower() else letter) + seen[1:]
 
 
@@ -231,17 +249,17 @@ def unc_folder(run: str, row: Mapping[str, Any]) -> str:
     if not re.match(r"[\\/]{2}[^\\/]", run):
         raise ImageNotFound(f"the run's image path is not a UNC path: {run!r}")
     _server, *inside = _segments(run)
-    share = "".join(inside[0].split()).casefold() if inside else ""
-    if share not in _SHARE_DRIVES:
+    share = _SHARE.fullmatch(inside[0].strip()) if inside else None
+    if share is None:
         raise ImageNotFound(f"no FTP drive is known for the share of {run!r}")
     for part in inside[1:]:
         validate_segment(part, "image folder")
-    return "/" + "/".join([_drive_root(row, _SHARE_DRIVES[share]), *inside[1:]])
+    return "/" + "/".join([_drive_root(row, _SHARE_DRIVES[share[1]]), *inside[1:]])
 
 
 def provision_site_dir(row: Mapping[str, Any], msr: str, sequence: int) -> str:
     """The folder on the data host with the TIFFs of one measured row."""
-    run, sites = _site_folders(row["eqp_ip"], msr)
+    run, sites = site_folders(row["eqp_ip"], msr)
     if sequence not in sites:
         raise ImageNotFound(f"no image folder is recorded for sequence {sequence} of {msr}")
     site = _segments(sites[sequence])
@@ -250,6 +268,17 @@ def provision_site_dir(row: Mapping[str, Any], msr: str, sequence: int) -> str:
     for part in site:
         validate_segment(part, "image folder")
     return "/".join([unc_folder(run, row), *site])
+
+
+def provision_site_tiff(row: Mapping[str, Any], msr: str, site: tuple[str, int, str]) -> str:
+    """The path of a TIFF named by ``parse_site_tiff``, refused if the row's folder
+    is no longer the one the name was made for."""
+    tiff, sequence, tag = site
+    validate_segment(tiff, "name")
+    folder = provision_site_dir(row, msr, sequence)
+    if folder_tag(folder) != tag:
+        raise ImageNotFound(f"sequence {sequence} of {msr} has another image folder now")
+    return f"{folder}/{tiff}"
 
 
 def provision_data_ip(row: Mapping[str, Any]) -> str:

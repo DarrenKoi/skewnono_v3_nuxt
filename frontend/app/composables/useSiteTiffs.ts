@@ -7,9 +7,10 @@ export interface ImageSite {
   path?: string
 }
 
-// One listing per folder for the life of the page: the SEM panel, the viewer and
-// the drawer all ask about the same point, and each answer is a trip to the data
-// host. A failed one is forgotten, so looking again asks again.
+// The last few listings: the SEM panel, the viewer and the drawer all ask about the
+// same point, and each answer is a trip to the data host. A failed or empty one is
+// forgotten, so looking again asks again.
+const KEPT = 20
 const listed = new Map<string, Promise<string[]>>()
 
 /**
@@ -23,7 +24,7 @@ export const useSiteTiffs = (ctx: () => FocusImageCtx, site: () => ImageSite | n
   const key = computed(() => {
     const where = site()
     const { eqp_ip, class_name, msr } = ctx()
-    return where?.path && eqp_ip ? JSON.stringify([eqp_ip, class_name, msr, where.sequence]) : ''
+    return where?.path && eqp_ip ? JSON.stringify([eqp_ip, class_name, msr, where.sequence, where.path]) : ''
   })
 
   // Held with the key it answers, so one point's TIFFs never show under another.
@@ -37,9 +38,11 @@ export const useSiteTiffs = (ctx: () => FocusImageCtx, site: () => ImageSite | n
     if (!wanted) return
     const [eqp_ip, class_name, msr, sequence] = JSON.parse(wanted) as [string, string, string, number]
     const request = listed.get(wanted) ?? listSiteImages(eqp_ip, class_name, msr, sequence)
+    listed.delete(wanted) // re-set below: the Map's order is the order of use
     listed.set(wanted, request)
+    if (listed.size > KEPT) listed.delete(listed.keys().next().value!)
     const found = await request.catch(() => null)
-    if (!found) listed.delete(wanted)
+    if (!found?.length && listed.get(wanted) === request) listed.delete(wanted)
     if (key.value === wanted) answer.value = { key: wanted, names: found }
   }
   watch(key, load, { immediate: true })

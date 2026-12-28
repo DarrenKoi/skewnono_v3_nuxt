@@ -298,11 +298,17 @@ def _data_client(cfg: ImageConfig, row: Mapping[str, Any]) -> FtpClient:
     )
 
 
+_DENIED = (b"denied", b"permission", "거부".encode(), "거부".encode("cp949"))
+
+
 def _says_missing(exc: Exception) -> bool:
-    """A 550. A refusal in the host's own charset arrives as a decode error that
-    still holds the raw reply."""
-    raw = getattr(exc, "object", b"") or str(exc).encode()
-    return isinstance(raw, bytes) and raw.startswith(b"550")
+    """A 550 that is not about access rights. A refusal in the host's own charset
+    arrives as a decode error that still holds the raw reply, or, read as latin-1,
+    as the same bytes one character each."""
+    raw = getattr(exc, "object", None)
+    said = [raw] if isinstance(raw, bytes) else [
+        str(exc).encode(), str(exc).encode("latin-1", "replace")]
+    return said[0].startswith(b"550") and not any(word in s.lower() for s in said for word in _DENIED)
 
 
 def list_site_images(
@@ -325,7 +331,7 @@ def list_site_images(
     ]
     # One site held 271 (office 확인 2026-12-29): 2 before 10.
     tiffs.sort(key=lambda name: [int(t) if t.isdecimal() else t.lower() for t in re.split(r"(\d+)", name)])
-    return [site_tiff_name(name, sequence) for name in tiffs]
+    return [site_tiff_name(name, sequence, folder) for name in tiffs]
 
 
 def _fetch_frame(
@@ -336,8 +342,8 @@ def _fetch_frame(
     if site:
         # The file is the image. Nothing says which page to show if it has several
         # (IMAGELIST is not a page number), so such a file is refused.
-        tiff, sequence = site
-        image_id, paths = 1, [f"{amat.provision_site_dir(row, msr, sequence)}/{tiff}"]
+        tiff, image_id = site[0], 1
+        paths = [amat.provision_site_tiff(row, msr, site)]
     else:
         tiff, image_id = amat.require_frame(name)
         paths = amat.provision_tiff_paths(row, tiff)
@@ -580,7 +586,7 @@ if __name__ == "__main__":
                 in_file = amat.row_image_names(probe_ip, probe_msr)
                 if not in_file and probe_family == "provision":
                     try:
-                        run, sites = amat._site_folders(probe_ip, probe_msr)
+                        run, sites = amat.site_folders(probe_ip, probe_msr)
                     except ImageNotFound:
                         pass  # neither names nor folders; reported below
                     else:

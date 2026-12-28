@@ -130,6 +130,9 @@ export interface GalleryOptions {
    * every image of the run, by position and file name. `parameter` and `unit`
    * then select nothing, and a missing CD is not a failure. */
   imageOnlyRun?: boolean
+  /** The parameter is known not to be a CD (ParameterLabel.is_cd false), so its rows
+   * have no CD value by definition: not a failure either. */
+  notCd?: boolean
   /** Override the |residual| high fence (else the within-wafer 1.5·IQR fence). */
   residualFence?: number
 }
@@ -251,7 +254,7 @@ export const buildReviewQueue = (
     const residual = measured ? residualBySeq.get(r.sequence) ?? null : null
 
     const reasons: GalleryReason[] = []
-    if (!measured && !imageOnlyRun) reasons.push('failure')
+    if (!measured && !imageOnlyRun && !options.notCd) reasons.push('failure')
     // abnormal/watch: ONLY with real verdict provenance (never in Phase-1 mock).
     const verdict = options.verdicts?.[r.sequence]
     if (measured && verdict === 'abnormal') reasons.push('abnormal')
@@ -325,7 +328,7 @@ export const buildReviewQueue = (
     readiness: {
       coordinates: spatial.readiness.coordinates,
       residual: residualReady,
-      reason: residualReady === 'ok' || imageOnlyRun
+      reason: residualReady === 'ok' || imageOnlyRun || options.notCd
         ? null
         : spatial.readiness.coordinates === 'unavailable'
           ? '좌표 정보가 없어 잔차 근거를 계산할 수 없습니다. 실패 site만 근거로 표시됩니다.'

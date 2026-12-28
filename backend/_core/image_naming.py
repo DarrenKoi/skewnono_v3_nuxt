@@ -11,6 +11,7 @@ name.
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 # The stem suffixes HV-SEM tools append when ONE targeting point is shot as
@@ -47,16 +48,24 @@ def parse_frame_name(name: str) -> tuple[str, int] | None:
 
 # A Provision run may instead keep one folder of TIFFs per measured row. The pickle
 # then names the folder, not the files, and equal file names can sit in several
-# folders, so the app's name carries the row: "top.tif@12.webp" is top.tif in the
-# folder of sequence 12. The number is NOT a page.
-_SITE_TIFF = re.compile(r"(?P<tiff>.*\.tiff?)@(?P<sequence>[0-9]+)\.webp", re.IGNORECASE)
+# folders, so the app's name carries the row and a tag of the folder:
+# "top.tif@12-3f9a1c2b.webp" is top.tif in the folder of sequence 12. The number is
+# NOT a page. The tag is there because a run can be loaded again with another folder
+# for the same row: every cache keys on the name, so the old pictures must not
+# answer to the new one.
+_SITE_TIFF = re.compile(
+    r"(?P<tiff>.*\.tiff?)@(?P<sequence>[0-9]+)-(?P<tag>[0-9a-f]{8})\.webp", re.IGNORECASE)
 
 
-def site_tiff_name(tiff: str, sequence: int) -> str:
-    return f"{tiff}@{sequence}.webp"
+def folder_tag(folder: str) -> str:
+    return hashlib.sha1(folder.encode()).hexdigest()[:8]
 
 
-def parse_site_tiff(name: str) -> tuple[str, int] | None:
-    """``(TIFF 파일명, sequence)``, or None when ``name`` is not a site TIFF."""
+def site_tiff_name(tiff: str, sequence: int, folder: str) -> str:
+    return f"{tiff}@{sequence}-{folder_tag(folder)}.webp"
+
+
+def parse_site_tiff(name: str) -> tuple[str, int, str] | None:
+    """``(TIFF 파일명, sequence, folder tag)``, or None when ``name`` is not a site TIFF."""
     match = _SITE_TIFF.fullmatch(name)
-    return (match["tiff"], int(match["sequence"])) if match else None
+    return (match["tiff"], int(match["sequence"]), match["tag"].lower()) if match else None

@@ -922,7 +922,7 @@ with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
           { name: 'eqp_ip', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 eqp_ip' },
           { name: 'class_name', kind: 'query', required: true, note: '측정 이력 row 또는 /api/msr-file 응답의 class_name' },
           { name: 'msr', kind: 'query', required: true, note: 'MSR identifier' },
-          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩. sequence로 얻은 목록의 이름은 "top.tif@12.webp"이고 12는 sequence입니다' },
+          { name: 'name', kind: 'query', required: true, note: '이미지 이름 (최대 256자). Provision은 "wafer.tif#12.webp"(TIFF 파일명#이미지 ID)이며 #은 %23으로 인코딩. sequence로 얻은 목록의 이름은 "top.tif@12-3f9a1c2b.webp" 모양이며 12는 sequence, 뒤는 폴더를 구분하는 값입니다. 목록에서 받은 이름을 그대로 쓰십시오' },
           { name: 'preview', kind: 'query', required: false, note: '1이면 TIFF를 브라우저용 WebP로 변환해 반환. 분석용이면 생략해 원본을 받으십시오' }
         ],
         response: 'image/jpeg | image/tiff | image/webp(Provision)',

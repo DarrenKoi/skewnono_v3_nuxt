@@ -59,6 +59,7 @@ from backend._core.cond_cursor import FRAME, format_cursor_info
 from backend._core.image_naming import HV_SEM_STEM_SUFFIXES, parse_site_tiff, site_tiff_name
 from backend.msr_image import amat
 from backend.msr_image.contracts import FetchedImage, ImageLocator
+from backend.msr_image.errors import ImageNotFound
 
 OnFile = Callable[[str, FetchedImage | None, str | None], None]
 
@@ -114,7 +115,7 @@ def list_site_images(eqp_ip: str, msr: str, sequence: int) -> list[str]:
     seed = _seed(folder)
     count = 271 if seed % 5 == 0 else 1 + seed % 4
     site = folder.rsplit("/", 1)[-1]
-    return [site_tiff_name(f"{site}_{n}.tif", sequence) for n in range(1, count + 1)]
+    return [site_tiff_name(f"{site}_{n}.tif", sequence, folder) for n in range(1, count + 1)]
 
 
 def _svg(locator: ImageLocator) -> bytes:
@@ -174,6 +175,8 @@ def fetch_image(locator: ImageLocator) -> FetchedImage:
     if locator.class_name in amat.FAMILIES:  # neither family has a cond sidecar
         if locator.class_name == "provision":
             site = parse_site_tiff(locator.name)
+            if site and locator.name not in list_site_images(locator.eqp_ip, locator.msr, site[1]):
+                raise ImageNotFound(f"no such TIFF at sequence {site[1]}: {site[0]}")
             caption = site[0] if site else f"ID {amat.require_frame(locator.name)[1]}"
             return FetchedImage(_frame_webp(locator, caption), "image/webp", None)
         return FetchedImage(_svg(locator), "image/svg+xml", None)

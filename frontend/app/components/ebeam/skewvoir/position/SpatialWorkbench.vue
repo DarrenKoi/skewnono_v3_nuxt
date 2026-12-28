@@ -196,7 +196,7 @@
 <script setup lang="ts">
 import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
 import { isMeasuredRow } from '~/utils/msrRows'
-import { analyzeSpatial, spatialScorePoints, type SpatialEvidence } from '~/utils/skewvoirAnalysis/spatial'
+import { analyzeSpatial, siteOnDie, spatialScorePoints, type SpatialEvidence } from '~/utils/skewvoirAnalysis/spatial'
 
 const props = defineProps<{ analysis: SkewvoirAnalysis }>()
 
@@ -246,7 +246,7 @@ const formatValue = (chip: SpatialEvidence): string => {
 // Link map ↔ table ↔ drawer ↔ SEM through focusedSite (chip) + focusedSequence.
 const onFocus = (chip: string) => {
   props.analysis.setFocusedSite(chip)
-  const site = spatial.value.sites.find(s => s.chip === chip)
+  const site = siteOnDie(spatial.value.sites, chip, props.analysis.focusedSequence.value)
   if (site) props.analysis.setFocusedSequence(site.sequence)
   drawerOpen.value = true
 }

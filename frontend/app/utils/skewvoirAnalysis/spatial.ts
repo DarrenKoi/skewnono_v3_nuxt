@@ -504,3 +504,10 @@ export const spatialScorePoints = (
   }
   return out
 }
+
+/** The site a link by die means. Several points can share a die, so the point the
+ *  reader is already on wins; otherwise the first measured one, as a map click does. */
+export const siteOnDie = <T extends { chip: string, sequence: number }>(
+  sites: readonly T[], chip: string, focusedSequence: number | null
+): T | null =>
+  sites.find(s => s.chip === chip && s.sequence === focusedSequence) ?? sites.find(s => s.chip === chip) ?? null

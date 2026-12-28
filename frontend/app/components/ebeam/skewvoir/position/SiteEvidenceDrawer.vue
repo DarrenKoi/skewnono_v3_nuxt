@@ -148,7 +148,7 @@
 
 <script setup lang="ts">
 import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
-import type { SpatialResult } from '~/utils/skewvoirAnalysis/spatial'
+import { siteOnDie, type SpatialResult } from '~/utils/skewvoirAnalysis/spatial'
 import { isTiffName } from '~/utils/imageKind'
 import { isMeasuredRow, rowImageNames } from '~/utils/msrRows'
 
@@ -162,11 +162,11 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const { fetchImageWithCond, imageUrl } = useMsrImageApi()
 
-// The focused site (by chip_number) — first measured site on that die.
+// The focused site: by chip_number, and by sequence where a die has several.
 const site = computed(() => {
   const key = props.analysis.focusedSite.value
   if (!key) return null
-  return props.spatial.sites.find(s => s.chip === key) ?? null
+  return siteOnDie(props.spatial.sites, key, props.analysis.focusedSequence.value)
 })
 
 // SEM micrograph(s) for the focused site's sequence, from the raw row. One on

@@ -17,10 +17,11 @@ export interface ImagePreviewOptions {
 export const isTiffName = (name: string | null | undefined): boolean =>
   typeof name === 'string' && /\.tiff?$/i.test(name)
 
-// A TIFF out of a Provision row's own folder travels as "top.tif@12.webp": served as
-// WebP, and 12 is the row's sequence, NOT a page (backend/_core/image_naming.py).
+// A TIFF out of a Provision row's own folder travels as "top.tif@12-3f9a1c2b.webp":
+// served as WebP, 12 is the row's sequence, NOT a page, and the rest a tag of the
+// folder (backend/_core/image_naming.py).
 export const siteTiffName = (name: string): string | null =>
-  /^(.*\.tiff?)@\d+\.webp$/i.exec(name)?.[1] ?? null
+  /^(.*\.tiff?)@\d+-[0-9a-f]{8}\.webp$/i.exec(name)?.[1] ?? null
 
 // Short label for one of a measurement point's several images. HV-SEM suffixes
 // the shared stem per targeting sub-position (S04_M0004-01MP-U.jpeg → "U",

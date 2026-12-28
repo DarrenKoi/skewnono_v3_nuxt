@@ -80,9 +80,9 @@ test('Provision frames are renderable images labelled by position', () => {
 })
 
 test('a TIFF of a Provision site is known by its file name; a wafer TIFF page is not one', () => {
-  assert.equal(siteTiffName('Site 1@x.TIF@12.webp'), 'Site 1@x.TIF')
-  for (const other of ['w.tif#12.webp', 'w.tif', 'a-U.jpeg']) assert.equal(siteTiffName(other), null)
+  assert.equal(siteTiffName('Site 1@x.TIF@12-3f9a1c2b.webp'), 'Site 1@x.TIF')
+  for (const other of ['w.tif#12.webp', 'w.tif@12.webp', 'w.tif', 'a-U.jpeg']) assert.equal(siteTiffName(other), null)
   // The label is what the remembered pick is stored under, so it must be distinct.
-  assert.deepEqual(imageVariantLabels(['img_1.tif@7.webp', 'img_2.tif@7.webp']), ['img_1.tif', 'img_2.tif'])
-  assert.equal(isTiffName('img_1.tif@7.webp'), false) // served as WebP, no original to download
+  assert.deepEqual(imageVariantLabels(['img_1.tif@7-3f9a1c2b.webp', 'img_2.tif@7-3f9a1c2b.webp']), ['img_1.tif', 'img_2.tif'])
+  assert.equal(isTiffName('img_1.tif@7-3f9a1c2b.webp'), false) // served as WebP, no original to download
 })

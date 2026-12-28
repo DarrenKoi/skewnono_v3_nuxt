@@ -94,7 +94,7 @@
         v-else
         class="flex h-72 items-center justify-center sk-body"
       >
-        {{ queue.entries.length ? '필터에 해당하는 항목이 없습니다.' : imageOnlyRun ? '이 실행에 기록된 이미지가 없습니다.' : `${analysis.activeParamLabel.value} 근거 항목이 없습니다.` }}
+        {{ queue.entries.length ? '필터에 해당하는 항목이 없습니다.' : imageOnlyRun ? '이 실행에 기록된 이미지가 없습니다.' : `${shownParamLabel} 근거 항목이 없습니다.` }}
       </div>
     </div>
 
@@ -179,6 +179,7 @@ import { paramImageRows, rowImageNames } from '~/utils/msrRows'
 import { buildReviewQueue, resolveEvidenceOnly, reviewImage, type ReviewEntry } from '~/utils/skewvoirAnalysis/gallery'
 import type { ImagePreviewOptions } from '~/utils/imageKind'
 import { GALLERY_CELL_MIN, GALLERY_CELL_MAX, type GalleryLayout } from '~/composables/useSkewvoirGalleryLayout'
+import { isNamedParam, paramLabel } from '~/utils/skewvoirAnalysis/paramOrder'
 import { buildChipLattice } from '~/utils/skewvoirAnalysis/chipLattice'
 
 const props = defineProps<{ analysis: SkewvoirAnalysis }>()
@@ -216,13 +217,25 @@ const entryImageUrl = (entry: ReviewEntry, opts?: ImagePreviewOptions): string |
 const imageOnlyRun = computed(() => props.analysis.imageOnlyRun.value)
 const usesQueue = computed(() => props.analysis.scope.value === 'single' || imageOnlyRun.value)
 
+// A Provision run can hold no CD at all (no Dimension column, or -999 throughout). It
+// then has no parameter to choose, but its images are still there to be looked at.
+const shownParam = computed(() => {
+  if (props.analysis.availableParams.value.some(isNamedParam)) return props.analysis.activeParam.value
+  return props.analysis.siteRows.value.find(r => isNamedParam(r.parameter))?.parameter ?? props.analysis.activeParam.value
+})
+const shownLabel = computed(() => props.analysis.paramLabels.value[shownParam.value])
+const notCd = computed(() => shownLabel.value?.is_cd === false)
+const shownParamLabel = computed(() => shownParam.value === props.analysis.activeParam.value
+  ? props.analysis.activeParamLabel.value
+  : paramLabel(shownParam.value, shownLabel.value))
+
 // ── SINGLE scope: the review queue ───────────────────────────────────────────
 const queue = computed(() =>
   buildReviewQueue(
     props.analysis.siteRows.value,
-    props.analysis.activeParam.value,
+    shownParam.value,
     props.analysis.waferGeo.value,
-    { unit: props.analysis.activeUnit.value, imageOnlyRun: imageOnlyRun.value }
+    { unit: props.analysis.activeUnit.value, imageOnlyRun: imageOnlyRun.value, notCd: notCd.value }
   )
 )
 
@@ -308,7 +321,7 @@ const frameMeta = computed(() => {
   }
   if (props.analysis.scope.value === 'single') {
     const c = queue.value.counts
-    return `${c.total} sites · 근거 ${c.evidenceBacked} · MP: ${props.analysis.activeParamLabel.value}`
+    return `${c.total} sites · 근거 ${c.evidenceBacked} · MP: ${shownParamLabel.value}${notCd.value ? ' · CD 아님' : ''}`
   }
   return `${images.value.length} sites · MP: ${props.analysis.activeParamLabel.value}`
 })
@@ -333,11 +346,10 @@ const focusSite = (entry: ReviewEntry) => {
 // a DIFFERENT view, and the viewer covers the whole screen. Setting the state
 // alone therefore looked like a button that did nothing: hand the reader over
 // to the view that renders it, and get the modal out of the way first.
-const onMoveToSite = (chip: string) => {
-  const entry = filteredEntries.value.find(e => e.chip === chip)
-  if (entry) props.analysis.setFocusedSequence(entry.sequence)
+const onMoveToSite = (entry: ReviewEntry) => {
+  props.analysis.setFocusedSequence(entry.sequence)
   viewerOpen.value = false
-  props.analysis.openSiteInView(chip, 'position-stack')
+  props.analysis.openSiteInView(entry.chip, 'position-stack')
 }
 
 // ── SET scope: existing filename grid ────────────────────────────────────────

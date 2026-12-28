@@ -184,7 +184,7 @@
           v-if="!imageOnlyRun"
           type="button"
           class="inline-flex items-center justify-center gap-1.5 rounded-(--sk-r-nav) border border-(--sk-accent)/40 bg-(--sk-accent)/10 px-3 py-1.5 font-mono text-xs font-medium text-(--sk-brand-ink) transition-colors hover:bg-(--sk-accent)/20"
-          @click="emit('moveToSite', entry.chip)"
+          @click="emit('moveToSite', entry)"
         >
           <UIcon
             name="i-lucide-crosshair"
@@ -223,7 +223,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'close': []
   'update:index': [value: number]
-  'moveToSite': [chip: string]
+  'moveToSite': [entry: ReviewEntry]
 }>()
 
 const { fetchImageWithCond, imageUrl } = useMsrImageApi()
@@ -367,7 +367,7 @@ const meta = computed(() => {
     { k: 'sequence', v: String(e.sequence) },
     ...(props.imageOnlyRun
       ? [{ k: 'stage (nm)', v: e.stage || '—' }, { k: '파일', v: activeName.value ?? '—' }]
-      : [{ k: e.parameter, v: e.value != null ? `${e.value.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` : '실패' }])
+      : [{ k: e.parameter, v: e.value != null ? `${e.value.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` : e.reasons.includes('failure') ? '실패' : '—' }])
   ]
   if (e.residual != null) items.push({ k: '국소 잔차', v: `${e.residual >= 0 ? '+' : ''}${e.residual.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` })
   items.push({ k: '배율', v: e.mag ? `${e.mag.toLocaleString()}x` : '—' })

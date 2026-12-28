@@ -48,3 +48,10 @@ Range: `git diff main...work/provision-site` (this worktree). Python: `.venv/bin
 For each finding: severity (blocker / should / nit), `file:line`, the concrete input that fails and
 what happens, and a suggested fix. Run code to confirm where you can. Say explicitly which of the
 four requests you checked and found correct. No praise, no summary of the diff.
+
+# Second pass
+
+The author answered under your findings in `codex-review.md`; the fixes are the last commit of
+the branch (`git show HEAD`). Check each answer against the code, look for anything the fixes broke,
+and append `# 2차 확인` to `codex-review.md`: resolved / open per finding, plus new findings in the
+same format. Still READ-ONLY for every source file.

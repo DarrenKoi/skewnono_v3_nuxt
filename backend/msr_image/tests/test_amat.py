@@ -11,7 +11,7 @@ import pytest
 from flask import Flask
 from PIL import Image
 
-from backend._core.image_naming import frame_name, parse_frame_name, parse_site_tiff, site_tiff_name
+from backend._core.image_naming import folder_tag, frame_name, parse_frame_name, parse_site_tiff, site_tiff_name
 from backend.meas_hist.providers import mock as meas_mock
 from backend.msr_file.providers import mock as msr_mock
 from backend.msr_image import amat, ftp_accounts
@@ -42,7 +42,7 @@ def roster():
     ftp_accounts._ROSTER.update(rows=[VERITY, PROVISION, HITACHI], at=time.monotonic())
     office._verity_dir.cache_clear()
     office._frame_index.cache_clear()
-    amat._site_folders.cache_clear()
+    amat._read_site_folders.cache_clear()
     yield
     ftp_accounts._ROSTER.clear()
 
@@ -117,9 +117,11 @@ def test_provision_tiff_places():
 
 
 def test_site_tiff_names_round_trip_and_are_not_pages():
-    name = site_tiff_name("top#2 a@b.TIF", 12)
-    assert parse_site_tiff(name) == ("top#2 a@b.TIF", 12) and parse_frame_name(name) is None
-    for other in ("w.tif#12.webp", "w.tif@.webp", "w.tif@x.webp", "w.tif", "w.jpeg@1.webp"):
+    name = site_tiff_name("top#2 a@b.TIF", 12, "/R_Drive/a")
+    assert parse_site_tiff(name) == ("top#2 a@b.TIF", 12, folder_tag("/R_Drive/a"))
+    assert parse_frame_name(name) is None
+    assert name != site_tiff_name("top#2 a@b.TIF", 12, "/R_Drive/b"), "another folder, another image"
+    for other in ("w.tif#12.webp", "w.tif@12.webp", "w.tif@x-00000000.webp", "w.tif", "w.jpeg@1-00000000.webp"):
         assert parse_site_tiff(other) is None, other
 
 
@@ -132,18 +134,24 @@ def test_the_share_of_the_run_picks_the_drive_and_the_tool_its_spelling(share, d
     assert amat.unc_folder(run, PROVISION) == f"/{drive}_Drive/{inside}"
     lower = {**PROVISION, "spreadsheet_path": "/p_drive"}
     assert amat.unc_folder(run, lower) == f"/{drive.lower()}_drive/{inside}"
-    assert amat.unc_folder(run, {**PROVISION, "spreadsheet_path": ""}) == f"/{drive}_Drive/{inside}"
     assert amat.unc_folder(run.replace("\\", "/") + "/", PROVISION) == f"/{drive}_Drive/{inside}"
 
 
 @pytest.mark.parametrize("run, error", [
     (r"\\srv\data5\WaferResults", ImageNotFound), (r"\\srv\I_Drive\WaferResults", ImageNotFound),
+    (r"\\srv\d a t a 3\Images", ImageNotFound), (r"\\srv\data31\Images", ImageNotFound),
     (r"\\srv", ImageNotFound), (r"R:\WaferResults\Images", ImageNotFound), ("/R_Drive/Images", ImageNotFound),
     (r"\\srv\data3\..\secret", InvalidLocator),
 ])
 def test_a_path_the_rule_does_not_cover_is_refused_not_guessed(run, error):
     with pytest.raises(error):
         amat.unc_folder(run, PROVISION)
+
+
+@pytest.mark.parametrize("shown", ["", "/export/Spreadsheet"])
+def test_a_drive_the_roster_does_not_spell_is_not_made_up(shown):
+    with pytest.raises(SourceUnavailable):
+        amat.unc_folder(r"\\srv\data3\Images", {**PROVISION, "spreadsheet_path": shown})
 
 
 def test_only_amat_tools_escape_the_class_name_check(monkeypatch):
@@ -496,6 +504,12 @@ def test_only_a_missing_file_moves_on_to_the_second_folder(provision, monkeypatc
             office.fetch_image(locator, _config=provision.cfg)
 
 
+def test_a_denied_read_does_not_move_on_to_a_namesake(provision):
+    provision.error = error_perm("550 Access is denied.")
+    with pytest.raises(SourceUnavailable):
+        office.fetch_image(ImageLocator("10.0.0.8", "provision", "M1", "w.tif#1.webp"), _config=provision.cfg)
+
+
 def test_provision_job_reports_every_name_once(provision):
     def run():
         seen = []
@@ -528,7 +542,7 @@ def sites(provision, monkeypatch):
         f"{run}/Site1/stack.TIFF": _wafer([30, 60]), f"{run}/Site1/run.csv": b"x",
     }
     provision.listed, provision.reads = [], []
-    payload = {
+    provision.payload = payload = {
         "eqp_ip": "10.0.0.8",
         "exe_detail_info": {"provision_results_image_path": r"\\10.1.2.3\data3\WaferResults\RUN1\Images"},
         "rows": [
@@ -559,35 +573,65 @@ def sites(provision, monkeypatch):
     return provision
 
 
+RUN1 = "/R_Drive/WaferResults/RUN1/Images"
+
+
+def _site_name(tiff, sequence, folder):
+    return site_tiff_name(tiff, sequence, f"{RUN1}/{folder}")
+
+
+def _site_level(sites, name):
+    locator = ImageLocator("10.0.0.8", "provision", "M1", name)
+    return _level(office.fetch_image(locator, _config=sites.cfg).data)
+
+
 def test_a_site_lists_the_tiffs_of_its_own_folder(sites):
     listed = office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
-    assert listed == ["stack.TIFF@1.webp", "top.tif@1.webp"]
-    assert office.list_site_images("10.0.0.8", "M1", 2, _config=sites.cfg) == ["top.tif@2.webp"]
-    assert sites.listed == ["/R_Drive/WaferResults/RUN1/Images/Site1", "/R_Drive/WaferResults/RUN1/Images/Site2"]
+    assert listed == [_site_name("stack.TIFF", 1, "Site1"), _site_name("top.tif", 1, "Site1")]
+    assert office.list_site_images("10.0.0.8", "M1", 2, _config=sites.cfg) == [_site_name("top.tif", 2, "Site2")]
+    assert sites.listed == [f"{RUN1}/Site1", f"{RUN1}/Site2"]
     assert {(c["host"], c["user"]) for c in sites.clients} == {("10.9.9.9", "puser")}
     assert sites.reads == ["M1"], "the measurement file is read once, not per site"
 
 
 def test_the_tiffs_of_a_big_site_are_listed_in_counting_order(sites):
-    folder = "/R_Drive/WaferResults/RUN1/Images/Site2"
-    sites.files = {f"{folder}/img_{n}.tif": b"" for n in range(271, 0, -1)}
+    sites.files = {f"{RUN1}/Site2/img_{n}.tif": b"" for n in range(271, 0, -1)}
     listed = office.list_site_images("10.0.0.8", "M1", 2, _config=sites.cfg)
-    assert listed == [f"img_{n}.tif@2.webp" for n in range(1, 272)]
+    assert [parse_site_tiff(n)[0] for n in listed] == [f"img_{n}.tif" for n in range(1, 272)]
 
 
 def test_a_site_tiff_is_read_from_its_own_folder(sites):
-    def level(name):
-        locator = ImageLocator("10.0.0.8", "provision", "M1", name)
-        return _level(office.fetch_image(locator, _config=sites.cfg).data)
-
-    assert abs(level("top.tif@1.webp") - 10) <= 2 and abs(level("top.tif@2.webp") - 200) <= 2
+    assert abs(_site_level(sites, _site_name("top.tif", 1, "Site1")) - 10) <= 2
+    assert abs(_site_level(sites, _site_name("top.tif", 2, "Site2")) - 200) <= 2
+    one, stack = _site_name("top.tif", 1, "Site1"), _site_name("stack.TIFF", 1, "Site1")
     seen = {}
     office.download_all(
-        "10.0.0.8", "provision", "M1", ["top.tif@1.webp", "stack.TIFF@1.webp"],
+        "10.0.0.8", "provision", "M1", [one, stack],
         lambda name, fetched, error: seen.update({name: error}), _config=sites.cfg)
-    assert seen["top.tif@1.webp"] is None
+    assert seen[one] is None
     # Two pages, and no number we hold says which one is meant.
-    assert "several pages" in seen["stack.TIFF@1.webp"]
+    assert "several pages" in seen[stack]
+
+
+def test_a_run_loaded_again_with_another_folder_never_shows_the_old_picture(sites, monkeypatch):
+    [_, old] = office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
+    assert abs(_site_level(sites, old) - 10) <= 2
+    sites.payload["rows"][0]["image_site_path"] = "Site2"
+    now = time.monotonic() + amat._KEEP_SECONDS
+    monkeypatch.setattr(amat, "time", SimpleNamespace(monotonic=lambda: now))
+    [new] = office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
+    assert new != old, "the name is the key of every cache, in the app and in the browser"
+    assert abs(_site_level(sites, new) - 200) <= 2
+    with pytest.raises(ImageNotFound):
+        _site_level(sites, old)
+
+
+def test_one_number_with_two_folders_has_no_folder(sites):
+    sites.payload["rows"].append({"sequence": 1, "mp_image_names": [], "image_site_path": "Site2"})
+    sites.payload["rows"].append({"sequence": 2, "mp_image_names": [], "image_site_path": "\\Site2\\"})
+    with pytest.raises(ImageNotFound):
+        office.list_site_images("10.0.0.8", "M1", 1, _config=sites.cfg)
+    assert office.list_site_images("10.0.0.8", "M1", 2, _config=sites.cfg)
 
 
 @pytest.mark.parametrize("sequence, error", [(3, ImageNotFound), (4, ImageNotFound), (5, InvalidLocator), (99, ImageNotFound)])
@@ -601,6 +645,9 @@ def test_a_data_host_that_does_not_answer_is_not_an_empty_site(sites):
     for trouble, error in (
         (OSError("down"), SourceUnavailable), (office.TransferTimeout("slow"), SourceUnavailable),
         (error_perm("530 login"), SourceUnavailable), (korean, ImageNotFound),
+        (error_perm("550 Permission denied"), SourceUnavailable),
+        (UnicodeDecodeError("utf-8", "550 액세스 거부".encode("cp949"), 4, 5, "invalid"), SourceUnavailable),
+        (error_perm("550 액세스 거부".encode("cp949").decode("latin-1")), SourceUnavailable),
     ):
         sites.error = trouble
         with pytest.raises(error):
@@ -696,6 +743,8 @@ def test_a_site_of_a_provision_run_lists_and_serves_its_tiffs(client):
     assert names and all(parse_site_tiff(n)[1] == site["sequence"] for n in names)
     r = client.get("/api/msr-image", query_string={**query, "name": names[0], "preview": 1})
     assert (r.status_code, r.mimetype) == (200, "image/webp")
+    for wrong in (f"absent.tif@{site['sequence']}-00000000.webp", names[0].replace(f"@{site['sequence']}-", "@999999-")):
+        assert client.get("/api/msr-image", query_string={**query, "name": wrong}).status_code == 404
     assert get(sequence="x").status_code == 400 and get(sequence=10**9).status_code == 404
     verity = meas_mock.search_meas_hist(tool_type="veritysem", limit=1)["rows"][0]
     other = {"eqp_ip": verity["eqp_ip"], "class_name": verity["class_name"], "msr": verity["msr"], "sequence": 1}

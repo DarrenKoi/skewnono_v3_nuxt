@@ -53,9 +53,10 @@
 
     <p
       v-if="notCd.length"
-      class="sk-meta"
+      class="line-clamp-2 sk-meta"
+      :title="notCd.join('\n')"
     >
-      CD가 아니어서 집계에서 제외: {{ notCd.join(', ') }}
+      CD가 아니어서 집계에서 제외 {{ notCd.length }}개: {{ notCd.join(', ') }}
     </p>
 
     <!-- Body — collapsed by default. A recipe can carry hundreds of parameters,

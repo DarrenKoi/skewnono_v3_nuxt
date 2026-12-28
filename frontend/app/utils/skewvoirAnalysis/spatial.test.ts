@@ -3,7 +3,7 @@
 // Run: cd frontend && node --test app/utils/skewvoirAnalysis/spatial.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeSpatial, radialSamples, spatialScorePoints } from './spatial.ts'
+import { analyzeSpatial, radialSamples, siteOnDie, spatialScorePoints } from './spatial.ts'
 import { parseWaferGeometry } from '../waferGeometry.ts'
 import type { MsrFileRow, ExeDetailInfo } from '~/composables/useMsrFileApi'
 
@@ -227,4 +227,12 @@ test('radialSamples: one sample per measured, placeable site of the parameter â€
     { sequence: 1, radius: 50, value: 101, x: 30, y: 40, sector: 'N' },
     { sequence: 2, radius: 20, value: 102, x: -20, y: 0, sector: 'W' }
   ])
+})
+
+test('a link to a die keeps the point the reader is on, and never leaves the die', () => {
+  const sites = [{ chip: '1,1', sequence: 11 }, { chip: '1,1', sequence: 12 }, { chip: '2,1', sequence: 13 }]
+  assert.equal(siteOnDie(sites, '1,1', 12)?.sequence, 12)
+  assert.equal(siteOnDie(sites, '1,1', null)?.sequence, 11)
+  assert.equal(siteOnDie(sites, '1,1', 13)?.sequence, 11)
+  assert.equal(siteOnDie(sites, '9,9', 12), null)
 })

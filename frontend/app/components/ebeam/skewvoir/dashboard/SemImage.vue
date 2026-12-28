@@ -348,11 +348,10 @@ const openViewer = (variant: number) => {
   viewerOpen.value = true
 }
 
-const onMoveToSite = (chip: string) => {
-  const entry = entries.value.find(e => e.chip === chip)
-  if (entry) props.analysis.setFocusedSequence(entry.sequence)
+const onMoveToSite = (entry: ReviewEntry) => {
+  props.analysis.setFocusedSequence(entry.sequence)
   viewerOpen.value = false
-  props.analysis.openSiteInView(chip, 'position-stack')
+  props.analysis.openSiteInView(entry.chip, 'position-stack')
 }
 
 // A failed load is per-image: switching to another image retries cleanly.

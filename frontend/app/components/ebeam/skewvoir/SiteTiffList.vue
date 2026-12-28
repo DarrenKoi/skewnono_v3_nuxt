@@ -6,6 +6,7 @@
     <!-- A list that scrolls, not chips: one site can hold 271 files (office 확인
          2026-12-29), and only their names tell them apart. -->
     <div
+      ref="list"
       class="min-h-0 overflow-y-auto rounded-(--sk-r-sidebar) border border-(--sk-border)"
       role="group"
       aria-label="사이트 TIFF 선택"
@@ -33,8 +34,21 @@
 // chosen one is fetched.
 import { siteTiffName } from '~/utils/imageKind'
 
-defineProps<{ names: string[] }>()
+const props = defineProps<{ names: string[] }>()
 
 /** Index into `names`; the host binds the remembered-variant computed. */
 const index = defineModel<number>({ required: true })
+
+// The remembered pick can be the 200th file of the next point too. Moves this list
+// only (scrollIntoView would move the page), and not when the pick is in sight.
+const list = ref<HTMLElement | null>(null)
+watch([() => props.names, index], () => {
+  const box = list.value
+  const item = box?.children[index.value] as HTMLElement | undefined
+  if (!box || !item) return
+  const top = item.offsetTop - box.offsetTop
+  if (top < box.scrollTop || top + item.offsetHeight > box.scrollTop + box.clientHeight) {
+    box.scrollTop = top - (box.clientHeight - item.offsetHeight) / 2
+  }
+}, { immediate: true, flush: 'post' })
 </script>

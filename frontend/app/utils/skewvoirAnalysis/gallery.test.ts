@@ -255,3 +255,10 @@ test('a point whose images are in a folder counts as having images', () => {
   assert.deepEqual([inFolder!.sitePath, inFolder!.images, inFolder!.hasImage], ['Site0001', [], true])
   assert.deepEqual([none!.sitePath, none!.hasImage], ['', false])
 })
+
+test('a column that is not a CD lists its images without calling them failures', () => {
+  const rows = [row({ sequence: 1, cd_value: null, mp_image_name_01: '', image_site_path: 'Site0001' })]
+  assert.deepEqual(buildReviewQueue(rows, 'CD_TOP', geo()).entries[0]!.reasons, ['failure'])
+  const queue = buildReviewQueue(rows, 'CD_TOP', geo(), { notCd: true })
+  assert.deepEqual([queue.entries[0]!.reasons, queue.counts.failure, queue.readiness.reason], [['sequence'], 0, null])
+})
