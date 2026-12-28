@@ -14,6 +14,12 @@
   (`("wafer.tif", 12)` → `wafer.tif#12.webp`). 그 column 이 없는 예전 pickle 은 이미지가 0장이며
   다시 적재해야 합니다. 나머지는 `msr_image/MIGRATION.md` 의 AMAT 절에 있습니다.
 
+- VeritySEM 이미지 전용 실행 (2026-12-28): 부모 문서의 `verity_image_only` 를 `image_only` 로
+  내보냅니다. `true` 면 모든 `cd_value` 가 `None` 이고 `parameters` 가 비어, 이 응답을 쓰는 어느
+  화면이나 API 도 CD 로 셀 수 없습니다. 좌표와 이미지 이름은 그대로 있습니다. 필드가 없는 예전
+  문서는 `None`(미확정)이며 CD 를 그대로 보냅니다. 판정은 office 스케줄러가 하고 여기서는 추측하지
+  않습니다.
+
 ## Rules
 
 - FIRST copy the tracked skeleton, then work only in the copy:
@@ -42,6 +48,7 @@
       msr: str
       class_name: str
       eqp_ip: str
+      image_only: bool | None
       total_images: int
       sequence_count: int
       health: float

@@ -358,3 +358,18 @@ def test_mock_fdc_keys_are_spelled_as_the_pickle_schema_spells_them():
     documented = set(re.findall(r'"([A-Za-z0-9_]+)"', doc.read_text(encoding="utf-8")))
     unknown = [k for k in (*DYNAMIC_FDC_SPECS, *FIXED_FDC_SPECS) if k not in documented]
     assert unknown == []
+
+
+def test_home_has_a_veritysem_run_of_each_image_only_state():
+    """true / false / field absent all have to be openable at home."""
+    seen = {}
+    for row in meas_hist_mock.search_meas_hist(tool_type="veritysem", limit=200)["rows"]:
+        payload = mock.get_msr_file(row["msr"])
+        seen.setdefault(payload["image_only"], payload)
+    assert set(seen) == {True, False, None}
+    only = seen.pop(True)
+    assert only["parameters"] == [] and all(r["cd_value"] is None for r in only["rows"])
+    assert any(r["mp_image_names"] and r["chip_number"] for r in only["rows"])
+    for payload in seen.values():
+        assert payload["parameters"] and any(r["mp_image_names"] for r in payload["rows"])
+    assert mock.get_msr_file(_REAL_MSR)["image_only"] is None

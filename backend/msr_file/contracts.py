@@ -144,6 +144,12 @@ class MsrFileResponse(TypedDict):
     # landing list the frontend caches). Empty string when the MSR has no parent
     # row — an unknown tool must read as unknown, never as a fabricated address.
     eqp_ip: str
+    # VeritySEM: the run took images and measured no CD (parent document's
+    # ``verity_image_only``, decided by the office scheduler). True means every
+    # ``cd_value`` is None and ``parameters`` is empty, so no consumer can count
+    # it; positions and image names stay. None = the document does not say, and
+    # the CD values are served as always.
+    image_only: bool | None
     total_images: int
     sequence_count: int
     health: float

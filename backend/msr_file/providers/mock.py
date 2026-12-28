@@ -103,6 +103,14 @@ pages of one wafer TIFF: the office pickle carries them in
 office pickle written before that column has only bare IDs and shows no image;
 home always has the column. See ``_with_amat_images``.
 
+IMAGE-ONLY RUNS (user-confirmed 2026-12-28). A VeritySEM parent document may
+carry ``verity_image_only``, written by the office scheduler. true: the run only
+took images, so every ``cd_value`` is None and ``parameters`` is empty. false:
+an ordinary CD run. Absent (only newly collected documents have the field):
+undetermined, served as an ordinary run. All three exist here, fixed per recipe in
+``_IMAGE_ONLY`` so they can be searched for; which real recipes are image-only,
+and whether their rows name a parameter, is OFFICE-VERIFY.
+
 ROW COUNT (2026-12-28). One Provision wafer can hold more than ~120,000 rows for
 a SINGLE parameter -- a lower bound read back from the "Maximum call stack size
 exceeded" the office page threw; the real count is OFFICE-VERIFY. The mock stays
@@ -257,6 +265,7 @@ class MsrFileResponse(TypedDict):
     # third leg of the (eqp_ip, class_name, msr) address msr_image is fetched
     # by. "" when the MSR has no parent row. Mirrors contracts.MsrFileResponse.
     eqp_ip: str
+    image_only: bool | None  # True: no CD in the whole response. See contracts.
     total_images: int
     sequence_count: int
     health: float
@@ -864,6 +873,11 @@ def _row_image_names(msr: str, sequence: int, parameter: str, rng: random.Random
     return names
 
 
+# The parent document's verity_image_only, by recipe. Recipes not named here stand
+# for documents without the field. Fabricated: the real flag is set per run.
+_IMAGE_ONLY = {"MON/S2/DAILY": True, "FI/S2/POM/COMMON": False}
+
+
 def _with_amat_images(rows: list[MsrFileRow], parent: MeasHistRow | None) -> list[MsrFileRow]:
     """Rename the images the way an AMAT tool does; everything else is kept.
 
@@ -1206,6 +1220,11 @@ def get_msr_file(
     rows = _with_amat_images(
         _build_rows(msr, class_name, total_images, health, program_key, eqp_id), parent
     )
+    verity = parent is not None and parent["tool_type"] == "veritysem"
+    image_only = _IMAGE_ONLY.get(program_key) if verity else None
+    if image_only:
+        for row in rows:
+            row["cd_value"] = None
 
     # One row is one measurement and each carries its own sequence, so this set
     # is simply every row — the office invariant len(rows) == len(dynamic_fdc)
@@ -1219,6 +1238,7 @@ def get_msr_file(
         # Straight off the parent row (docs/datatables/hitachi/meas_hist.txt: eqp_ip).
         # A synthesized MSR has no parent, so no tool — "" is the honest answer.
         eqp_ip=parent["eqp_ip"] if parent else "",
+        image_only=image_only,
         total_images=total_images,
         sequence_count=rows[-1]["sequence"] if rows else 0,
         health=health,

@@ -36,6 +36,16 @@ minio_pkl -> string: amat_sem/{veritysem,provision}/dict_pkl/YYYY/MM/DD/<msr>.pk
 minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<원본 파일명>
                (폴더 단위면 <msr>.zip)
 
+verity_report_dir -> string: VeritySEM 전용. KLA 를 읽은 Reports 폴더. 이미지는 이 폴더의 형제인 Images 에
+               있습니다(user-confirmed 2026-12-28). output_path 부터 적는지, 그 아래만 적는지는
+               OFFICE-VERIFY 이며 앱은 둘 다 받습니다.
+verity_image_only -> boolean: VeritySEM 전용. true 면 이미지만 찍고 CD 를 재지 않은 실행입니다. 판정은
+               office 의 스케줄러가 합니다(user-confirmed 2026-12-28). 앱은 값을 추측하지 않습니다.
+               true 는 CD 통계와 차트에서 빼고 이미지만 보입니다. false 는 일반 실행입니다.
+위 두 필드는 새로 수집되는 문서에만 들어갑니다(user-confirmed 2026-12-28). 예전 문서에는 필드가 없습니다.
+없으면 verity_report_dir 은 class_name 으로 찾는 기존 경로를 쓰고, verity_image_only 는 미확정으로 두어 CD 를
+그대로 보입니다.
+
 문서에 없는 것 (조회 시 파생): id(= msr), tool_type(검색한 index 이름), vendor_nm(eqp_model_cd 접두사
 → AMAT), lot_cd(ebeam_tas_lot_hist bridge).
 
@@ -43,6 +53,10 @@ minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<�
 - VeritySEM: tool IP. 장비 3대에서 실제 JPEG 확인.
       KLA    <output_path>/<class_name>/Reports/20261102_093339_..._1.KLA
       이미지 <output_path>/<class_name>/Images/20261102_093339_..._12_1/<KLA 에 적힌 JPEG 파일명>
+  어느 Images 폴더인지는 verity_report_dir 로 정합니다. 필드가 없는 예전 문서는 class_name 경로를 먼저
+  보고, 거기에 실행 폴더가 없으면 원본 KLA(minio_msr) 헤더의 PROCESS_DEVICE 와 LAYER 를
+  <output_path>/<PROCESS_DEVICE>/<LAYER>/Images 로 이어 찾습니다(user-confirmed 2026-12-28).
+  헤더 값의 표기(예: PROCESS_DEVICE "DI/S2")는 OFFICE-VERIFY 입니다. 값을 고치지 않고 그대로 씁니다.
   recipe_id 가 DI/S2/CWE/JOB_A 면 class_name 은 DI/S2/CWE 이고 JOB_A 는 경로에 없습니다.
   이미지 폴더 이름은 KLA 파일명과 앞의 YYYYMMDD_HHMMSS_ 만 같습니다. Images/ 바로 아래에서 그
   접두사가 같은 폴더를 찾습니다(확인한 범위에서 전부 1개, 중복 0). 접두사는 원본 KLA 파일명(

@@ -130,7 +130,14 @@
         </button>
         <span class="shrink-0 sk-meta">seq {{ entry.sequence }}</span>
       </div>
-      <div class="flex items-center justify-between gap-1 sk-meta">
+      <span
+        v-if="imageOnlyRun"
+        class="break-all font-mono sk-meta"
+      >{{ primary }}</span>
+      <div
+        v-else
+        class="flex items-center justify-between gap-1 sk-meta"
+      >
         <span class="tabular-nums">
           {{ entry.value != null ? entry.value.toFixed(2) : '—' }}<span
             v-if="entry.unit"
@@ -158,6 +165,8 @@ const props = defineProps<{
   // tile offers this instead of leaving a corrupt TIFF unreachable.
   originalSrc?: string | null
   focused?: boolean
+  /** No CD to caption the image with: its file name stands there instead. */
+  imageOnlyRun?: boolean
 }>()
 const emit = defineEmits<{ open: [], focus: [] }>()
 

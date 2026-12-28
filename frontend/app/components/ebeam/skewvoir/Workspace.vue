@@ -42,26 +42,26 @@
 
           <template v-else>
             <EbeamSkewvoirViewsDashboard
-              v-if="ws.activeKind.value === 'dashboard'"
+              v-if="analysis.shownKind.value === 'dashboard'"
               :analysis="analysis"
             />
             <EbeamSkewvoirViewsPositionStack
-              v-else-if="ws.activeKind.value === 'position-stack'"
+              v-else-if="analysis.shownKind.value === 'position-stack'"
               :analysis="analysis"
             />
             <EbeamSkewvoirViewsFdc
-              v-else-if="ws.activeKind.value === 'fdc'"
+              v-else-if="analysis.shownKind.value === 'fdc'"
               :analysis="analysis"
             />
             <!-- The only view handed `ws`: its axis mode and baseline are
                  URL-carried workspace state, not analysis output. -->
             <EbeamSkewvoirViewsTimeSeries
-              v-else-if="ws.activeKind.value === 'time-series'"
+              v-else-if="analysis.shownKind.value === 'time-series'"
               :analysis="analysis"
               :ws="ws"
             />
             <EbeamSkewvoirViewsCorrelation
-              v-else-if="ws.activeKind.value === 'correlation'"
+              v-else-if="analysis.shownKind.value === 'correlation'"
               :analysis="analysis"
             />
             <EbeamSkewvoirViewsGallery

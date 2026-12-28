@@ -27,18 +27,20 @@ export const measuredRows = (rows: MsrFileRow[]): MeasuredMsrRow[] => rows.filte
 // sharing the derivation is what keeps "what we warm" and "what we show"
 // identical. Consumers expand each row to its FILES via rowImageNames below
 // (an HV-SEM row carries several).
-export const paramImageRows = (rows: MsrFileRow[], parameter: string): MeasuredMsrRow[] => {
+export const paramImageRows = (rows: MsrFileRow[], parameter: string): MeasuredMsrRow[] =>
+  distinctImageRows(measuredRows(rows).filter(row => row.parameter === parameter))
+
+// The first row per distinct image, in row order. On its own this is what an
+// image-only run shows: it has no CD, so neither a parameter nor a measured
+// value may decide which of its images are listed.
+export const distinctImageRows = <T extends MsrFileRow>(rows: T[]): T[] => {
   const seen = new Set<string>()
-  const out: MeasuredMsrRow[] = []
-  for (const row of rows) {
-    if (row.parameter !== parameter || !isMeasuredRow(row)) continue
+  return rows.filter((row) => {
     const name = row.mp_image_name_01
-    if (name && !seen.has(name)) {
-      seen.add(name)
-      out.push(row)
-    }
-  }
-  return out
+    if (!name || seen.has(name)) return false
+    seen.add(name)
+    return true
+  })
 }
 
 // The image files of ONE row, in pickle column order. `mp_image_names` is the

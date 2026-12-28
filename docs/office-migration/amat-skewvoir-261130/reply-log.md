@@ -6,6 +6,7 @@ Office agent 의 회신을 원문 그대로 남기고, 읽은 방법과 반영�
 | --- | --- | --- | --- |
 | 1 | 2026-12-07 | 03 (적재기 출력 규격), 04 (점검표) | 측정 이력 · MSR 부모 조회 연결, 스큐보아 계열 페이지 |
 | 2 | 2026-12-23 | 01 의 C (측정 이미지) | VeritySEM · Provision 이미지 연결 |
+| 3 | 2026-12-28 | 01 의 C (측정 이미지) | VeritySEM 이미지 폴더, 이미지 전용 실행 |
 
 ## 회신 1 — 2026-12-07
 
@@ -98,3 +99,41 @@ Home 의 질문에 대한 답:
 
 - `backend/msr_image/MIGRATION.md` 의 AMAT 절에 규칙과 Office 적용 순서를 적었습니다.
 - 이 폴더의 05 번 2-14(이미지가 표시되지 않음)는 이 반영 뒤에는 "이미지가 표시됨" 이 기대값입니다.
+
+## 회신 3 — 2026-12-28 (VeritySEM 이미지 폴더, 이미지 전용 실행)
+
+사용자가 전달한 요청입니다.
+
+### 원문
+
+> VeritySEM이 skewvoir/analysis에서 문제가 있음.
+>
+> 1. 이미지 경로 수정. msr_image에서 verity_report_dir이 있으면 장비의 output_path 아래에서 Reports의
+>    형제인 Image를 조회해 주세요. 실행 폴더는 기존 KLA 파일명의 타임스탬프 접두사로 찾습니다. 기존
+>    문서에 새 필드가 없고 class_name 경로 조회가 실패하면, 원본 KLA 헤더의 PROCESS_DEVICE와 LAYER로
+>    경로를 복원해 주세요.
+> 2. 이미지 전용 표시와 CD 집계 처리. msr_file이 부모 문서 (opensearch: meas_hist_veritysem)에서
+>    verity_image_only를 읽도록 하고, 값이 true 인 실행은 스큐보아의 CD 통계와 차트에서 제외해 주세요.
+>    갤러리는 좌표와 JPEG 참조로 표시합니다. 필드가 없으면 미확정으로 처리하고 기존 CD 동작을 적용합니다.
+>    이미지 전용 판정은 office의 스케줄러가 담당합니다.
+> 3. 회귀 검증. JPEG 목록과 미리보기가 열리는 지, 플래그가 있는 실행에서 CD 통계 없이 갤러리가
+>    표시되는지, 일반 VeritySEM의 CD와 이미지가 정상인지 확인해 주세요.
+
+추가 설명:
+
+> verity_report_dir이 없으면 기존 이미지 경로 조회 사용. verity_image_only가 없으면 미확정으로 둡니다.
+> 새로 수집되는 경우에 대해서 두 필드가 적용되고 있기 때문.
+
+### 읽은 방법
+
+- "Reports의 형제인 Image" 는 회신 2 에서 확인된 폴더 이름 `Images` 로 읽었습니다.
+- 회신 2 의 예시에서 KLA 는 `CWE`, 이미지는 `CWD` 폴더로 적혀 있던 것을 오타로 읽었습니다. 이번
+  요청을 보면 `class_name` 과 실제 폴더가 다른 측정이 있다는 뜻이었을 수 있습니다.
+- 추가 설명은 처음 요청의 KLA 헤더 복원을 거두는 말이 아니라고 읽었습니다. 필드가 없으면 기존 경로를
+  쓰고, 그 조회가 실패할 때만 헤더를 봅니다.
+
+### 반영 (home)
+
+- 규칙은 `backend/msr_image/MIGRATION.md` 의 AMAT 절과 `backend/msr_file/MIGRATION.md` 의 Status 에
+  있습니다. 필드는 `docs/datatables/veritysem/meas_hist.txt` 에 적었습니다.
+- Office 에서는 `msr_file` 과 `msr_image` 의 `office.py` 를 함께 갱신해야 합니다.

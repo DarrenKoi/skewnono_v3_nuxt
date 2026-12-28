@@ -239,6 +239,7 @@ const LIMIT_ARG: ApiArg = {
 const MSR_PAYLOAD_NOTES = [
   '측정값은 rows[].cd_value이고 parameters에는 count, mean, std(표본 표준편차, n-1), min, max가 미리 계산되어 있습니다. 요약만 필요하면 parameters만 쓰십시오.',
   'cd_value가 null인 row는 측정값이 없는 점입니다. 0으로 바꾸지 말고 빼십시오.',
+  'image_only가 true인 MSR은 이미지만 찍은 VeritySEM 실행입니다. cd_value가 모두 null이고 parameters가 비어 있으며, 좌표와 이미지 파일명은 rows에 있습니다. null은 아직 판정되지 않은 것이며 CD 값을 그대로 담습니다.',
   'parameter 이름이 빈 문자열인 것은 본 측정 전의 준비 측정입니다. 통계에서 빼십시오. count가 1일 때의 std 0은 "안정적"이라는 뜻이 아닙니다.',
   'MSR 한 건이 수백 KB입니다. 응답을 통째로 화면에 출력하거나 LLM 대화에 붙여 넣지 마십시오.'
 ]

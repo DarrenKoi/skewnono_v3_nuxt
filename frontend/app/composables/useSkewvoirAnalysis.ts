@@ -27,7 +27,7 @@ import {
   type TrendPoint
 } from '~/utils/skewvoirAnalysis/timeSeries'
 import { splitBaseline } from '~/utils/skewvoirAnalysis/baselineCompare'
-import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
+import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, shownView, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
 import { landingToolType } from '~/utils/measHistCascade'
 import { cacheFocusFile, isFocusStillCurrent, lookupFocusFile } from '~/utils/skewvoirAnalysis/focusCache'
 import { focusIdentityFromRow } from '~/utils/skewvoirAnalysis/routeQuery'
@@ -266,6 +266,12 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   const retryFocus = () => loadFocus(ws.selection.value?.msr)
 
+  // The focus run took images and measured no CD. Only an explicit `true` counts:
+  // a run the document says nothing about is an ordinary CD run.
+  const imageOnlyRun = computed(() => focusFile.value?.image_only === true)
+  // What the workspace draws and the rail highlights (see shownView).
+  const shownKind = computed(() => shownView(ws.activeKind.value, ws.scope.value, imageOnlyRun.value))
+
   // Presentation order everywhere (navigator chips, 파라미터 요약, fallback
   // param) follows the rows' mp_number → sequence, not the backend array order.
   // The unnamed dummy MP is measured first, so it legitimately leads this list —
@@ -316,7 +322,8 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // Display form of the active parameter — the unnamed MP renders as a stand-in
   // label instead of an empty string. Components interpolating the parameter
   // into user-facing text use this; row filtering always uses activeParam.
-  const activeParamLabel = computed(() => paramLabel(activeParam.value))
+  const activeParamLabel = computed(() =>
+    imageOnlyRun.value && ws.scope.value === 'single' ? '이미지 전용' : paramLabel(activeParam.value))
 
   // --- Parameter multi-selection (compare several params side by side) ---
   // The URL `mp` stays the PRIMARY parameter (drives the single-param panels:
@@ -718,6 +725,11 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     recipeName: r.recipe_name
   })))
 
+  // The set files that carry CD. The charts would draw nothing for an image-only
+  // run anyway; this keeps it out of their counts ("3/4 측정") as well.
+  const cdFiles = computed(() =>
+    new Map([...setFiles.value].filter(([, file]) => file.image_only !== true)))
+
   // One trend point per measurement in the curated set, at its meas_hist
   // timestamp, for the active param. Sorted by time; carries both the raw
   // statistics and the baseline-applied display values (see timeSeries.ts).
@@ -745,7 +757,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   const toolSkew = computed(() => buildToolSkew(trendPoints.value))
 
   // Set-aware parameter list with coverage, for the Time-Series parameter picker.
-  const paramOptions = computed(() => setParamOptions(trendRowInputs.value, setFiles.value))
+  const paramOptions = computed(() => setParamOptions(trendRowInputs.value, cdFiles.value))
 
   // requested / resolved / loaded counts + the confounding recipe count.
   const integrity = computed(() => setIntegrity(ws.msrList.value, trendRowInputs.value, setFiles.value))
@@ -874,11 +886,11 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     const focus = focusFile.value
     const list: FeatureSource[] = []
     const seen = new Set<string>()
-    if (focus) {
+    if (focus && !imageOnlyRun.value) {
       list.push(focus)
       seen.add(focus.msr)
     }
-    for (const file of setFiles.value.values()) {
+    for (const file of cdFiles.value.values()) {
       if (seen.has(file.msr)) continue
       seen.add(file.msr)
       list.push(file)
@@ -916,6 +928,8 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     setLookupFailedCount,
     setBusy,
     setOverflowCount,
+    imageOnlyRun,
+    shownKind,
     activeParam,
     activeParamLabel,
     availableParams,

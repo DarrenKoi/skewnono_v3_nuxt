@@ -17,7 +17,9 @@ under both imports, so inspecting HostSpec or ListDir cannot tell them apart.
 AMAT (office 확인 2026-12-23; folders in ../amat.py):
 
 * VeritySEM  -- JPEGs on the tool IP. The run folder is found by listing
-  ``Images/`` for the KLA file name's ``YYYYMMDD_HHMMSS_`` prefix.
+  ``Images/`` for the KLA file name's ``YYYYMMDD_HHMMSS_`` prefix. Which
+  ``Images/``: ``verity_report_dir`` of the document, else its ``class_name``,
+  else the header of the original KLA file (MinIO).
 * Provision  -- one page of a several-GB TIFF on the DATA IP. Only that page's
   bytes are read (``FtpClient.read_range`` + ../tiff_frames.py) and it is
   served as WebP. Through the Windows proxy this needs a proxy host that has
@@ -49,8 +51,14 @@ from backend.ebeam.tool_files.resolve import resolve_tool
 from backend.msr_image import amat
 from backend.msr_image.config import ImageConfig, load_config
 from backend.msr_image.contracts import FetchedImage, ImageLocator
-from backend.msr_image.errors import ImageNotFound, MsrImageError, SourceUnavailable
+from backend.msr_image.errors import (
+    ImageNotFound,
+    InvalidLocator,
+    MsrImageError,
+    SourceUnavailable,
+)
 from backend.msr_image.ftp_accounts import ftp_account_lookup
+from backend.msr_image.minio_cache import is_not_found
 from backend.msr_image.paths import cond_path, image_dir
 from backend.msr_image.preview import to_preview
 from backend.msr_image.single_flight import single_flight
@@ -172,7 +180,7 @@ def _verity_doc(msr: str) -> dict[str, Any]:
     # Lazy: only AMAT images need OpenSearch; Hitachi stays pure FTP.
     from backend.ebeam._office_meas_hist import AMAT_INDEX, fetch_hits, msr_clause, text
 
-    fields = ("eqp_id", "class_name", "minio_msr")
+    fields = ("eqp_id", "class_name", "minio_msr", "verity_report_dir")
     query = {"bool": {"filter": [msr_clause([msr])]}}
     docs = fetch_hits(AMAT_INDEX["veritysem"], query, 1, source=list(fields))
     if not docs:
@@ -192,6 +200,21 @@ def _list_paths(cfg: ImageConfig, eqp_ip: str, listing: ListDir) -> list[str]:
     return [p for found in report.listings for p in found.paths]
 
 
+# Cached apart from _verity_dir: a run whose folder is not found anywhere asks
+# again for every image, and the whole KLA file is read for two header lines.
+@lru_cache(maxsize=1024)
+def _kla_class(minio_msr: str) -> str:
+    from minio_handler import MinioObject
+
+    try:
+        kla = MinioObject().get(minio_msr.lstrip("/"))
+    except Exception as exc:
+        if is_not_found(exc):
+            raise ImageNotFound("the measurement's KLA file has expired") from exc
+        raise SourceUnavailable(f"the KLA file could not be read: {exc}") from exc
+    return amat.kla_class_path(kla)
+
+
 # Cached because every image of a run asks, and each answer costs a search plus
 # an FTP listing. A failure is not cached (lru_cache keeps returns only).
 @lru_cache(maxsize=1024)
@@ -199,10 +222,28 @@ def _verity_dir(eqp_ip: str, eqp_id: str, output_path: str, msr: str) -> str:
     doc = _verity_doc(msr)
     if doc["eqp_id"] != eqp_id:
         raise ImageNotFound(f"{msr} was not measured on {eqp_id}")
-    images = amat.verity_images_dir(output_path, doc["class_name"])
     prefix = amat.verity_run_prefix(doc["minio_msr"])
-    listed = _list_paths(load_config(), eqp_ip, ListDir(images, f"{prefix}*"))
-    return f"{images}/{amat.pick_run_dir(listed, prefix)}"
+
+    def run_dir(images: str) -> str:
+        try:
+            listed = _list_paths(load_config(), eqp_ip, ListDir(images, f"{prefix}*"))
+        except SourceUnavailable as exc:
+            if "error_perm: 550" in str(exc):  # the tool answered: no such folder
+                raise ImageNotFound(f"no image folder on the tool: {images}") from exc
+            raise
+        return f"{images}/{amat.pick_run_dir(listed, prefix)}"
+
+    if doc["verity_report_dir"]:
+        return run_dir(amat.verity_images_beside(output_path, doc["verity_report_dir"]))
+    # A document from before that field. A tool that does not answer is neither
+    # of these two errors, so it never sends us to the second folder.
+    try:
+        return run_dir(amat.verity_images_dir(output_path, doc["class_name"]))
+    except (ImageNotFound, InvalidLocator):
+        restored = _kla_class(doc["minio_msr"])
+        if restored == doc["class_name"]:
+            raise
+        return run_dir(amat.verity_images_dir(output_path, restored))
 
 
 def _source(eqp_ip: str, class_name: str, msr: str) -> tuple[str, bool]:
@@ -504,6 +545,13 @@ if __name__ == "__main__":
                 if probe_family == "veritysem":
                     on_tool = set(list_images(probe_ip, probe_family, probe_msr))
                     line += f", {len(set(in_file) - on_tool)} names not on tool"
+                    line += f"\n  folder {_source(probe_ip, probe_family, probe_msr)[0]}"
+                    for key in ("verity_report_dir", "class_name", "verity_image_only"):
+                        line += f"\n  {key} = {doc.get(key)!r}"
+                    try:
+                        line += f"\n  KLA header = {_kla_class(text(doc.get('minio_msr')))!r}"
+                    except MsrImageError as exc:
+                        line += f"\n  KLA header: CHECK -- {exc}"
                 print(f"{probe_family}: OK -- {line}")
             except Exception as exc:  # noqa: BLE001 -- one tool must not end the smoke run
                 print(f"{probe_family}: FAIL -- {type(exc).__name__}: {exc}")

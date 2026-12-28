@@ -343,3 +343,26 @@ test('a single-MSR scope leaves multi-MSR readiness unavailable', () => {
   assert.equal(m.scope, 'single')
   assert.equal(m.readiness.multiMsrDelta.status, 'unavailable')
 })
+
+// ── image-only runs ─────────────────────────────────────────────────────────
+
+const imageOnly = (msr: string, recipe?: string): SignatureSource =>
+  ({ ...source(msr, { recipe }), parameters: [], image_only: true })
+
+test('an image-only run is excluded from a set, and says why', () => {
+  const m = buildAnalysisManifest('a', [source('a'), source('b'), imageOnly('i')], 'CD_TOP')
+  assert.deepEqual(m.included, ['a', 'b'])
+  assert.deepEqual(m.excluded, [{ msr: 'i', reasons: ['image-only'] }])
+})
+
+test('an image-only focus is excluded too, and is not what the others are compared with', () => {
+  const m = buildAnalysisManifest('i', [imageOnly('i', 'RCP_IMG'), source('a'), source('b')], 'CD_TOP')
+  assert.deepEqual(m.included, ['a', 'b'])
+  assert.deepEqual(m.excluded.map(e => e.msr), ['i'])
+  assert.deepEqual(buildAnalysisManifest('i', [imageOnly('i')], '').included, [])
+})
+
+test('image_only false or absent leaves a measurement where it was', () => {
+  const m = buildAnalysisManifest('a', [source('a'), { ...source('b'), image_only: false }, { ...source('c'), image_only: null }], 'CD_TOP')
+  assert.deepEqual(m.included, ['a', 'b', 'c'])
+})

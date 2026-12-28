@@ -28,7 +28,7 @@
 // explicit `.ts` extension.
 import type { MsrFileRow } from '~/composables/useMsrFileApi'
 import { parsePixelSetting, pixelSizeNm } from '../magPixel.ts'
-import { isMeasuredRow, rowImageNames } from '../msrRows.ts'
+import { distinctImageRows, isMeasuredRow, rowImageNames } from '../msrRows.ts'
 import { iqrFences } from '../stats.ts'
 import type { WaferGeometry } from '../waferGeometry.ts'
 import { analyzeSpatial, type SpatialReadiness } from './spatial.ts'
@@ -71,6 +71,7 @@ export interface ReviewEntry {
   sequence: number
   chip: string // chip_number ("col, row") — the canonical site key
   mp: number // mp_number
+  stage: string // stage_coordinate as recorded ("x,y" in nm); '' when absent
   parameter: string
   value: number | null // cd_value (null for a failed/unmeasured site)
   unit: string
@@ -122,6 +123,10 @@ export interface GalleryOptions {
   /** Real per-sequence verdict provenance. Phase-1 passes nothing, so no
    * abnormal/watch tag is ever produced (§0.5). Keyed by sequence. */
   verdicts?: Record<number, SiteVerdict>
+  /** The run took images and measured no CD (MsrFileResponse.image_only): list
+   * every image of the run, by position and file name. `parameter` and `unit`
+   * then select nothing, and a missing CD is not a failure. */
+  imageOnlyRun?: boolean
   /** Override the |residual| high fence (else the within-wafer 1.5·IQR fence). */
   residualFence?: number
 }
@@ -201,7 +206,8 @@ export const buildReviewQueue = (
   geo: WaferGeometry,
   options: GalleryOptions = {}
 ): ReviewQueue => {
-  const unit = options.unit ?? ''
+  const imageOnlyRun = options.imageOnlyRun === true
+  const unit = imageOnlyRun ? '' : options.unit ?? ''
 
   // Reuse the SAME spatial diagnosis the map/table read — its per-site residuals
   // are the residual reason's only source. We never re-derive residuals here.
@@ -213,8 +219,7 @@ export const buildReviewQueue = (
 
   // Rows for this parameter, in measurement order — measured AND failed. Every
   // one becomes an entry; an absent image never removes the evidence row.
-  const paramRows = rows
-    .filter(r => r.parameter === parameter)
+  const paramRows = (imageOnlyRun ? distinctImageRows(rows) : rows.filter(r => r.parameter === parameter))
     .sort((a, b) => a.sequence - b.sequence)
 
   // Residual high fence — within-wafer 1.5·IQR of the |residual| distribution, so
@@ -242,7 +247,7 @@ export const buildReviewQueue = (
     const residual = measured ? residualBySeq.get(r.sequence) ?? null : null
 
     const reasons: GalleryReason[] = []
-    if (!measured) reasons.push('failure')
+    if (!measured && !imageOnlyRun) reasons.push('failure')
     // abnormal/watch: ONLY with real verdict provenance (never in Phase-1 mock).
     const verdict = options.verdicts?.[r.sequence]
     if (measured && verdict === 'abnormal') reasons.push('abnormal')
@@ -264,6 +269,7 @@ export const buildReviewQueue = (
       sequence: r.sequence,
       chip: r.chip_number,
       mp: r.mp_number,
+      stage: r.stage_coordinate,
       parameter,
       value: measured ? r.cd_value : null,
       unit,
@@ -314,7 +320,7 @@ export const buildReviewQueue = (
     readiness: {
       coordinates: spatial.readiness.coordinates,
       residual: residualReady,
-      reason: residualReady === 'ok'
+      reason: residualReady === 'ok' || imageOnlyRun
         ? null
         : spatial.readiness.coordinates === 'unavailable'
           ? '좌표 정보가 없어 잔차 근거를 계산할 수 없습니다. 실패 site만 근거로 표시됩니다.'

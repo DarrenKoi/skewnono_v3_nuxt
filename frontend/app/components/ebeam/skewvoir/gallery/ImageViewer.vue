@@ -155,7 +155,10 @@
             <dt class="text-(--sk-ink-muted)">
               {{ item.k }}
             </dt>
-            <dd class="truncate font-mono tabular-nums text-(--sk-ink)">
+            <dd
+              class="truncate font-mono tabular-nums text-(--sk-ink)"
+              :title="item.v"
+            >
               {{ item.v }}
             </dd>
           </div>
@@ -168,7 +171,9 @@
           <pre class="max-h-32 overflow-auto rounded-(--sk-r-chip) border border-(--sk-border) bg-(--sk-chip-bg) p-2 font-mono text-xs whitespace-pre-wrap text-(--sk-ink-muted)">{{ cond }}</pre>
         </div>
 
+        <!-- 위치 비교 draws CD, which an image-only run does not have. -->
         <button
+          v-if="!imageOnlyRun"
           type="button"
           class="inline-flex items-center justify-center gap-1.5 rounded-(--sk-r-nav) border border-(--sk-accent)/40 bg-(--sk-accent)/10 px-3 py-1.5 font-mono text-xs font-medium text-(--sk-brand-ink) transition-colors hover:bg-(--sk-accent)/20"
           @click="emit('moveToSite', entry.chip)"
@@ -205,6 +210,7 @@ const props = defineProps<{
    * than derived here because this viewer takes review entries, not the
    * analysis context that knows the recipe. Null disables the memory. */
   variantKey: string | null
+  imageOnlyRun?: boolean
 }>()
 const emit = defineEmits<{
   'close': []
@@ -348,7 +354,9 @@ const meta = computed(() => {
   const items: { k: string, v: string }[] = [
     { k: 'chip / MP', v: `${e.chip} · MP${e.mp}` },
     { k: 'sequence', v: String(e.sequence) },
-    { k: e.parameter, v: e.value != null ? `${e.value.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` : '실패' }
+    ...(props.imageOnlyRun
+      ? [{ k: 'stage (nm)', v: e.stage || '—' }, { k: '파일', v: activeName.value ?? '—' }]
+      : [{ k: e.parameter, v: e.value != null ? `${e.value.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` : '실패' }])
   ]
   if (e.residual != null) items.push({ k: '국소 잔차', v: `${e.residual >= 0 ? '+' : ''}${e.residual.toFixed(2)}${e.unit ? ' ' + e.unit : ''}` })
   items.push({ k: '배율', v: e.mag ? `${e.mag.toLocaleString()}x` : '—' })

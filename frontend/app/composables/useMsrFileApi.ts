@@ -127,6 +127,9 @@ export interface MsrFileResponse {
   // server-side from the parent meas_hist row, so an msr alone is enough to
   // build an image URL. '' when the MSR has no parent row (unknown tool).
   eqp_ip: string
+  // VeritySEM: true when the run only took images — every cd_value is null and
+  // `parameters` is empty. null/absent: not known, an ordinary CD run.
+  image_only?: boolean | null
   total_images: number
   sequence_count: number
   // Per-MSR abnormality scalar in [0, 1]; biases both CD drift and FDC drift.

@@ -20,12 +20,17 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 | 항목 | VeritySEM | Provision |
 | --- | --- | --- |
 | 접속 | tool IP | data IP (`ip_note == "data-ip confirmed"`) |
-| 파일 | `<output_path>/<class_name>/Images/<run>/<JPEG>` | `spreadsheet_path` 옆 `Images/<TIFF>` 의 한 페이지 |
+| 파일 | `<output_path>/<recipe 폴더>/Images/<run>/<JPEG>` | `spreadsheet_path` 옆 `Images/<TIFF>` 의 한 페이지 |
 | 화면의 이미지 이름 | JPEG 파일명 그대로 | `<TIFF 파일명>#<이미지 ID>.webp` |
 | 캐시 key | `<eqp_ip>/veritysem/<msr>/<JPEG>` | `<eqp_ip>/provision/<msr>/<TIFF>#<ID>.webp` |
 | 미리보기 | JPEG 을 그대로 씁니다(CD-SEM 과 같습니다) | 그 페이지만 WebP 로 바꾼 것 |
 | 원본 다운로드 | JPEG | 없습니다. TIFF 가 수 GB 라 내려 주지 않습니다 |
 
+- **VeritySEM recipe 폴더** (2026-12-28): 문서에 `verity_report_dir` 이 있으면 그 `Reports` 의
+  형제인 `Images` 만 봅니다. 새로 수집되는 문서에만 있는 필드입니다. 없는 문서는 `class_name`
+  경로를 보고, 폴더가 없거나 실행 폴더를 찾지 못하면 원본 KLA(`minio_msr`) 헤더의
+  `PROCESS_DEVICE` 와 `LAYER` 로 경로를 복원합니다. 장비가 응답하지 않은 것(503)은 폴더가 없다는
+  뜻이 아니므로 복원을 시도하지 않습니다.
 - **VeritySEM run 폴더**: `minio_msr` 의 마지막 이름(원본 KLA 파일명)에서 `YYYYMMDD_HHMMSS_` 를
   떼어, `Images/` 바로 아래에서 그 접두사로 시작하는 폴더를 찾습니다. 정확히 1개가 아니면 404
   입니다. 문서의 timestamp 를 쓰거나 슬롯 번호로 폴더 이름을 조립하지 않습니다.
@@ -53,6 +58,10 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 
 사무실 PC 에서는 `SKEWNONO_TOOL_FTP_ENCODING=latin-1` 이 필요합니다. `utf-8` 이면 data host 의 한글
 "없음" 응답을 프록시가 원문대로 전하지 못해, 두 번째 `Images` 폴더를 찾지 않고 503 이 됩니다.
+
+`OFFICE-VERIFY`: `verity_report_dir` 의 표기와 KLA 헤더 두 값의 표기입니다. 5번 smoke 가 VeritySEM
+장비마다 실제로 쓴 폴더와 세 필드, 헤더 값을 함께 찍습니다. `KLA header` 가 폴더 이름과 다르면 예전
+문서의 복원만 404 가 되고 다른 측정의 이미지가 나오지는 않습니다.
 
 `OFFICE-VERIFY`: Provision `Images` 가 `Spreadsheet` 폴더의 옆인지 안인지(둘 다 차례로 찾습니다),
 data host 가 REST 를 지원하는지, 840 페이지 TIFF 의 마지막 이미지를 처음 열 때 걸리는 시간입니다.

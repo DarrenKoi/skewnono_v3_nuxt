@@ -62,6 +62,8 @@ export interface SignatureSource {
   exe_detail_info?: SignatureSourceExe
   parameters?: { parameter: string, unit?: string | null }[]
   rows?: SignatureSourceRow[]
+  /** The run took images and measured no CD. Only `true` excludes it. */
+  image_only?: boolean | null
 }
 
 // ── Unknown-safe constructors ────────────────────────────────────────────────
@@ -151,7 +153,8 @@ export const EXCLUSION_REASON_LABEL: Record<ExclusionReason, string> = {
   'layout-mismatch': '레이아웃 불일치',
   'unit-mismatch': '단위 불일치',
   'method-mismatch': '측정 방식 불일치',
-  'metadata-missing': '메타데이터 없음'
+  'metadata-missing': '메타데이터 없음',
+  'image-only': '이미지 전용 실행'
 }
 
 /**
@@ -322,12 +325,20 @@ export function buildAnalysisManifest(
   const signatures = files.map(f => extractSignature(f, parameter))
   const byMsr = new Map(signatures.map(s => [s.msr, s]))
 
-  const reference = byMsr.get(focus) ?? signatures[0]
+  // An image-only run has no CD: it takes part in no comparison, and if it is
+  // the focus the first run that does have one is the reference instead.
+  const imageOnly = new Set(files.filter(f => f.image_only === true).map(f => f.msr))
+  const comparable = signatures.filter(s => !imageOnly.has(s.msr))
+  const reference = comparable.find(s => s.msr === focus) ?? comparable[0]
 
   const included: string[] = []
   const excluded: ExclusionEntry[] = []
 
   for (const sig of signatures) {
+    if (imageOnly.has(sig.msr)) {
+      excluded.push({ msr: sig.msr, reasons: ['image-only'] })
+      continue
+    }
     if (reference && sig.msr === reference.msr) {
       included.push(sig.msr)
       continue

@@ -42,19 +42,27 @@
       title="불러오는 중입니다."
     />
 
-    <!-- ── SINGLE scope: priority visual-evidence review queue ─────────────── -->
+    <!-- ── SINGLE scope: priority visual-evidence review queue. An image-only
+         run uses it in either scope: its images have no CD to be captioned by. ── -->
     <div
-      v-else-if="analysis.scope.value === 'single'"
+      v-else-if="usesQueue"
       class="flex min-h-0 flex-1 flex-col gap-3"
     >
+      <p
+        v-if="imageOnlyRun"
+        class="rounded-(--sk-r-nav) border border-(--sk-border-soft) bg-(--sk-chip-bg)/40 px-3 py-2 sk-meta"
+      >
+        이미지 전용 실행입니다. CD 통계와 차트에서 제외하고, 이미지를 좌표와 파일명으로 표시합니다.
+      </p>
       <EbeamSkewvoirGalleryReviewFilters
         :model-value="filter"
         :counts="filterCounts"
+        :search-only="imageOnlyRun"
         @update:model-value="onFilterUpdate"
       />
 
       <p
-        v-if="queue.readiness.residual !== 'ok'"
+        v-if="queue.readiness.reason"
         class="rounded-(--sk-r-nav) border border-(--sk-border-soft) bg-(--sk-chip-bg)/40 px-3 py-2 sk-meta"
       >
         {{ queue.readiness.reason }}
@@ -75,6 +83,7 @@
             :src="entryImageUrl(entry, { preview: true })"
             :original-src="entryImageUrl(entry)"
             :focused="entry.chip === analysis.focusedSite.value"
+            :image-only-run="imageOnlyRun"
             @open="openViewer(entry)"
             @focus="focusSite(entry)"
           />
@@ -84,7 +93,7 @@
         v-else
         class="flex h-72 items-center justify-center sk-body"
       >
-        {{ queue.entries.length ? '필터에 해당하는 항목이 없습니다.' : `${analysis.activeParamLabel.value} 근거 항목이 없습니다.` }}
+        {{ queue.entries.length ? '필터에 해당하는 항목이 없습니다.' : imageOnlyRun ? '이 실행에 기록된 이미지가 없습니다.' : `${analysis.activeParamLabel.value} 근거 항목이 없습니다.` }}
       </div>
     </div>
 
@@ -150,6 +159,7 @@
       :class_name="focusCtx.class_name"
       :msr="focusCtx.msr"
       :variant-key="variantKey"
+      :image-only-run="imageOnlyRun"
       @update:index="viewerIndex = $event"
       @close="viewerOpen = false"
       @move-to-site="onMoveToSite"
@@ -199,13 +209,16 @@ const entryImageUrl = (entry: ReviewEntry, opts?: ImagePreviewOptions): string |
   return imageUrl(focusCtx.value.eqp_ip, focusCtx.value.class_name, focusCtx.value.msr, name, opts)
 }
 
+const imageOnlyRun = computed(() => props.analysis.imageOnlyRun.value)
+const usesQueue = computed(() => props.analysis.scope.value === 'single' || imageOnlyRun.value)
+
 // ── SINGLE scope: the review queue ───────────────────────────────────────────
 const queue = computed(() =>
   buildReviewQueue(
     props.analysis.siteRows.value,
     props.analysis.activeParam.value,
     props.analysis.waferGeo.value,
-    { unit: props.analysis.activeUnit.value }
+    { unit: props.analysis.activeUnit.value, imageOnlyRun: imageOnlyRun.value }
   )
 )
 
@@ -224,7 +237,8 @@ const evidenceOnlyChoice = ref<boolean | null>(
 // reads the live queue rather than a setup-time snapshot because siteRows arrive
 // async: a seed taken during setup would always see 0 evidence and never arm.
 const evidenceOnly = computed(() =>
-  resolveEvidenceOnly(evidenceOnlyChoice.value, queue.value.counts.evidenceBacked)
+  // An image-only run has no such evidence, so a link that asks for it hides nothing.
+  !imageOnlyRun.value && resolveEvidenceOnly(evidenceOnlyChoice.value, queue.value.counts.evidenceBacked)
 )
 const imageOnly = ref(false)
 const searchQuery = ref('')
@@ -256,7 +270,8 @@ const filteredEntries = computed<ReviewEntry[]>(() => {
   return queue.value.entries.filter((e) => {
     if (filter.value.evidenceOnly && !e.evidenceBacked) return false
     if (filter.value.imageOnly && !e.hasImage) return false
-    if (q && !(`${e.chip} ${e.sequence} ${e.mp}`.toLowerCase().includes(q))) return false
+    const file = imageOnlyRun.value ? e.images.join(' ') : ''
+    if (q && !(`${e.chip} ${e.sequence} ${e.mp} ${file}`.toLowerCase().includes(q))) return false
     return true
   })
 })
@@ -273,6 +288,10 @@ const filterCounts = computed(() => ({
 }))
 
 const frameMeta = computed(() => {
+  if (imageOnlyRun.value) {
+    const files = queue.value.entries.reduce((n, e) => n + e.images.length, 0)
+    return `${queue.value.counts.total} sites · 이미지 ${files}장 · 이미지 전용`
+  }
   if (props.analysis.scope.value === 'single') {
     const c = queue.value.counts
     return `${c.total} sites · 근거 ${c.evidenceBacked} · MP: ${props.analysis.activeParamLabel.value}`

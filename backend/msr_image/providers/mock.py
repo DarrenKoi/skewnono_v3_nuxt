@@ -34,6 +34,9 @@ import line differs.
 AMAT images live elsewhere (office 확인 2026-12-23; ../amat.py and
 docs/datatables/{veritysem,provision}/): VeritySEM JPEGs in a per-run folder on
 the tool, Provision frames as pages of a several-GB wafer TIFF on the data host.
+The VeritySEM folder is `Images` beside the document's `verity_report_dir`; only
+newly collected documents have that field, and the rest go by `class_name`, then by
+the original KLA header (user-confirmed 2026-12-28).
 Here both list exactly the names msr_file's mock put in the rows, no folder
 search or TIFF read happens, and every image is found.
 

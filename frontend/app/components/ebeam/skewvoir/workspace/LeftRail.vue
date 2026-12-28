@@ -22,20 +22,22 @@
         >
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-(--sk-r-nav) px-2.5 py-2 text-left transition-colors"
-            :class="mode.kind === ws.activeKind.value
+            class="flex w-full items-center gap-2.5 rounded-(--sk-r-nav) px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+            :disabled="!canShow(mode.kind)"
+            :title="canShow(mode.kind) ? undefined : '이미지 전용 실행이라 CD 화면이 없습니다.'"
+            :class="mode.kind === analysis.shownKind.value
               ? 'bg-(--sk-ink) text-(--sk-ink-fg)'
               : 'text-zinc-600 hover:bg-zinc-500/10 dark:text-zinc-300'"
             @click="ws.openView(mode.kind)"
           >
             <span
               class="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border"
-              :class="mode.kind === ws.activeKind.value
+              :class="mode.kind === analysis.shownKind.value
                 ? 'border-(--sk-ink-fg)/40 bg-(--sk-ink-fg)/15'
                 : 'border-zinc-300 dark:border-zinc-600'"
             >
               <UIcon
-                v-if="mode.kind === ws.activeKind.value"
+                v-if="mode.kind === analysis.shownKind.value"
                 name="i-lucide-check"
                 class="h-3 w-3"
               />
@@ -44,13 +46,13 @@
               <span class="block truncate text-[12.5px] font-semibold">{{ mode.label }}</span>
               <span
                 class="block truncate text-xs"
-                :class="mode.kind === ws.activeKind.value ? 'text-(--sk-ink-fg)/70' : 'text-(--sk-ink-muted)'"
+                :class="mode.kind === analysis.shownKind.value ? 'text-(--sk-ink-fg)/70' : 'text-(--sk-ink-muted)'"
               >{{ mode.sub }}</span>
             </span>
             <UKbd
               :value="String(mode.index)"
               size="sm"
-              :class="mode.kind === ws.activeKind.value ? 'opacity-80' : 'opacity-60'"
+              :class="mode.kind === analysis.shownKind.value ? 'opacity-80' : 'opacity-60'"
             />
           </button>
         </li>
@@ -330,11 +332,11 @@
 </template>
 
 <script setup lang="ts">
-import type { SkewvoirWorkspace } from '~/composables/useSkewvoirWorkspace'
+import type { SkewvoirViewKind, SkewvoirWorkspace } from '~/composables/useSkewvoirWorkspace'
 import type { SkewvoirAnalysis } from '~/composables/useSkewvoirAnalysis'
 import { copyTextToClipboard, downloadBlob, filenameFromDisposition } from '~/utils/tableExport'
 import { formatRecipeTimestamp, recipeDetailId, recipeDetailRoute } from '~/utils/recipeView'
-import { TREND_LIMIT, isSetCompatibilityKnown, rendersFocusAlone } from '~/utils/skewvoirAnalysis/curatedSet'
+import { TREND_LIMIT, isSetCompatibilityKnown, rendersFocusAlone, shownView } from '~/utils/skewvoirAnalysis/curatedSet'
 import { formatSelectionSummary } from '~/utils/skewvoirAnalysis/summary'
 import { RECEIPT_CAUTION, buildReviewReceipt, receiptFilename, receiptReady, receiptSheets } from '~/utils/skewvoirAnalysis/receipt'
 import { downloadWorkbook } from '~/utils/xlsx'
@@ -359,8 +361,12 @@ const isSet = computed(() => props.analysis.scope.value === 'set' && props.analy
 // nothing to switch to, and a lone row rendered as a permanently-pressed
 // toggle offers a choice that isn't.
 const canSwitchFocus = computed(() =>
-  rendersFocusAlone(props.ws.activeKind.value) && isSet.value
+  rendersFocusAlone(props.analysis.shownKind.value) && isSet.value
 )
+
+// An image-only run has no CD, so a view that would draw it is not offered.
+const canShow = (kind: SkewvoirViewKind): boolean =>
+  shownView(kind, props.analysis.scope.value, props.analysis.imageOnlyRun.value) === kind
 
 const counts = computed(() => props.analysis.manifest.value.counts)
 

@@ -1,7 +1,7 @@
 // Pure-logic tests — run with: npm --prefix frontend test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isMeasuredRow, measuredRows, paramImageRows, paramValues, rowImageNames } from './msrRows.ts'
+import { distinctImageRows, isMeasuredRow, measuredRows, paramImageRows, paramValues, rowImageNames } from './msrRows.ts'
 import type { MsrFileRow } from '~/composables/useMsrFileApi'
 
 const row = (over: Partial<MsrFileRow>): MsrFileRow => ({
@@ -101,4 +101,14 @@ test('rowImageNames is empty for an imageless row and drops empty entries', () =
     rowImageNames(row({ mp_image_name_01: 'a.jpeg', mp_image_names: ['', 'a.jpeg'] })),
     ['a.jpeg']
   )
+})
+
+test('an image-only run lists one row per image, whatever its parameter or mp_number', () => {
+  const rows = [
+    row({ sequence: 1, cd_value: null, mp_image_name_01: 'a.jpg' }),
+    row({ sequence: 2, cd_value: null, mp_image_name_01: 'a.jpg', parameter: 'CD_BOTTOM' }),
+    row({ sequence: 3, cd_value: null, mp_image_name_01: 'b.jpg', parameter: '', mp_number: -1 }),
+    row({ sequence: 4, cd_value: null, mp_image_name_01: '' })
+  ]
+  assert.deepEqual(distinctImageRows(rows).map(r => r.sequence), [1, 3])
 })

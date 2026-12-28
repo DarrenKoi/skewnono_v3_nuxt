@@ -1080,6 +1080,7 @@
     "SEMCondVsup": 1496.308
    },
    "health": 0.005,
+   "image_only": null,
    "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
    "parameters": [
     {
@@ -1225,6 +1226,7 @@
       "SEMCondVsup": 1496.308
      },
      "health": 0.005,
+     "image_only": null,
      "msr": "20260509_ADI_CD_BIAS_001_RJKT259738_ECDX729",
      "parameters": [
       {

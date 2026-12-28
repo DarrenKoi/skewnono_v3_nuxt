@@ -233,3 +233,16 @@ test('resolveEvidenceOnly: a still-loading queue reads as no-evidence and re-res
   assert.equal(resolveEvidenceOnly(null, 0), false)
   assert.equal(resolveEvidenceOnly(null, 1), true)
 })
+
+test('an image-only run is listed by position and file, with no CD and no failure', () => {
+  const rows = [
+    row({ sequence: 2, chip_number: '3, 1', cd_value: null, mp_image_name_01: 'b.jpg', parameter: 'P2' }),
+    row({ sequence: 1, chip_number: '1, 1', cd_value: null, mp_image_name_01: 'a.jpg', parameter: 'P1' }),
+    row({ sequence: 3, chip_number: '5, 1', cd_value: null, mp_image_name_01: '' })
+  ]
+  const queue = buildReviewQueue(rows, 'CD_TOP', geo(), { unit: 'nm', imageOnlyRun: true })
+  assert.deepEqual(queue.entries.map(e => [e.chip, reviewImage(e)]), [['1, 1', 'a.jpg'], ['3, 1', 'b.jpg']])
+  assert.deepEqual(queue.entries.map(e => [e.value, e.unit, e.reasons]), [[null, '', ['sequence']], [null, '', ['sequence']]])
+  assert.deepEqual([queue.counts.failure, queue.counts.evidenceBacked, queue.readiness.reason], [0, 0, null])
+  assert.equal(queue.entries[0]!.stage, '150000000,150000000')
+})

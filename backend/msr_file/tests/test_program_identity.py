@@ -73,8 +73,11 @@ def test_every_run_of_a_recipe_measures_the_same_parameters():
 
 def test_recipe_parameter_set_is_never_empty():
     """An analysis needs something to plot. `parameters` may additionally carry
-    the unnamed settling-shot summary, which is why this checks NAMED ones."""
+    the unnamed settling-shot summary, which is why this checks NAMED ones. An
+    image-only run is the one exception: it measures no CD at all."""
     for recipe_name, rows in _runs_by_recipe().items():
+        if mock.get_msr_file(rows[0]["msr"])["image_only"]:
+            continue
         assert _named_params(rows[0]["msr"]), f"{recipe_name} measures nothing"
 
 

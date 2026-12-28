@@ -4,11 +4,14 @@ The request's ``class_name`` never reaches an AMAT path. It contains ``/``
 (``DI/S2/CWE``), which ``paths.validate_segment`` rightly refuses, so the folder
 is worked out from our own records instead (office 확인 2026-12-23):
 
-    VeritySEM  tool IP   {output_path}/{class_name}/Images/{run}/{name}
+    VeritySEM  tool IP   {output_path}/{recipe folder}/Images/{run}/{name}
     Provision  data IP   Images/{TIFF} next to spreadsheet_path; one page of it
 
-``class_name`` and the KLA file name come from the measurement's own meas_hist
-document; the IPs and root folders from the tool's sem_list row.
+The KLA file name comes from the measurement's own meas_hist document; the IPs
+and root folders from the tool's sem_list row. The VeritySEM recipe folder is
+``verity_report_dir`` of that document. An older document has no such field:
+there it is ``class_name``, and if the run is not in that folder,
+``PROCESS_DEVICE``/``LAYER`` of the original KLA header (사용자 요청 2026-12-28).
 """
 
 import logging
@@ -109,6 +112,33 @@ def verity_images_dir(output_path: str, class_name: str) -> str:
     if not output_path.startswith("/"):
         raise SourceUnavailable("the tool has no output_path in sem_list")
     return f"{output_path.rstrip('/')}/{_validate_class_path(class_name)}/Images"
+
+
+def verity_images_beside(output_path: str, report_dir: str) -> str:
+    """``Images`` next to the ``Reports`` folder the loader read the KLA from.
+
+    OFFICE-VERIFY how ``verity_report_dir`` is written. From ``output_path`` on
+    or with it in front, with or without the closing ``Reports``: all of them
+    name one folder, and it is always looked for below ``output_path``.
+    """
+    inside = report_dir.removeprefix(f"{output_path.rstrip('/')}/").strip("/")
+    return verity_images_dir(output_path, inside.removesuffix("/Reports"))
+
+
+def kla_class_path(kla: bytes) -> str:
+    """``PROCESS_DEVICE/LAYER`` from the header of an original KLA file.
+
+    Values are used as they stand. OFFICE-VERIFY their spelling: a value that is
+    not the folder's name finds no folder, never another measurement's.
+    """
+    text = kla.decode("latin-1")
+    parts = []
+    for field in ("PROCESS_DEVICE", "LAYER"):
+        match = re.search(rf'^[ \t]*{field}[ \t:=]+"?([^";\r\n]+)', text, re.MULTILINE)
+        if match is None:
+            raise ImageNotFound(f"the measurement's KLA header has no {field}")
+        parts.append(match[1].strip())
+    return "/".join(parts)
 
 
 def verity_run_prefix(minio_msr: str) -> str:

@@ -521,3 +521,36 @@ def test_an_old_provision_pickle_shows_no_image_and_says_why(caplog):
     [row] = _provision_rows({"sequence": 1, "no_of_mp_image": 1, "mp_image_name 01": "12"})
     assert row["mp_image_names"] == [] and row["mp_image_name_01"] == ""
     assert "provision_image_refs" in caplog.text
+
+
+# ── VeritySEM image-only runs: the parent document says so (2026-12-28)
+
+
+def _verity(**parent):
+    parent = {"eqp_model_cd": "VERITYSEM_5", "class_name": "DI/S2/CWE", "eqp_ip": "10.0.0.7", **parent}
+    record = {
+        "sequence": 1, "mp_number": 0, "parameter": "CD_TOP", "cd_value": 41.5,
+        "chip_number": "3,-2", "stage_coordinate": "150000000,98000000", "mp_image_name 01": "a.jpg",
+    }
+    return office_example.build_response("M1", parent, {"df_result_data": [record], "exe_detail_info": {}})
+
+
+@pytest.mark.parametrize("stored", [True, "true"])
+def test_an_image_only_run_has_places_and_images_but_no_cd(stored):
+    response = _verity(verity_image_only=stored)
+    [row] = response["rows"]
+    assert response["image_only"] is True
+    assert response["parameters"] == [] and row["cd_value"] is None
+    assert (row["chip_number"], row["stage_coordinate"], row["mp_image_names"]) == (
+        "3,-2", "150000000,98000000", ["a.jpg"])
+
+
+@pytest.mark.parametrize("parent, expected", [
+    ({"verity_image_only": False}, False), ({}, None), ({"verity_image_only": None}, None),
+    ({"verity_image_only": "unknown"}, None),
+])
+def test_without_a_true_flag_the_cd_stays(parent, expected):
+    response = _verity(**parent)
+    assert response["image_only"] is expected
+    assert response["rows"][0]["cd_value"] == 41.5
+    assert [(p["parameter"], p["mean"]) for p in response["parameters"]] == [("CD_TOP", 41.5)]

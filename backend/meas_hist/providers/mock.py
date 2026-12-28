@@ -57,8 +57,12 @@ carry the loader's AMAT conventions (03-loader-spec / 01 A 표):
 `recipe_name == full_name ==` the raw `recipe_id` (slashes and all — it is the
 comparison key, so it is never cut), `class_name` = everything before the last
 `/`, `idp_name`/`idw_name` = "" (a Hitachi-only concept), `msr_check` always
-"Yes" (no raw file -> no document) and `meastime` always present. Deliberate
-gaps: the msr shape is OFFICE-VERIFY (the loader uses the raw file/folder stem;
+"Yes" (no raw file -> no document) and `meastime` always present. VeritySEM
+documents collected since the loader change also carry `verity_report_dir` and
+`verity_image_only` (user-confirmed 2026-12-28); older ones have neither. Both
+are read straight from the document by msr_image / msr_file and are not contract
+fields, so no row here has them: msr_file's mock decides image-only itself.
+Deliberate gaps: the msr shape is OFFICE-VERIFY (the loader uses the raw file/folder stem;
 `<eqp_id>_<lot_id>_<yyyymmdd_HHMMSS>` here only keeps it unique and slash-free),
 and every AMAT tool in the fleet gets rows, whereas the office loader reads only
 `available == "On"` VeritySEM hosts and `data-ip confirmed` Provision hosts.

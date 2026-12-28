@@ -7,8 +7,10 @@
       title="불러오는 중입니다."
     />
 
+    <!-- `params` is the focus's own. An image-only focus reaches this view only
+         in a set, where the other members carry the CD. -->
     <div
-      v-else-if="!params.length"
+      v-else-if="!params.length && !analysis.imageOnlyRun.value"
       class="dashboard-surface flex h-72 items-center justify-center sk-body"
     >
       파라미터 데이터가 없습니다.

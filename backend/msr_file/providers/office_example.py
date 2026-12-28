@@ -346,7 +346,18 @@ def _mp_image_fields_disagree(rec: dict[str, Any], names: list[str]) -> bool:
     return bool(names) and not _text(rec.get("mp_image_name_01"))
 
 
-def _row(msr: str, rec: dict[str, Any], provision: bool = False) -> MsrFileRow:
+def _image_only(parent: dict[str, Any]) -> bool | None:
+    """The document's ``verity_image_only``; None when it does not say.
+
+    The office scheduler decides it. Nothing here guesses it from the rows: a
+    document without the field keeps its CD values.
+    """
+    return {"true": True, "false": False}.get(_text(parent.get("verity_image_only")).lower())
+
+
+def _row(
+    msr: str, rec: dict[str, Any], provision: bool = False, image_only: bool | None = None
+) -> MsrFileRow:
     meas_kind = _text(rec.get("meas_kind")) or None
     image_names = _provision_image_names(rec) if provision else _mp_image_names(rec)
     return MsrFileRow(
@@ -361,7 +372,7 @@ def _row(msr: str, rec: dict[str, Any], provision: bool = False) -> MsrFileRow:
         dnum_group=_text(rec.get("dnum_group")),
         mp_number=_int(rec.get("mp_number"), default=-1),
         parameter=_text(rec.get("parameter")),
-        cd_value=_float_or_none(rec.get("cd_value")),
+        cd_value=None if image_only else _float_or_none(rec.get("cd_value")),
         # All three derived from ONE list, like the mock. They used to be read
         # independently — the first two straight off their raw columns, the
         # list through _mp_image_names (which drops empties and re-sorts by NN)
@@ -560,7 +571,8 @@ def build_response(
             "msr_file %s: Provision pickle has no provision_image_refs -- it predates the "
             "loader patch, so its images stay hidden until it is loaded again", msr,
         )
-    rows = [_row(msr, rec, provision) for rec in records]
+    image_only = _image_only(parent)
+    rows = [_row(msr, rec, provision, image_only) for rec in records]
     sequences = sorted({row["sequence"] for row in rows})
 
     # The image trio is derived from one list so the three can never disagree
@@ -629,6 +641,7 @@ def build_response(
         # and _find_parent returns the whole _source — so the tool address the
         # msr_image FTP session needs rides along at no extra query.
         eqp_ip=_text(parent.get("eqp_ip")),
+        image_only=image_only,
         # The caller's value wins when it gave one, with the parent row as the
         # fallback -- the mock's precedence. This used to be the other way
         # round, so the skewvoir UI could pass total_images from the row it had

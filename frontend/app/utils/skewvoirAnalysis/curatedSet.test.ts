@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, unresolvedPicks } from './curatedSet.ts'
+import { TREND_LIMIT, isSetColdLoading, isSetCompatibilityKnown, isSetPoolComplete, rendersFocusAlone, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, shownView, unresolvedPicks } from './curatedSet.ts'
 
 interface MeasHistRowFixture { msr: string, msr_check: 'Yes' | 'No' }
 
@@ -210,4 +210,13 @@ test('setLoadIssues names the stage a set was lost at', () => {
     setLoadIssues({ ...clean, unresolved: 2, resolved: 5, loaded: 4 }),
     ['history-missing', 'files-missing']
   )
+})
+
+test('an image-only run opens as the gallery wherever its own CD would be drawn', () => {
+  assert.equal(shownView('dashboard', 'single', true), 'gallery')
+  assert.equal(shownView('correlation', 'single', true), 'gallery')
+  // In a set only the dashboard draws the focus; the others draw the members.
+  assert.equal(shownView('dashboard', 'set', true), 'gallery')
+  assert.equal(shownView('time-series', 'set', true), 'time-series')
+  assert.equal(shownView('dashboard', 'single', false), 'dashboard')
 })

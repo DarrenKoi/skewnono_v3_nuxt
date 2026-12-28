@@ -74,6 +74,34 @@ def test_a_class_name_cannot_leave_the_output_folder(bad):
         amat.verity_images_dir("/D_Drive/Output", bad)
 
 
+@pytest.mark.parametrize("report_dir", [
+    "DI/S2/CWD/Reports", "/D_Drive/Output/DI/S2/CWD/Reports/", "DI/S2/CWD",
+])
+def test_images_stand_beside_the_recorded_reports_folder(report_dir):
+    assert amat.verity_images_beside("/D_Drive/Output", report_dir) == "/D_Drive/Output/DI/S2/CWD/Images"
+
+
+@pytest.mark.parametrize("bad", ["../Other/Reports", "DI/../../Reports", "DI//Reports"])
+def test_a_reports_folder_cannot_leave_the_output_folder(bad):
+    with pytest.raises(InvalidLocator):
+        amat.verity_images_beside("/D_Drive/Output", bad)
+
+
+@pytest.mark.parametrize("header", [
+    b'FileVersion 1 2;\r\nPROCESS_DEVICE "DI/S2";\r\nLAYER_COUNT 3;\r\nLAYER "CWD";\r\n',
+    b"PROCESS_DEVICE DI/S2;\nLAYER CWD;\n",
+    b"PROCESS_DEVICE = DI/S2\nLAYER = CWD\n",
+])
+def test_the_kla_header_names_the_folder(header):
+    assert amat.kla_class_path(header) == "DI/S2/CWD"
+
+
+def test_a_kla_header_without_both_fields_names_no_folder():
+    for header in (b"", b"LAYER CWD;", b"PROCESS_DEVICE DI/S2;\nLAYER_COUNT 3;"):
+        with pytest.raises(ImageNotFound):
+            amat.kla_class_path(header)
+
+
 def test_provision_tiff_places():
     assert amat.provision_tiff_paths(PROVISION, "w.tif") == [
         "/P_Drive/Export/Images/w.tif", "/P_Drive/Export/Spreadsheet/Images/w.tif",
@@ -161,6 +189,8 @@ def test_an_expired_measurement_file_is_not_found(monkeypatch):
 
 class _Fleet:
     specs: list = []
+    folder = ""  # the only Images folder the tool has; "" = whichever is asked
+    down = False
 
     def __init__(self, **kw):
         pass
@@ -168,6 +198,13 @@ class _Fleet:
     def list_dirs(self, specs):
         _Fleet.specs += specs
         [listing] = specs[0].listings
+        if _Fleet.down:
+            return SimpleNamespace(listings=[], failures=[
+                SimpleNamespace(error="TimeoutError: timed out", remote_path=None)])
+        if _Fleet.folder and not listing.remote_dir.startswith(_Fleet.folder):
+            return SimpleNamespace(listings=[SimpleNamespace(paths=[])], failures=[SimpleNamespace(
+                error=f"list {listing.remote_dir} failed: error_perm: 550 not found",
+                remote_path=listing.remote_dir)])
         if listing.pattern:
             paths = [f"{listing.remote_dir}/{RUN}"]
         else:
@@ -187,17 +224,27 @@ class _Fleet:
 
 @pytest.fixture
 def verity(monkeypatch):
-    doc = {"eqp_id": "VS1", "class_name": "DI/S2/CWE", "minio_msr": f"amat_sem/x/M1/{KLA}"}
-    lookups = []
+    doc = {
+        "eqp_id": "VS1", "class_name": "DI/S2/CWE", "minio_msr": f"amat_sem/x/M1/{KLA}",
+        "verity_report_dir": "",
+    }
+    lookups, headers = [], []
 
     def parent(msr):
         lookups.append(msr)
         return doc
 
-    _Fleet.specs = []
+    class Store:
+        def get(self, key):
+            headers.append(key)
+            return b'PROCESS_DEVICE "DI/S2";\nLAYER "CWD";\n'
+
+    _Fleet.specs, _Fleet.folder, _Fleet.down = [], "", False
+    office._kla_class.cache_clear()
     monkeypatch.setattr(office, "FtpFleetDownloader", _Fleet)
     monkeypatch.setattr(office, "_verity_doc", parent)
-    return SimpleNamespace(doc=doc, lookups=lookups, cfg=office.load_config(ENV))
+    monkeypatch.setattr("minio_handler.MinioObject", Store)
+    return SimpleNamespace(doc=doc, lookups=lookups, headers=headers, cfg=office.load_config(ENV))
 
 
 def test_verity_images_come_from_the_run_folder_without_cond(verity):
@@ -214,6 +261,58 @@ def test_verity_images_come_from_the_run_folder_without_cond(verity):
     assert seen == {n: (f"{folder}/{n}", None) for n in ("a.jpg", "b.jpeg", "c.jpg")}
     assert verity.lookups == ["M1"], "one search per run, not per image"
     assert {(s.host, s.user) for s in _Fleet.specs if s.user} == {("10.0.0.7", "vuser")}
+
+
+def _served_from(verity, name="a.jpg"):
+    got = office.fetch_image(ImageLocator("10.0.0.7", "veritysem", "M1", name), _config=verity.cfg)
+    return got.data.decode()
+
+
+def test_a_recorded_report_dir_decides_the_folder_alone(verity):
+    verity.doc["verity_report_dir"] = "DI/S2/CWD/Reports"
+    _Fleet.folder = "/D_Drive/Output/DI/S2/CWD/Images"
+    assert _served_from(verity) == f"{_Fleet.folder}/{RUN}/a.jpg"
+    assert office.list_images("10.0.0.7", "veritysem", "M1", _config=verity.cfg) == ["a.jpg", "b.jpeg"]
+    # Its folder is gone: the older rules must not answer in its place.
+    office._verity_dir.cache_clear()
+    _Fleet.folder = "/D_Drive/Output/DI/S2/CWE/Images"
+    with pytest.raises(ImageNotFound):
+        _served_from(verity)
+    assert verity.headers == []
+
+
+def test_an_older_document_falls_back_to_the_kla_header(verity):
+    _Fleet.folder = "/D_Drive/Output/DI/S2/CWD/Images"  # class_name says CWE
+    assert _served_from(verity) == f"{_Fleet.folder}/{RUN}/a.jpg"
+    assert _served_from(verity, "b.jpeg") == f"{_Fleet.folder}/{RUN}/b.jpeg"
+    assert verity.headers == [f"amat_sem/x/M1/{KLA}"], "one header read per run, not per image"
+
+
+def test_the_kla_header_is_not_read_while_class_name_works(verity):
+    _Fleet.folder = "/D_Drive/Output/DI/S2/CWE/Images"
+    assert _served_from(verity) == f"{_Fleet.folder}/{RUN}/a.jpg"
+    assert verity.headers == []
+
+
+def test_a_tool_that_does_not_answer_is_unavailable_not_missing(verity):
+    _Fleet.down = True
+    with pytest.raises(SourceUnavailable):
+        _served_from(verity)
+    assert verity.headers == [], "a dead tool says nothing about the folder"
+
+
+def test_an_expired_kla_file_leaves_the_image_not_found(verity, monkeypatch):
+    class Gone(Exception):
+        code = "NoSuchKey"
+
+    _Fleet.folder = "/D_Drive/Output/DI/S2/CWD/Images"
+    for error, expected in ((Gone(), ImageNotFound), (OSError("minio"), SourceUnavailable)):
+        def read(self, key, error=error):
+            raise error
+
+        monkeypatch.setattr("minio_handler.MinioObject.get", read)
+        with pytest.raises(expected):
+            _served_from(verity)
 
 
 def test_verity_refuses_a_measurement_of_another_tool(verity):

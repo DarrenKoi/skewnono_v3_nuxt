@@ -60,6 +60,17 @@ export const shouldLoadSet = (scope: AnalysisScope, activeKind: SkewvoirViewKind
 export const rendersFocusAlone = (activeKind: SkewvoirViewKind): boolean =>
   activeKind === 'dashboard' || activeKind === 'gallery'
 
+/** The view that is really drawn. An image-only run has no CD, so every view that
+ *  would draw the focus's own numbers shows its images instead. Under `set` scope
+ *  that is the dashboard alone: the others draw the members, and the manifest has
+ *  already left the image-only ones out. */
+export const shownView = (
+  activeKind: SkewvoirViewKind,
+  scope: AnalysisScope,
+  imageOnlyFocus: boolean
+): SkewvoirViewKind =>
+  imageOnlyFocus && (scope === 'single' || activeKind === 'dashboard') ? 'gallery' : activeKind
+
 /** Whether the loaded set files are the WHOLE of the set currently being asked
  *  about — the input to activeParamPool's `setComplete`.
  *

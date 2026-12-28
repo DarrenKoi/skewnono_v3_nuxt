@@ -89,6 +89,7 @@ export type ExclusionReason
     | 'unit-mismatch'
     | 'method-mismatch'
     | 'metadata-missing'
+    | 'image-only'
 
 export interface ExclusionEntry {
   msr: string
@@ -135,7 +136,8 @@ export interface AnalysisManifest {
   requested: string[]
   // MSRs whose file actually loaded.
   loaded: string[]
-  // Loaded MSRs compatible with the focus (the focus is always included).
+  // Loaded MSRs compatible with the focus (the focus is always included, unless
+  // it is an image-only run: that one has no CD to compare anything with).
   included: string[]
   // Loaded MSRs excluded from the analysis, each with distinct reason codes.
   excluded: ExclusionEntry[]
