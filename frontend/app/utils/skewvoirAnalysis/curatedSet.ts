@@ -61,18 +61,15 @@ export const rendersFocusAlone = (activeKind: SkewvoirViewKind): boolean =>
   activeKind === 'dashboard' || activeKind === 'gallery'
 
 /** The view that is really drawn. An image-only run has no CD, so every view that
- *  would draw the focus's own CD shows its images instead. FDC is not CD, so
- *  its view still opens (user-confirmed 2026-12-28). Under `set` scope only the dashboard
- *  draws the focus: the others draw the members, and the manifest has already left
- *  the image-only ones out. */
+ *  would draw the focus's own numbers shows its images instead. Under `set` scope
+ *  that is the dashboard alone: the others draw the members, and the manifest has
+ *  already left the image-only ones out. */
 export const shownView = (
   activeKind: SkewvoirViewKind,
   scope: AnalysisScope,
   imageOnlyFocus: boolean
 ): SkewvoirViewKind =>
-  imageOnlyFocus && activeKind !== 'fdc' && (scope === 'single' || activeKind === 'dashboard')
-    ? 'gallery'
-    : activeKind
+  imageOnlyFocus && (scope === 'single' || activeKind === 'dashboard') ? 'gallery' : activeKind
 
 /** Whether the loaded set files are the WHOLE of the set currently being asked
  *  about — the input to activeParamPool's `setComplete`.

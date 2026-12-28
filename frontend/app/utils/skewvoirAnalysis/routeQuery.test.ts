@@ -24,11 +24,13 @@ import {
   parseTsAxis,
   parseTsBaseline,
   parseTsView,
+  hasView,
   parseView,
   qstr,
   toAnalysisQuery,
   type FocusIdentityRow
 } from './routeQuery.ts'
+import type { ToolType } from '../toolType.ts'
 
 test('qstr collapses an array query value to its first element', () => {
   assert.equal(qstr(['a', 'b']), 'a')
@@ -68,13 +70,20 @@ test('parseMsrList is empty when neither msrs nor msr is present', () => {
 })
 
 test('parseView passes through a whitelisted view kind', () => {
-  assert.equal(parseView('time-series'), 'time-series')
-  assert.equal(parseView('correlation'), 'correlation')
+  assert.equal(parseView('time-series', 'cd-sem'), 'time-series')
+  assert.equal(parseView('correlation', 'cd-sem'), 'correlation')
 })
 
 test('parseView falls back to "dashboard" for an unrecognized or missing value', () => {
-  assert.equal(parseView('not-a-real-view'), 'dashboard')
-  assert.equal(parseView(undefined), 'dashboard')
+  assert.equal(parseView('not-a-real-view', 'cd-sem'), 'dashboard')
+  assert.equal(parseView(undefined, 'cd-sem'), 'dashboard')
+})
+
+test('VeritySEM and Provision have no FDC view, not even from a link', () => {
+  assert.deepEqual(['cd-sem', 'hv-sem', 'veritysem', 'provision'].map(t => hasView('fdc', t as ToolType)), [true, true, false, false])
+  assert.equal(parseView('fdc', 'veritysem'), 'dashboard')
+  assert.equal(parseView('fdc', 'provision'), 'dashboard')
+  assert.equal(parseView('gallery', 'veritysem'), 'gallery')
 })
 
 test('parseSelection is null when the URL has no lot (empty state)', () => {
@@ -270,10 +279,10 @@ test('encodeFdcAxis / parseFdcAxis round-trip, and the default stays out of the 
 })
 
 test('the fdc view kind parses and survives a round trip', () => {
-  assert.equal(parseView('fdc'), 'fdc')
-  assert.equal(parseView('time-series'), 'time-series')
+  assert.equal(parseView('fdc', 'cd-sem'), 'fdc')
+  assert.equal(parseView('time-series', 'cd-sem'), 'time-series')
   // Still whitelisted — a hand-edited link falls back to the Dashboard.
-  assert.equal(parseView('fdc-analysis'), 'dashboard')
+  assert.equal(parseView('fdc-analysis', 'cd-sem'), 'dashboard')
 })
 
 test('parseTsView defaults to trend and corrects an unknown value', () => {

@@ -554,3 +554,12 @@ def test_without_a_true_flag_the_cd_stays(parent, expected):
     assert response["image_only"] is expected
     assert response["rows"][0]["cd_value"] == 41.5
     assert [(p["parameter"], p["mean"]) for p in response["parameters"]] == [("CD_TOP", 41.5)]
+
+
+@pytest.mark.parametrize("model, warns", [("VERITYSEM_5", False), ("PROVISION_10", False), ("CG6300", True)])
+def test_a_missing_fdc_is_a_fault_on_hitachi_only(caplog, model, warns):
+    """AMAT pickles carry no FDC, so an empty one there is not worth a log line."""
+    payload = {**_payload(), "dynamic_fdc": {}}
+    with caplog.at_level(logging.WARNING):
+        office_example.build_response(_MSR, {**_parent(), "eqp_model_cd": model}, payload)
+    assert any("do not match the row sequences" in r.message for r in caplog.records) is warns

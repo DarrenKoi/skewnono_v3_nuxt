@@ -1,4 +1,5 @@
 import type { MeasHistToolType } from '~/composables/useMeasHistApi'
+import { hasView } from '~/utils/skewvoirAnalysis/routeQuery'
 
 // The analysis workspace exposes 6 view modes in the left rail. Search is no
 // longer one of them — it is a separate landing route. The active view is
@@ -60,7 +61,7 @@ export const useSkewvoirWorkspace = (toolType: MeasHistToolType, toolLabel: stri
   return {
     toolType,
     toolLabel,
-    viewModes: SKEWVOIR_VIEW_MODES,
+    viewModes: SKEWVOIR_VIEW_MODES.filter(mode => hasView(mode.kind, toolType)),
     selection,
     mpParam: skRoute.mpParam,
     activeKind,

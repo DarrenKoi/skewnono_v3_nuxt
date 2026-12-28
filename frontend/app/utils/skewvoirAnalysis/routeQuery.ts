@@ -16,6 +16,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { SkewvoirSelection, SkewvoirViewKind } from '~/composables/useSkewvoirWorkspace'
 import type { AnalysisScope, SequenceAxisMode, TsAxisMode, TsBaseline, TsView } from './types.ts'
 import { DEFAULT_RANGE, DEFAULT_STDDEV, type MethodConfig } from '../anomaly/types.ts'
+import { SEM_TOOL_TYPES, type ToolType } from '../toolType.ts'
 
 export const DEFAULT_VIEW: SkewvoirViewKind = 'dashboard'
 
@@ -74,12 +75,17 @@ export const encodeParam = (parameter: string): string =>
 const isViewKind = (v: string): v is SkewvoirViewKind =>
   (VIEW_KINDS as readonly string[]).includes(v)
 
+/** Whether this tool family has the view. A VeritySEM or Provision MSR carries no
+ *  FDC, so those families have no FDC view (user-confirmed 2026-12-28). */
+export const hasView = (kind: SkewvoirViewKind, toolType: ToolType): boolean =>
+  kind !== 'fdc' || (SEM_TOOL_TYPES as readonly ToolType[]).includes(toolType)
+
 /** The active view, whitelisted against VIEW_KINDS — an unrecognized (or
- *  missing) `view` param falls back to the Dashboard rather than rendering
- *  nothing for a hand-edited link. */
-export const parseView = (raw: unknown): SkewvoirViewKind => {
+ *  missing) `view` param, or a view this tool family does not have, falls back to
+ *  the Dashboard rather than rendering nothing for a hand-edited link. */
+export const parseView = (raw: unknown, toolType: ToolType): SkewvoirViewKind => {
   const v = qstr(raw)
-  return v && isViewKind(v) ? v : DEFAULT_VIEW
+  return v && isViewKind(v) && hasView(v, toolType) ? v : DEFAULT_VIEW
 }
 
 /** Rebuild the selection from the query. No `lot` => no selection (empty

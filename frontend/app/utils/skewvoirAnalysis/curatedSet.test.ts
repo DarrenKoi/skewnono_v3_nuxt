@@ -215,8 +215,6 @@ test('setLoadIssues names the stage a set was lost at', () => {
 test('an image-only run opens as the gallery wherever its own CD would be drawn', () => {
   assert.equal(shownView('dashboard', 'single', true), 'gallery')
   assert.equal(shownView('correlation', 'single', true), 'gallery')
-  // FDC is not CD: its view opens and says there is no data.
-  assert.equal(shownView('fdc', 'single', true), 'fdc')
   // In a set only the dashboard draws the focus; the others draw the members.
   assert.equal(shownView('dashboard', 'set', true), 'gallery')
   assert.equal(shownView('time-series', 'set', true), 'time-series')

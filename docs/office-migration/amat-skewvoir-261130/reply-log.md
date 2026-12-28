@@ -150,7 +150,21 @@ Home 의 질문에 대한 답:
 
 ### 반영 (home)
 
-- 이미지 전용 실행에서도 FDC 분석 화면이 열리고, FDC 데이터가 없다고 표시합니다.
+- 이미지 전용 실행에서도 FDC 분석 화면이 열리게 했다가, 회신 5 에 따라 탭을 숨기는 것으로 바꿨습니다.
 - mock 은 VeritySEM · Provision 측정에 FDC 를 만들지 않습니다. 실제 pickle 에서 `fixed_fdc` 와
   `dynamic_fdc` 가 비어 있는지는 OFFICE-VERIFY 입니다. `docs/datatables/hitachi/msr_file_pickle.txt`
   에 적었습니다.
+
+## 회신 5 — 2026-12-28 (FDC 경고 로그와 FDC 탭)
+
+### 원문
+
+> VeritySEM, Provision은 그 경고 로그 안 남게 수정해줘
+>
+> VeritySEM과 Provision은 MSR에 FDC가 없으므로 FDC 탭을 숨겨줘.
+
+### 반영 (home)
+
+- `msr_file` office adapter 는 이 두 계열에서 `dynamic_fdc keys do not match the row sequences` 경고를
+  남기지 않습니다. Hitachi 는 그대로 남깁니다. `office.py` 를 갱신해야 적용됩니다.
+- 스큐보아 분석에서 이 두 계열은 FDC 분석 탭이 없습니다. `view=fdc` 링크는 측정 개요로 열립니다.

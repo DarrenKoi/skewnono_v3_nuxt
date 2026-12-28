@@ -29,12 +29,7 @@
       v-else-if="!hasData"
       class="dashboard-surface flex h-72 items-center justify-center rounded-(--sk-r-card) px-4 text-center sk-body"
     >
-      <template v-if="analysis.imageOnlyRun.value">
-        이미지 전용 실행입니다. {{ model.integrity.fdc ? 'FDC 와 비교할 CD 가 없습니다.' : 'FDC 데이터가 없습니다.' }}
-      </template>
-      <template v-else>
-        “{{ analysis.activeParamLabel.value }}” 측정점이 없습니다. 다른 파라미터를 선택하세요.
-      </template>
+      “{{ analysis.activeParamLabel.value }}” 측정점이 없습니다. 다른 파라미터를 선택하세요.
     </div>
 
     <template v-else>

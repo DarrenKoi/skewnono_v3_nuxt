@@ -565,7 +565,8 @@ def build_response(
         or _text(parent.get("class_name"))
     )
     records = _records(payload.get("df_result_data"))
-    provision = model_to_tool_type(_text(parent.get("eqp_model_cd"))) == "provision"
+    family = model_to_tool_type(_text(parent.get("eqp_model_cd")))
+    provision = family == "provision"
     if provision and records and not any("provision_image_refs" in rec for rec in records):
         _log.warning(
             "msr_file %s: Provision pickle has no provision_image_refs -- it predates the "
@@ -608,9 +609,12 @@ def build_response(
     # rather than raise: a diagnosable data fault should be named in the log,
     # not turned into a 500 for the whole page. The frontend surfaces the
     # same mismatch as a badge (SequenceModel.integrity).
+    #
+    # Not for AMAT: VeritySEM and Provision have no FDC (user-confirmed
+    # 2026-12-28), so there every measurement would log a fault that is none.
     expected = {str(r["sequence"]) for r in rows}
     actual = set(dynamic_fdc)
-    if expected != actual:
+    if family not in ("veritysem", "provision") and expected != actual:
         _log.warning(
             "msr_file %s: dynamic_fdc keys do not match the row sequences — "
             "%d rows, %d dynamic_fdc entries, %d rows without an entry, %d entries without a row",

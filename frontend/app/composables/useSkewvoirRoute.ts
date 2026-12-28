@@ -58,7 +58,7 @@ export const useSkewvoirRoute = (toolType: MeasHistToolType) => {
   // indistinguishable from a pick; the active-parameter rule needs the raw one.
   const mpParam = computed<string | undefined>(() => decodeParam(route.query.mp))
 
-  const view = computed<SkewvoirViewKind>(() => parseView(route.query.view))
+  const view = computed<SkewvoirViewKind>(() => parseView(route.query.view, toolType))
 
   // The Time-Series comparison set — an EXPLICIT, user-curated list of msr ids
   // carried in the URL (?msrs=a,b,c).

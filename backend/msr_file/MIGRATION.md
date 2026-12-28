@@ -81,6 +81,9 @@ actually has FDC data.
 because serving flagged data beats serving nothing. The frontend reports the
 same mismatch as a badge on the FDC 분석 view (`SequenceModel.integrity`).
 
+VeritySEM and Provision are left out: they have no FDC (user-confirmed
+2026-12-28), so their empty `dynamic_fdc` is not logged.
+
 A mismatch means the pickle's `df_result_data` and `dynamic_fdc` disagree about
 what was measured — investigate the post-processing pipeline, not the adapter.
 
