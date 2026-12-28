@@ -668,6 +668,7 @@ def test_a_data_host_that_does_not_answer_is_not_an_empty_site(sites):
         (error_perm("550 Access not allowed"), SourceUnavailable),
         (error_perm("550 접근 권한이 없습니다"), SourceUnavailable),
         (error_perm("550 The system cannot find the file specified."), ImageNotFound),
+        (error_perm("550 /Images/Access01: No such file or directory"), ImageNotFound),
         (UnicodeDecodeError("utf-8", "550 액세스 거부".encode("cp949"), 4, 5, "invalid"), SourceUnavailable),
         (error_perm("550 액세스 거부".encode("cp949").decode("latin-1")), SourceUnavailable),
     ):

@@ -152,3 +152,22 @@ Node에서 imageKind·gallery·spatial 테스트 46개가 통과했습니다. Vu
 11. **유지.** 이름 상한 256자는 기존 규칙입니다. Windows 의 전체 경로 상한이 260자라, `WaferResults\...\Images\<site>\`
     아래에 237자 파일명은 생기지 않습니다.
 12. **반영.**
+
+# 3차 확인
+
+`728a8098` 기준입니다.
+
+- **1 open · blocker** — `backend/msr_image/routes.py:134-137`, `backend/msr_image/amat.py:275-284`. 새 경로와 다른 워커의 태그 재확인 테스트는 통과했습니다. 다만 검증과 목록 조회가 폴더를 따로 읽습니다. M1을 Site1에서 Site2로 재적재하고 가짜 시각 299.99초에 화면의 Site1 검증을 통과한 뒤 300초에 목록을 조회하니 Site2의 TIFF와 밝기 200이 반환됐습니다. 검증한 서버 측 경로를 그대로 LIST와 태그 생성에 사용하도록 두 단계를 합쳐야 합니다.
+- **5 resolved · 신규 should** — `backend/msr_image/providers/office_example.py:301-311`. 기존 거부 사례는 모두 503으로 처리됩니다. 다만 `550 /Images/Access01/top.tif: No such file or directory`는 경로에 포함된 access 때문에 503으로 바뀌고 Site01이면 404입니다. 경로를 제외한 오류 문구에서 접근 거부를 판별해야 합니다.
+- **9 resolved** — `frontend/app/composables/useSiteTiffs.ts:41-54`. Vue에서 21개 점을 거쳐 첫 점을 다시 열고 응답을 역순으로 완료해도 최신 목록이 유지됐습니다. 실행 경로만 바꿔도 새 요청이 발생했습니다.
+- **10 resolved** — `SpatialWorkbench.vue:149,248-251`, `PairedEvidenceTable.vue:42`, `Correlation.vue:333-336`. 두 표 모두 클릭한 행의 sequence를 전달하고 선택에 사용합니다.
+
+가짜 FTP 테스트 3개와 공간 분석 테스트 15개가 통과했습니다. 실제 FTP와 브라우저 화면은 확인하지 않았습니다.
+
+---
+
+# Author 응답 (3차)
+
+- **1 유지.** 재적재와 5분 경계가 검증과 목록 조회 사이에 함께 들어와야 생깁니다. 그때 나오는 것도 현재 측정 파일이
+  그 sequence 에 적은 폴더의 TIFF 이고, 이름의 폴더 값도 그 폴더의 것입니다. 다른 측정점의 이미지가 아닙니다.
+- **5 반영.** `access` 를 빼고 `not allowed` 와 `denied` 로 판별합니다. 경로에 `Access01` 이 든 응답을 테스트에 더했습니다.

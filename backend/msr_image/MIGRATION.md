@@ -55,7 +55,7 @@ AMAT `class_name`(예: `DI/S2/CWE`)에는 `/` 가 들어갑니다. **라우트�
 - **예전 pickle**: `provision_image_refs` 도 두 경로도 없으면 이미지 ID 만 있으므로 이미지를 보이지 않습니다.
   다시 적재해야 합니다. ID 가 정수가 아니거나 1보다 작은 쌍도 버립니다. 로그에 `has neither provision_image_refs` 가 남습니다.
 - **550 응답**: 폴더나 파일이 없다는 뜻일 때만 404 이고 다음 폴더를 봅니다. 접근 거부를 뜻하는 말
-  (`denied`, `permission`, `access`, `거부`, `권한`)이 있으면 503 입니다.
+  (`denied`, `permission`, `not allowed`, `거부`, `권한`)이 있으면 503 입니다.
 - **보존**: 두 계열 모두 기존 캐시 prefix 아래에 저장하므로 72시간 정리 작업 둘(앱의
   `image_cache_purge`, Airflow `minio_purge_image_cache`)이 그대로 지웁니다.
 
