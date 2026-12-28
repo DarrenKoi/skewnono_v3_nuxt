@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { formatElapsed, KIND_LABEL } from '~/utils/liveAlarm'
 import type { LiveAlarmEvent } from '~/utils/liveAlarm'
-import type { ToolType } from '~/utils/toolType'
 
 const props = defineProps<{
   event: LiveAlarmEvent
@@ -11,6 +10,8 @@ const props = defineProps<{
   fabSegment: string
   fabBadge?: string
 }>()
+
+defineEmits<{ alignImages: [] }>()
 
 const elapsed = computed(() =>
   formatElapsed(Date.now() + props.serverOffsetMs - props.event.occurred_epoch * 1000)
@@ -30,10 +31,8 @@ const recipeLink = computed(() =>
 // value we have not seen before is exactly what we want surfaced.
 const isWarning = computed(() => props.event.al_type.toLowerCase() === 'warning')
 
-// Align reference images are worth a click, not a column. The board is a dense
-// 20-minute list and most rows are never opened, so the fetch — an FTP session
-// to a tool that is already failing to align — waits for someone to ask.
-const alignImagesOpen = ref(false)
+// Align reference images wait for a click: each fetch is an FTP session to a
+// tool that is already failing to align, and a poll redraws the whole list.
 const canShowAlignImages = computed(
   () => props.event.kind === 'align' && Boolean(props.event.recipe_id)
 )
@@ -97,6 +96,20 @@ const details = computed(() => [
         class="sk-meta"
       >recipe 정보 없음</span>
     </td>
+    <!-- Beside the recipe, not at the row's end: on the line this is the click that
+         follows reading an align alarm, many times a shift. -->
+    <td>
+      <UButton
+        v-if="canShowAlignImages"
+        icon="i-lucide-image"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        @click="$emit('alignImages')"
+      >
+        정렬 이미지
+      </UButton>
+    </td>
     <!-- AL_TEXT is the tool's own words for what failed. Two alids share the
          'meas' badge, so this line is what tells them apart, and it carries
          the alid so an unfamiliar message can be looked up. -->
@@ -126,29 +139,6 @@ const details = computed(() => [
       <p class="sk-meta">
         {{ event.lot_type_cd }}
       </p>
-    </td>
-    <td class="text-right">
-      <UButton
-        v-if="canShowAlignImages"
-        icon="i-lucide-image"
-        color="neutral"
-        variant="outline"
-        size="xs"
-        aria-label="정렬 이미지"
-        @click="alignImagesOpen = true"
-      />
-      <!-- The event's own fab, never `fabSegment` — that one is "r3,r4" once
-           more than one fab is selected. align-images takes ONE fab_name: the
-           office side builds a per-fab Redis key from it and term-matches it in
-           meas_hist, so a joined segment resolves to nothing. -->
-      <LiveAlarmAlignImagesModal
-        v-if="canShowAlignImages"
-        v-model:open="alignImagesOpen"
-        :tool-type="(toolSlug as ToolType)"
-        :fab="event.fab_name"
-        :recipe-id="event.recipe_id"
-        :eqp-id="event.eqp_id"
-      />
     </td>
   </tr>
 </template>

@@ -5,8 +5,8 @@
  * Answers "was the tool ever going to find this target" — it shows what the
  * recipe told the tool to look for, not what the tool saw when it failed (no
  * source for the latter is known). Fetched on open rather than with the board:
- * most alarms are never opened, and every fetch is an FTP session to a tool
- * that is, by definition, already having trouble.
+ * every fetch is an FTP session to a tool that is, by definition, already
+ * having trouble.
  *
  * A separate component from `recipeOpen/AlignPopup.vue` on purpose — that one
  * takes `wafer_align_info` rows as a prop, which only exist after a full .idp
@@ -78,7 +78,7 @@ async function load() {
 watch(open, (isOpen) => {
   if (!isOpen) return
   if (loadedFor.value !== wantKey.value && !pending.value) void load()
-})
+}, { immediate: true })
 </script>
 
 <template>

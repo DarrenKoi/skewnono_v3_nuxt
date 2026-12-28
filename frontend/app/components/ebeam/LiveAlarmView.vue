@@ -3,8 +3,9 @@
 // other Ebeam*View components: the page files stay thin wrappers that only
 // resolve the fab and sync navigation state.
 import { boardCounts, distinctLotCount, formatElapsed, filterEvents, groupMeasEvents, KIND_LABEL } from '~/utils/liveAlarm'
-import type { AlarmFilter } from '~/utils/liveAlarm'
+import type { AlarmFilter, LiveAlarmEvent } from '~/utils/liveAlarm'
 import { buildFabSegment } from '~/utils/fab'
+import type { ToolType } from '~/utils/toolType'
 
 const props = defineProps<{
   fabs: string[]
@@ -38,6 +39,16 @@ const grouped = computed(() => filter.value === 'meas')
 const visibleEvents = computed(() => grouped.value ? [] : filterEvents(events.value, filter.value))
 const measGroups = computed(() => grouped.value ? groupMeasEvents(events.value) : [])
 const hasRows = computed(() => visibleEvents.value.length > 0 || measGroups.value.length > 0)
+
+// Held by the board, not by the row: an alarm leaves the list after 20 minutes,
+// and the images someone is working from must not close with it. Every alarm
+// opened so far keeps its window, so going back to one asks the tool nothing.
+const alignEvents = ref<LiveAlarmEvent[]>([])
+const alignOpenId = ref('')
+const showAlignImages = (event: LiveAlarmEvent) => {
+  if (!alignEvents.value.some(opened => opened.id === event.id)) alignEvents.value.push(event)
+  alignOpenId.value = event.id
+}
 
 const boardEl = ref<HTMLElement | null>(null)
 watch(filter, () => boardEl.value?.scrollTo(0, 0))
@@ -187,19 +198,19 @@ useHead({
              would start to wrap; below it the card scrolls. -->
         <table
           v-if="hasRows"
-          class="w-full min-w-[1170px] table-fixed text-left [&_td]:px-2 [&_td]:py-0.5"
+          class="w-full min-w-[1175px] table-fixed text-left [&_td]:px-2 [&_td]:py-0.5"
         >
           <thead class="sticky top-0 z-10 bg-(--sk-surface) shadow-[inset_0_-1px_0_var(--sk-border)]">
             <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-2 [&>th]:py-2 [&>th]:font-semibold">
               <th
                 scope="col"
-                class="w-[7%]"
+                class="w-[6.5%]"
               >
                 발생
               </th>
               <th
                 scope="col"
-                class="w-[8%]"
+                class="w-[7.5%]"
               >
                 유형
               </th>
@@ -211,9 +222,15 @@ useHead({
               </th>
               <th
                 scope="col"
-                class="w-[21%]"
+                class="w-[20%]"
               >
                 Recipe
+              </th>
+              <th
+                scope="col"
+                class="w-[10%]"
+              >
+                정렬 이미지
               </th>
               <th scope="col">
                 알람
@@ -226,15 +243,9 @@ useHead({
               </th>
               <th
                 scope="col"
-                class="w-[6%]"
+                class="w-[5.5%]"
               >
                 등급
-              </th>
-              <th
-                scope="col"
-                class="w-[7%] text-right"
-              >
-                정렬 이미지
               </th>
             </tr>
           </thead>
@@ -248,6 +259,7 @@ useHead({
               :tool-slug="toolType"
               :fab-segment="fabSegment"
               :fab-badge="multiFab ? event.fab_name : ''"
+              @align-images="showAlignImages(event)"
             />
             <LiveAlarmMeasGroup
               v-for="group in measGroups"
@@ -304,5 +316,20 @@ useHead({
         아니라 이 보드에 포함되지 않습니다.
       </p>
     </template>
+
+    <!-- The event's own fab, never `fabSegment` — that one is "r3,r4" once
+         more than one fab is selected. align-images takes ONE fab_name: the
+         office side builds a per-fab Redis key from it and term-matches it in
+         meas_hist, so a joined segment resolves to nothing. -->
+    <LiveAlarmAlignImagesModal
+      v-for="event in alignEvents"
+      :key="event.id"
+      :open="alignOpenId === event.id"
+      :tool-type="(toolType as ToolType)"
+      :fab="event.fab_name"
+      :recipe-id="event.recipe_id"
+      :eqp-id="event.eqp_id"
+      @update:open="alignOpenId = ''"
+    />
   </div>
 </template>
