@@ -2,8 +2,8 @@
 // Shared view for the 라이브 알람 board, one per tool type. Same shape as the
 // other Ebeam*View components: the page files stay thin wrappers that only
 // resolve the fab and sync navigation state.
-import { boardCounts, distinctLotCount, formatElapsed, filterEvents, groupMeasEvents, inScope, scopeGroups, KIND_LABEL } from '~/utils/liveAlarm'
-import type { AlarmFilter, ScopeGroup } from '~/utils/liveAlarm'
+import { boardCounts, distinctLotCount, formatElapsed, filterEvents, groupMeasEvents, KIND_LABEL } from '~/utils/liveAlarm'
+import type { AlarmFilter } from '~/utils/liveAlarm'
 import { buildFabSegment } from '~/utils/fab'
 
 const props = defineProps<{
@@ -23,11 +23,6 @@ const {
 const highlightSet = computed(() => new Set(highlightIds.value))
 const counts = computed(() => boardCounts(events.value))
 
-// Every event on the board, align and meas alike, regardless of the selected
-// tab: how far a recipe, tool or lot reaches is a property of the window, not
-// of the view the user happens to be in.
-const scope = computed(() => scopeGroups(events.value))
-
 const filter = useLiveAlarmFilter()
 
 const chips = computed<{ value: AlarmFilter, label: string, count: number }[]>(() => [
@@ -36,54 +31,22 @@ const chips = computed<{ value: AlarmFilter, label: string, count: number }[]>((
   { value: 'meas', label: KIND_LABEL.meas, count: counts.value.meas }
 ])
 
-// The 사건 범위 group the board is narrowed to. It replaces the kind filter
-// while it is on rather than stacking with it: a group counts both kinds, so
-// the two together could leave a group saying 5건 beside an empty board. The
-// stored kind is untouched and comes back when the group is dropped.
-const picked = ref<Pick<ScopeGroup, 'key' | 'label'> | null>(null)
-const pickKind = (value: AlarmFilter) => {
-  picked.value = null
-  filter.value = value
-}
-// The scope chip goes away with the click that clears it, so focus moves to the
-// kind that is back in force.
-const kindChips = ref<HTMLElement | null>(null)
-const clearScope = async () => {
-  picked.value = null
-  await nextTick()
-  kindChips.value?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
-}
-const pickScope = (group: ScopeGroup) => {
-  if (picked.value?.key === group.key) return void (picked.value = null)
-  // Only a recipe is keyed by fab. A lot or a tool can gain rows from another
-  // fab on the next poll, so naming one here would go stale.
-  const prefix = group.key.startsWith('lot:')
-    ? 'lot '
-    : group.key.startsWith('recipe:') && multiFab.value ? `${group.fabNames[0]} · ` : ''
-  picked.value = { key: group.key, label: `${prefix}${group.label}` }
-}
-
-const grouped = computed(() => !picked.value && filter.value === 'meas')
+const grouped = computed(() => filter.value === 'meas')
 
 // The flat list. 'meas' renders groups instead, so this stays empty there
 // rather than carrying a list nothing reads.
-const visibleEvents = computed(() => {
-  const key = picked.value?.key
-  if (key) return events.value.filter(event => inScope(event, key))
-  return grouped.value ? [] : filterEvents(events.value, filter.value)
-})
+const visibleEvents = computed(() => grouped.value ? [] : filterEvents(events.value, filter.value))
 const measGroups = computed(() => grouped.value ? groupMeasEvents(events.value) : [])
 const hasRows = computed(() => visibleEvents.value.length > 0 || measGroups.value.length > 0)
 
 const boardEl = ref<HTMLElement | null>(null)
-watch([filter, picked], () => boardEl.value?.scrollTo(0, 0))
+watch(filter, () => boardEl.value?.scrollTo(0, 0))
 
 // Per-mode, because "이 팹은 조용하다" and "이 필터에 해당하는 것이 없다" are
 // different facts and a single sentence can only claim one of them.
 const emptyMessage = computed(() => {
   // First: nothing about the last 20 minutes holds while the feed is behind.
   if (error.value || feedStatus.value === 'stale') return '마지막으로 받은 목록에 표시할 알람이 없습니다.'
-  if (picked.value) return `최근 20분간 ${picked.value.label} 알람이 더 이상 없습니다.`
   return {
     all: '최근 20분간 알람이 없습니다.',
     align: '최근 20분간 Align 실패가 없습니다.',
@@ -183,7 +146,7 @@ useHead({
     />
 
     <!-- Every mode renders the same "not collected" sentence on such a fab, so
-         the chips and the rail would offer choices that do nothing. -->
+         the chips would offer choices that do nothing. -->
     <div
       v-if="feedStatus === 'not_configured'"
       class="dashboard-surface rounded-[var(--sk-r-card)]"
@@ -200,7 +163,6 @@ useHead({
 
     <template v-else>
       <div
-        ref="kindChips"
         role="group"
         aria-label="알람 종류 필터"
         class="flex shrink-0 flex-wrap items-center gap-1.5"
@@ -210,132 +172,111 @@ useHead({
           :key="chip.value"
           :label="chip.label"
           :count="chip.count"
-          :active="!picked && filter === chip.value"
-          @click="pickKind(chip.value)"
-        />
-        <SkChip
-          v-if="picked"
-          class="ml-3"
-          icon="i-lucide-x"
-          :label="`${picked.label} 만`"
-          :count="visibleEvents.length"
-          active
-          @click="clearScope"
+          :active="filter === chip.value"
+          @click="filter = chip.value"
         />
       </div>
 
-      <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(300px,19.5vw,372px)] gap-3">
-        <div
-          ref="boardEl"
-          class="dashboard-surface overflow-auto rounded-[var(--sk-r-card)]"
+      <div
+        ref="boardEl"
+        class="dashboard-surface min-h-0 flex-1 overflow-auto rounded-[var(--sk-r-card)]"
+      >
+        <!-- Every column is a share of the table, 알람 the largest, so a narrower
+             window takes a little from each. Fixed widths beside one free column
+             took it all from the longest text. The floor is where the text
+             would start to wrap; below it the card scrolls. -->
+        <table
+          v-if="hasRows"
+          class="w-full min-w-[1170px] table-fixed text-left [&_td]:px-2 [&_td]:py-0.5"
         >
-          <!-- 알람 takes what the other columns leave, so they stay as tight as
-               their content and the table keeps a floor. Without the floor the
-               longest text on the board is the first thing a narrower window
-               crushes. -->
-          <table
-            v-if="hasRows"
-            class="w-full min-w-[1010px] table-fixed text-left [&_td]:px-2 [&_td]:py-0.5"
-          >
-            <thead class="sticky top-0 z-10 bg-(--sk-surface) shadow-[inset_0_-1px_0_var(--sk-border)]">
-              <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-2 [&>th]:py-2 [&>th]:font-semibold">
-                <th
-                  scope="col"
-                  class="w-19"
-                >
-                  발생
-                </th>
-                <th
-                  scope="col"
-                  class="w-22"
-                >
-                  유형
-                </th>
-                <th
-                  scope="col"
-                  class="w-32"
-                >
-                  장비
-                </th>
-                <th
-                  scope="col"
-                  class="w-[15%]"
-                >
-                  Recipe
-                </th>
-                <th scope="col">
-                  알람
-                </th>
-                <th
-                  scope="col"
-                  class="w-24"
-                >
-                  Lot · FOUP
-                </th>
-                <th
-                  scope="col"
-                  class="w-17"
-                >
-                  등급
-                </th>
-                <th
-                  scope="col"
-                  class="w-19 text-right"
-                >
-                  정렬 이미지
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <LiveAlarmRow
-                v-for="event in visibleEvents"
-                :key="event.id"
-                :event="event"
-                :server-offset-ms="serverOffsetMs"
-                :is-new="highlightSet.has(event.id)"
-                :tool-slug="toolType"
-                :fab-segment="fabSegment"
-                :fab-badge="multiFab ? event.fab_name : ''"
-              />
-              <LiveAlarmMeasGroup
-                v-for="group in measGroups"
-                :key="group.key"
-                :group="group"
-                :server-offset-ms="serverOffsetMs"
-                :highlight-ids="highlightIds"
-                :tool-slug="toolType"
-                :fab-segment="fabSegment"
-                :fab-badge="multiFab ? (group.events[0]?.fab_name ?? '') : ''"
-              />
-            </tbody>
-          </table>
-
-          <div
-            v-else
-            class="flex flex-col items-center gap-3 px-4 py-12"
-          >
-            <p class="sk-body text-(--sk-ink-muted)">
-              {{ emptyMessage }}
-            </p>
-            <UButton
-              v-if="events.length"
-              color="neutral"
-              variant="outline"
-              label="전체 보기"
-              @click="pickKind('all')"
+          <thead class="sticky top-0 z-10 bg-(--sk-surface) shadow-[inset_0_-1px_0_var(--sk-border)]">
+            <tr class="text-[11px] text-(--sk-ink-muted) [&>th]:px-2 [&>th]:py-2 [&>th]:font-semibold">
+              <th
+                scope="col"
+                class="w-[7%]"
+              >
+                발생
+              </th>
+              <th
+                scope="col"
+                class="w-[8%]"
+              >
+                유형
+              </th>
+              <th
+                scope="col"
+                class="w-[12%]"
+              >
+                장비
+              </th>
+              <th
+                scope="col"
+                class="w-[21%]"
+              >
+                Recipe
+              </th>
+              <th scope="col">
+                알람
+              </th>
+              <th
+                scope="col"
+                class="w-[8%]"
+              >
+                Lot · FOUP
+              </th>
+              <th
+                scope="col"
+                class="w-[6%]"
+              >
+                등급
+              </th>
+              <th
+                scope="col"
+                class="w-[7%] text-right"
+              >
+                정렬 이미지
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <LiveAlarmRow
+              v-for="event in visibleEvents"
+              :key="event.id"
+              :event="event"
+              :server-offset-ms="serverOffsetMs"
+              :is-new="highlightSet.has(event.id)"
+              :tool-slug="toolType"
+              :fab-segment="fabSegment"
+              :fab-badge="multiFab ? event.fab_name : ''"
             />
-          </div>
-        </div>
+            <LiveAlarmMeasGroup
+              v-for="group in measGroups"
+              :key="group.key"
+              :group="group"
+              :server-offset-ms="serverOffsetMs"
+              :highlight-ids="highlightIds"
+              :tool-slug="toolType"
+              :fab-segment="fabSegment"
+              :fab-badge="multiFab ? (group.events[0]?.fab_name ?? '') : ''"
+            />
+          </tbody>
+        </table>
 
-        <!-- `Date.now()` is read at render, and a poll replaces `events`, so the
-             clock advances once per poll — the same cadence the rows use. -->
-        <LiveAlarmScopePanel
-          :scope="scope"
-          :server-now="Date.now() + serverOffsetMs"
-          :multi-fab="multiFab"
-          :picked="picked?.key"
-          @pick="pickScope"
-        />
+        <div
+          v-else
+          class="flex flex-col items-center gap-3 px-4 py-12"
+        >
+          <p class="sk-body text-(--sk-ink-muted)">
+            {{ emptyMessage }}
+          </p>
+          <UButton
+            v-if="events.length"
+            color="neutral"
+            variant="outline"
+            label="전체 보기"
+            @click="filter = 'all'"
+          />
+        </div>
       </div>
 
       <!-- Reported outside the board, not as a row: these alarms belong to no
