@@ -86,7 +86,7 @@ DB 와 저장소에 쌓이는 key 가운데 **무엇을, 누가, 언제, 며칠 
 
 | 대상 | 확인할 내용 |
 | --- | --- |
-| OpenSearch `meas_hist_veritysem`, `meas_hist_provision` | `ops_index_mgmt/` 에 정책이 없습니다. 사무실에서 ISM 을 따로 걸었는지 확인하고, 없으면 Hitachi 와 같은 365일을 적용할지 정합니다 |
+| OpenSearch `meas_hist_veritysem`, `meas_hist_provision` | `ops_index_mgmt/` 에 정책이 없습니다. rollover 60일 · 삭제 365일로 거는 [지시문](../office-migration/to-office-amat-meas-hist-ism-261230.md)을 만들었습니다(2026-12-30, 회신 전). 회신이 오면 3번 표로 옮깁니다 |
 | OpenSearch `verity_hw_monitor`, `provision_hw_monitor` | 10분 단위로 쌓이는데 `ops_index_mgmt/` 에 정책이 없습니다. 보존 기간과 삭제 주체를 확인합니다 |
 | AFM Redis 목록과 MinIO 객체 | 3개월로 정했습니다(`docs/datatables/afm/afm_redis.txt`). 삭제는 적재 쪽 몫이며 실제로 도는지 확인합니다 |
 | Airflow DAG 3개 | dry-run Variable 이 `false` 인지 확인합니다 |
