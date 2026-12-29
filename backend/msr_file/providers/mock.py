@@ -118,8 +118,10 @@ PROVISION PARAMETERS (user-confirmed 2026-12-29) are the CSV's columns, ``DM000`
 What they are stands in ``exe_detail_info.provision_dm_labels``, copied from the
 CSV's Labels Legend by the loader, on newly loaded files only: here every run from
 ``_LEGEND_SINCE`` on. Only ``Dimension`` is a CD. Older files do not say
-(``is_cd`` None), and write -999 where there is no value. The names, attributes and
-the type of a column that is not a Dimension are fabricated (OFFICE-VERIFY).
+(``is_cd`` None), and write -999 where there is no value. The office agreed to load
+the legend under this key and shape (user-confirmed 2026-12-29); no such pickle has
+been seen yet. The names, attributes and the type of a column that is not a Dimension
+are fabricated (OFFICE-VERIFY).
 
 NO FDC ON AMAT (user-confirmed 2026-12-28; the real pickles are OFFICE-VERIFY).
 VeritySEM and Provision measurements carry no FDC: ``fixed_fdc``, ``dynamic_fdc``

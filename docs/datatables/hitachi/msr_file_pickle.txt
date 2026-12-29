@@ -248,8 +248,9 @@ columns : value (examples)
     - 접속 대상은 UNC 의 서버가 아니라 장비 명부의 확인된 data_ip 입니다.
     - FTP 루트의 대소문자는 장비 명부에 보이는 것을 따릅니다. 명부에는 spreadsheet_path 의 드라이브
       하나만 보이므로(/P_Drive 또는 /p_drive) 나머지 드라이브도 같은 표기로 봅니다(OFFICE-VERIFY).
-"provision_dm_labels" : **Provision 전용, 적재 예정** (2026-12-29 home 이 정한 이름). CSV 의 Labels
-    Legend 를 DM 열마다 옮긴 dict 입니다. key 는 df_result_data 의 parameter 와 같은 글자입니다.
+"provision_dm_labels" : **Provision 전용, 적재 예정**. 이름과 모양은 home 이 정했고 office 가 이대로
+    적재하기로 했습니다(user-confirmed 2026-12-29). 적재된 pickle 은 아직 확인하지 못했습니다(OFFICE-VERIFY).
+    CSV 의 Labels Legend 를 DM 열마다 옮긴 dict 입니다. key 는 df_result_data 의 parameter 와 같은 글자입니다.
       {"DM000": {"measurement_name": 측정명, "attribute_name": 속성명, "measurement_type": 측정 유형}, ...}
     - measurement_type 이 Dimension 인 열만 CD 입니다(대소문자 · 앞뒤 공백 무시).
     - Dimension 이 아닌 열은 cd_value 를 None 으로 내보내고 parameters 에 넣지 않습니다.

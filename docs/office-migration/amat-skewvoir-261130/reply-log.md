@@ -227,3 +227,21 @@ key 는 `df_result_data` 의 `parameter` 값과 글자가 같아야 합니다.
 - 규칙은 `backend/msr_file/MIGRATION.md` 의 Status 와 `backend/msr_image/MIGRATION.md` 의 AMAT 절에, 필드는
   `docs/datatables/hitachi/msr_file_pickle.txt` 에 있습니다.
 - Office 에서는 `msr_file` 과 `msr_image` 의 `office.py` 를 함께 갱신해야 합니다.
+
+## 회신 7 — 2026-12-29 (Labels Legend 의 pickle 모양 확정)
+
+### 원문
+
+> 전달 완료. Legend 원하는 방식으로 진행하기로 했어.
+
+### 읽은 방법
+
+- 회신 6 의 "적재기에 요청하는 pickle 모양" 을 그대로 쓴다는 뜻으로 읽었습니다. key 는
+  `exe_detail_info["provision_dm_labels"]` 이고, 열마다 `measurement_name`, `attribute_name`,
+  `measurement_type` 을 넣습니다.
+- 적재가 끝났다는 회신은 아닙니다. 적재된 pickle 의 확인은 남아 있습니다(`OFFICE-VERIFY`).
+
+### 반영 (home)
+
+- 코드는 이미 이 모양을 읽으므로 바뀌지 않았습니다. `docs/datatables/hitachi/msr_file_pickle.txt` 와
+  `backend/msr_file/providers/mock.py` 의 설명에 합의된 이름임을 적었습니다.
