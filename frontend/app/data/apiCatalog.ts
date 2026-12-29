@@ -757,9 +757,9 @@ print(f"받지 못한 MSR {len(skipped)}개:", skipped[:5])`
       {
         method: 'GET',
         path: '/api/meas-hist/search',
-        summary: '측정 이력을 검색해 MSR 목록을 찾습니다. 스큐보아 검색창이 쓰는 endpoint입니다. fab, model, eq, recipe, lot, msr, q는 여러 번 주면 OR, 서로 다른 조건끼리는 AND로 묶입니다. tool_type, from, to, offset, limit은 한 번만 줄 수 있고 두 번 주면 400입니다. 최신 측정이 먼저 옵니다. 아래 목록에 없는 인자도 400으로 거절합니다 — 인자 이름(lot, eq, fab, recipe)은 응답 row의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)과 다릅니다.',
+        summary: '측정 이력을 검색해 MSR 목록을 찾습니다. 스큐보아 검색창이 쓰는 endpoint입니다. tool_type, fab, model, eq, recipe, lot, msr, q는 여러 번 주면 OR, 서로 다른 조건끼리는 AND로 묶입니다. from, to, offset, limit은 한 번만 줄 수 있고 두 번 주면 400입니다. 최신 측정이 먼저 옵니다. 아래 목록에 없는 인자도 400으로 거절합니다 — 인자 이름(lot, eq, fab, recipe)은 응답 row의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)과 다릅니다.',
         args: [
-          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 cd-sem과 hv-sem만 검색합니다 — Provision과 VeritySEM 측정은 tool_type을 지정해야 나옵니다' },
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem. 반복하면 그 계열들을 함께 검색합니다. 생략하면 cd-sem과 hv-sem만 검색합니다 — Provision과 VeritySEM 측정은 tool_type을 지정해야 나옵니다' },
           { name: 'fab', kind: 'query', required: false, note: 'fab 이름 (예: M16A, R3). 반복 가능' },
           { name: 'eq', kind: 'query', required: false, note: '장비 ID (sem-list의 eqp_id). 반복 가능' },
           { name: 'model', kind: 'query', required: false, note: '장비 모델 (eqp_model_cd). 반복 가능' },
@@ -796,7 +796,7 @@ print(page["total"], msrs[:5])`
         path: '/api/meas-hist/facets',
         summary: '측정 이력에 실제로 있는 fab, 장비 모델, 장비 ID와 각각의 측정 건수를 반환합니다. search에 넣을 값을 모를 때 먼저 호출하십시오.',
         args: [
-          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem 중 하나. 생략하면 cd-sem과 hv-sem' }
+          { name: 'tool_type', kind: 'query', required: false, note: 'cd-sem, hv-sem, provision, veritysem. 반복 가능. 생략하면 cd-sem과 hv-sem' }
         ],
         response: 'MeasHistFacetsResponse — anchor는 데이터가 있는 마지막 날, retention_days는 보관 일수',
         example: { path: '/meas-hist/facets', query: { tool_type: 'cd-sem' }, timeout: 30 }

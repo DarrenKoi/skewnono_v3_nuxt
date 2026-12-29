@@ -8,23 +8,20 @@ measurement executions. Connection plumbing, the lot_id<->lot_cd bridge, and
 the shared anchor come from ``backend/ebeam/_office_meas_hist.py``
 (see its docstring for the data layout and the KST-as-UTC timezone contract).
 
-tool_type=None is the DEFAULT skewvoir request, not an edge case: the 검색 UI
-sends ``tool_type`` only when the user picks exactly one 카테고리 (CD-SEM /
-HV-SEM). Every other search hits BOTH aliases in one request
-(``meas_hist_cdsem,meas_hist_hvsem``), so office verification must cover the
-no-tool_type path — including that ``_hit_tool_type`` correctly recovers the
-family from each hit's ``_index`` name on the real cluster. The dropdown
+A tuple of all four families is the DEFAULT skewvoir request, not an edge case:
+the 검색 UI names every family until the user picks a 카테고리. One request then
+reads all the named aliases, so office verification must cover that path —
+including that ``_hit_tool_type`` correctly recovers the family from each hit's
+``_index`` name on the real cluster. The dropdown
 cascade (FAB → 카테고리 → 장비 모델 → EQ) is frontend-only via sem_list;
 facets stay a single un-cascaded aggregation per scope.
 
 AMAT (VeritySEM / Provision, office 확인 2026-12-07): ``meas_hist_veritysem`` /
 ``meas_hist_provision`` carry the same mapping and document rules as the
 Hitachi aliases (docs/datatables/{veritysem,provision}/meas_hist.txt). They are
-read ONLY when asked for by name — ``tool_type=veritysem`` / ``provision``, the
-AMAT 스큐보아 landings — or by msr (``find_meas_hist_by_msr``, the hardware
-window). tool_type=None stays the Hitachi pair: the CD/HV 스큐보아 landings and
-the recipe-search 측정 이력 view must not start listing AMAT rows they cannot
-open.
+read ONLY when asked for by name — ``veritysem`` / ``provision``, alone or in a
+tuple — or by msr (``find_meas_hist_by_msr``, the hardware window).
+tool_type=None stays the Hitachi pair for callers that name no family.
 
 Contract-gap derivations — the office documents lack four MeasHistRow fields
 (docs/datatables/hitachi/meas_hist.txt office section):
@@ -114,6 +111,7 @@ from backend.meas_hist.providers.mock import (
     MAX_RESULT_WINDOW,
     RECIPE_HISTORY_DAYS,
     RETENTION_DAYS,
+    ToolScope,
     ToolType,
 )
 
@@ -143,7 +141,9 @@ _RECIPE_FABS_SIZE = 16
 _FAMILY_INDEX: dict[str, str] = {**_INDEX, **_AMAT_INDEX}
 
 
-def _indices(tool_type: ToolType | None) -> str:
+def _indices(tool_type: ToolScope) -> str:
+    if isinstance(tool_type, tuple):
+        return ",".join(_FAMILY_INDEX[family] for family in tool_type)
     return _FAMILY_INDEX[tool_type] if tool_type else _ALL_INDICES
 
 
@@ -157,8 +157,8 @@ _INDEX_TOKENS: tuple[tuple[str, ToolType], ...] = (
 )
 
 
-def _hit_tool_type(hit: dict[str, Any], tool_type: ToolType | None) -> ToolType:
-    if tool_type:
+def _hit_tool_type(hit: dict[str, Any], tool_type: ToolScope) -> ToolType:
+    if tool_type and not isinstance(tool_type, tuple):
         return tool_type
     # Backing index names carry the family token (alias == index, or rollover
     # names like meas_hist_hvsem-000001). "cd-sem" is the fallback family.
@@ -189,7 +189,7 @@ def _int(value: Any) -> int:
 
 def _row(
     hit: dict[str, Any],
-    tool_type: ToolType | None,
+    tool_type: ToolScope,
     bridge: dict[str, str],
 ) -> MeasHistRow:
     src = hit.get("_source", {})
@@ -236,7 +236,7 @@ def _row(
     )
 
 
-def _rows(result: dict[str, Any], tool_type: ToolType | None) -> list[MeasHistRow]:
+def _rows(result: dict[str, Any], tool_type: ToolScope) -> list[MeasHistRow]:
     hits = result.get("hits", {}).get("hits", [])
     # Nice-to-have: a lot-history hiccup degrades lot_cd to "" per row rather
     # than failing the listing.
@@ -254,6 +254,14 @@ def _total(result: dict[str, Any]) -> int:
 # --- Retention window (semantics copied from the mock verbatim) --------------
 
 
+def _whole_second(latest: datetime) -> datetime:
+    """Range bounds go out at whole seconds (_ts); a fractional max would sit
+    just past ``lte`` and drop the newest row. Round up instead."""
+    if latest.microsecond:
+        return latest.replace(microsecond=0) + timedelta(seconds=1)
+    return latest
+
+
 def _family_anchor(index: str):
     """TTL-cached latest ``timestamp`` of one AMAT alias.
 
@@ -268,12 +276,7 @@ def _family_anchor(index: str):
         value = _aggregate(index, aggs, None).get("max_ts", {}).get("value_as_string")
         if not value:
             return get_anchor_time()
-        latest_ts = _parse_dt(value)
-        # Range bounds go out at whole seconds (_ts); a fractional max would
-        # sit just past `lte` and drop the newest row. Round up instead.
-        if latest_ts.microsecond:
-            latest_ts = latest_ts.replace(microsecond=0) + timedelta(seconds=1)
-        return latest_ts
+        return _whole_second(_parse_dt(value))
 
     latest.__name__ = f"anchor_{index}"
     return _ttl_cache(latest)
@@ -283,15 +286,19 @@ _AMAT_ANCHOR = {family: _family_anchor(index) for family, index in _AMAT_INDEX.i
 
 
 def _anchor(tool_type: ToolType | None) -> datetime:
-    """The data clock for one search scope: an AMAT family's own latest
-    timestamp, otherwise the shared Hitachi anchor."""
+    """The data clock of one family: an AMAT family's own latest timestamp,
+    otherwise the shared Hitachi anchor."""
     family_anchor = _AMAT_ANCHOR.get(tool_type or "")
-    return family_anchor() if family_anchor else get_anchor_time()
+    return family_anchor() if family_anchor else _whole_second(get_anchor_time())
 
 
-def _retention_window(tool_type: ToolType | None = None) -> tuple[datetime, datetime]:
-    end = _anchor(tool_type)
-    return end - timedelta(days=RETENTION_DAYS), end
+def _retention_window(tool_type: ToolScope = None) -> tuple[datetime, datetime]:
+    """Every named family's own 60 days: from the oldest floor to the newest
+    clock. One window off the newest clock would hide a family whose loader
+    has stalled, although searching that family alone still finds it."""
+    families = tool_type if isinstance(tool_type, tuple) else (tool_type,)
+    anchors = [_anchor(family) for family in families]
+    return min(anchors) - timedelta(days=RETENTION_DAYS), max(anchors)
 
 
 def _parse_date(value: str | None) -> tuple[datetime | None, bool]:
@@ -312,7 +319,7 @@ def _parse_date(value: str | None) -> tuple[datetime | None, bool]:
 def _resolve_window(
     date_from: str | None,
     date_to: str | None,
-    tool_type: ToolType | None = None,
+    tool_type: ToolScope = None,
 ) -> tuple[datetime, datetime, bool, datetime]:
     """Intersect the caller's range with retention — mirror of the mock.
 
@@ -543,7 +550,7 @@ def find_meas_hist_in_window(eqp_id: str, start: datetime, end: datetime) -> Mea
 
 
 def search_meas_hist(
-    tool_type: ToolType | None = None,
+    tool_type: ToolScope = None,
     fab: list[str] | None = None,
     model: list[str] | None = None,
     eq: list[str] | None = None,
@@ -716,7 +723,7 @@ def search_meas_hist(
     )
 
 
-def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsResponse:
+def get_meas_hist_facets(tool_type: ToolScope = None) -> MeasHistFacetsResponse:
     """Dropdown options — only values that actually exist inside retention.
 
     Terms aggregations ordered by key (the mock sorts alphabetically).
@@ -740,8 +747,9 @@ def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsRes
         ]
 
     return MeasHistFacetsResponse(
-        tool_type=tool_type,
+        tool_type=None if isinstance(tool_type, tuple) else tool_type,
         anchor=ceiling.strftime("%Y-%m-%d"),
+        floor=floor.strftime("%Y-%m-%d"),
         retention_days=RETENTION_DAYS,
         fab=facet("fab"),
         model=facet("model"),
@@ -760,14 +768,22 @@ if __name__ == "__main__":
     print(f"models: {[(f['value'], f['count']) for f in facets['model']][:8]}")
     print(f"eqs:    {len(facets['eq'])} distinct")
 
-    # The skewvoir default: no 카테고리 picked -> tool_type=None -> one request
-    # across BOTH aliases. Rows must come back with a per-hit tool_type.
-    both = search_meas_hist(limit=5)
-    families = {row["tool_type"] for row in both["rows"]}
+    # The skewvoir default: no 카테고리 picked -> all four aliases in one request.
+    # Every row must carry its own family; the timings are what home cannot measure.
+    from time import perf_counter
+
+    every: tuple[ToolType, ...] = ("cd-sem", "hv-sem", "veritysem", "provision")
+    get_meas_hist_facets(every)  # warms the anchors, so only the search is timed
+    began = perf_counter()
+    together = search_meas_hist(tool_type=every, limit=50)
+    took = perf_counter() - began
     print(
-        f"\nsearch BOTH indices: total={both['total']} families_seen={families} "
-        "(hvsem rows only appear if that alias has recent data)"
+        f"\nsearch ALL FOUR: total={together['total']} in {took:.2f}s "
+        f"range={together['range']} families_seen={ {row['tool_type'] for row in together['rows']} }"
     )
+    began = perf_counter()
+    text = search_meas_hist(tool_type=every, q=["CD"], limit=50)
+    print(f"  free text 'CD': total={text['total']} in {perf_counter() - began:.2f}s")
 
     page = search_meas_hist(tool_type="cd-sem", limit=5)
     print(

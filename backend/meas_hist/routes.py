@@ -8,6 +8,7 @@ from backend.ebeam._tool_specs import SLUG_TO_TOOL_TYPE
 from backend.meas_hist.contracts import MeasHistWindowResponse
 from backend.meas_hist.data import (
     DEFAULT_LIMIT,
+    ToolScope,
     ToolType,
     find_meas_hist_in_window,
     get_meas_hist,
@@ -46,6 +47,17 @@ def _resolve_tool_type() -> ToolType | None:
     if raw not in VALID_TOOL_TYPES:
         raise _UnknownToolType(raw)
     return raw  # type: ignore[return-value]
+
+
+def _resolve_tool_scope() -> ToolScope:
+    """반복된 tool_type 은 그 계열들을 함께 찾습니다. 하나면 문자열, 여럿이면 tuple."""
+    picked = {value.lower() for value in _list_arg("tool_type")}
+    unknown = sorted(picked - VALID_TOOL_TYPES)
+    if unknown:
+        raise _UnknownToolType(unknown[0])
+    # 레지스트리 순서: 같은 조합이면 요청 순서와 무관하게 같은 검색입니다.
+    scope = tuple(family for family in SLUG_TO_TOOL_TYPE.values() if family in picked)
+    return scope if len(scope) > 1 else next(iter(scope), None)
 
 
 @bp.errorhandler(_UnknownToolType)
@@ -119,8 +131,8 @@ def meas_hist_index():
 # 검색이 받는 인자. 응답 row 의 필드 이름(lot_id, eqp_id, fab_name, recipe_name)은
 # 인자가 아닙니다. 반복하면 OR 인 것과 한 번만 받는 것(첫 값만 읽힙니다)을 나눠
 # 적고, 허용 목록은 둘의 합입니다.
-_LIST_ARGS = ("fab", "model", "eq", "recipe", "lot", "msr", "q")
-_SINGLE_ARGS = ("tool_type", "from", "to", "offset", "limit")
+_LIST_ARGS = ("tool_type", "fab", "model", "eq", "recipe", "lot", "msr", "q")
+_SINGLE_ARGS = ("from", "to", "offset", "limit")
 _SEARCH_ARGS = frozenset(_LIST_ARGS + _SINGLE_ARGS)
 
 
@@ -132,7 +144,7 @@ def meas_hist_search():
     # 기간 밖입니다" 안내가 기댑니다).
     _period_args()
     return jsonify(search_meas_hist(
-        tool_type=_resolve_tool_type(),
+        tool_type=_resolve_tool_scope(),
         fab=_list_arg("fab"),
         model=_list_arg("model"),
         eq=_list_arg("eq"),
@@ -196,7 +208,7 @@ def meas_hist_lot_parameter():
 
 @bp.get("/meas-hist/facets")
 def meas_hist_facets():
-    return jsonify(get_meas_hist_facets(tool_type=_resolve_tool_type()))
+    return jsonify(get_meas_hist_facets(tool_type=_resolve_tool_scope()))
 
 
 # The hardware tabs ask which recipes ran around a clicked time (user decision

@@ -154,6 +154,57 @@ def test_mock_no_tool_type_stays_the_hitachi_pair():
     assert not any(m.startswith(("VERITY", "PROVISION")) for m in models)
 
 
+def test_office_several_families_search_together(monkeypatch):
+    """The unified 스큐보아 search: only the named aliases, the newest of their
+    clocks (Provision data newer than Hitachi's must stay in), and a per-hit family."""
+    hitachi = datetime(2026, 12, 6, 23, 0, tzinfo=timezone.utc)
+    provision = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(office_example, "get_anchor_time", lambda: hitachi)
+    monkeypatch.setitem(office_example._AMAT_ANCHOR, "provision", lambda: provision)
+    monkeypatch.setattr(office_example, "_try_bridge", lambda: {})
+    calls = _patch_search(
+        monkeypatch, office_example,
+        [_hit("meas_hist_provision", "P1"), _hit("meas_hist_cdsem", "C1")],
+    )
+    page = office_example.search_meas_hist(tool_type=("cd-sem", "provision"))
+    assert calls == ["meas_hist_cdsem,meas_hist_provision"]
+    assert page["range"]["anchor"] == "2026-12-07"
+    assert [row["tool_type"] for row in page["rows"]] == ["provision", "cd-sem"]
+
+
+def test_office_stalled_family_keeps_its_own_window(monkeypatch):
+    """VeritySEM stopped in October while the rest run on. Its last 60 days must
+    survive a joint search, and the start the screen shows must reach them."""
+    monkeypatch.setattr(
+        office_example, "get_anchor_time",
+        lambda: datetime(2026, 12, 30, 12, 0, 0, 123000, tzinfo=timezone.utc),
+    )
+    monkeypatch.setitem(
+        office_example._AMAT_ANCHOR, "veritysem", lambda: datetime(2026, 10, 1, tzinfo=timezone.utc)
+    )
+    monkeypatch.setattr(office_example, "_aggregate", lambda *_a: {})
+    _patch_search(monkeypatch, office_example)
+    facets = office_example.get_meas_hist_facets(("cd-sem", "veritysem"))
+    assert (facets["floor"], facets["anchor"]) == ("2026-08-02", "2026-12-30")
+    # The screen sends that range with a single family picked: still its own data.
+    alone = office_example.search_meas_hist(
+        tool_type="veritysem", date_from=facets["floor"], date_to=facets["anchor"]
+    )
+    assert alone["out_of_retention"] is False and alone["range"]["to"] == "2026-10-01"
+    # A fractional newest timestamp is rounded up, not cut off.
+    assert office_example._retention_window(("cd-sem", "veritysem"))[1].second == 1
+
+
+def test_mock_several_families_search_together():
+    pair = ("cd-sem", "provision")
+    page = mock.search_meas_hist(tool_type=pair, limit=500)
+    each = [mock.search_meas_hist(tool_type=family)["total"] for family in pair]
+    assert page["total"] == sum(each) and min(each) > 0
+    facets = mock.get_meas_hist_facets(pair)
+    assert facets["tool_type"] is None
+    assert sum(f["count"] for f in facets["model"]) == sum(each)
+
+
 def test_office_amat_anchor_rounds_a_fractional_max_up(monkeypatch):
     """The ceiling is sent at whole seconds; a .500 max must not fall past it."""
     monkeypatch.setattr(

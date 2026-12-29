@@ -120,7 +120,6 @@ def test_search_keeps_accepting_a_date_without_zero_padding(client):
 
 
 @pytest.mark.parametrize("query, named", [
-    ("tool_type=cd-sem&tool_type=hv-sem", "tool_type"),  # 첫 값만 쓰여 cd-sem 만 돌아왔다
     ("from=2026-04-01&from=bad", "from"),
     ("to=&to=2026-04-01", "to"),
     ("limit=10&limit=500", "limit"),
@@ -130,6 +129,23 @@ def test_search_rejects_a_repeated_single_valued_parameter(client, query, named)
     response = client.get(f"/api/meas-hist/search?{query}")
     assert response.status_code == 400
     assert named in response.get_json()["error"]
+
+
+def test_repeated_tool_type_searches_those_families_together(client):
+    def total(query):
+        return client.get(f"/api/meas-hist/search?limit=1&{query}").get_json()["total"]
+
+    both = total("tool_type=provision&tool_type=cd-sem")
+    assert both == total("tool_type=provision") + total("tool_type=cd-sem")
+    models = client.get("/api/meas-hist/facets?tool_type=provision&tool_type=veritysem").get_json()["model"]
+    assert {m["value"].split("_")[0] for m in models} == {"PROVISION", "VERITYSEM"}
+
+
+@pytest.mark.parametrize("path", ["search", "facets"])
+def test_one_unknown_family_among_several_is_rejected(client, path):
+    response = client.get(f"/api/meas-hist/{path}?tool_type=cd-sem&tool_type=zz-sem")
+    assert response.status_code == 400
+    assert "zz-sem" in response.get_json()["error"]
 
 
 def test_search_still_ors_repeated_filter_values(client):

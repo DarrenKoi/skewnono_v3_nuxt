@@ -24,10 +24,18 @@
   `meas_hist_veritysem` / `meas_hist_provision` alone; `find_meas_hist_by_msr`
   and `/meas-hist/window` read all four aliases (`MSR_INDICES`) and recover the
   family from each hit's `_index`. `tool_type=None` stays the Hitachi pair —
-  do not widen it: the CD/HV 스큐보아 landings and recipe-search 측정 이력 must
-  not list AMAT rows. Schema: `docs/datatables/veritysem/meas_hist.txt`. After
-  copying, the `__main__` smoke prints one page per AMAT family and checks that
-  a bare msr lookup comes back with that family.
+  do not widen it: callers that name no family must not list AMAT rows.
+- Several families (2026-12-30): `search_meas_hist` and `get_meas_hist_facets`
+  also take a tuple, one request over the named aliases. The 스큐보아 search
+  sends all four by default, so an `office.py` copied before this date answers
+  that page with 500: **re-copy it together with the frontend**. The retention
+  window runs from the oldest named family's 60 days to the newest clock, so a
+  family whose loader has stalled is not cut off by the others. While one lags,
+  the rest are searched that much further back than 60 days too (accepted:
+  `range` and the screen's RANGE state the real dates).
+- AMAT schema: `docs/datatables/veritysem/meas_hist.txt`. After copying, the
+  `__main__` smoke times the four-family search, prints one page per AMAT
+  family and checks that a bare msr lookup comes back with that family.
 - Definition of done: the Verify command at the bottom is green.
 
 ## Endpoint: GET /api/meas-hist
@@ -144,13 +152,11 @@
   `recipe_names_complete: false`를 반환하며 OpenSearch 검색과 이름 열거를
   수행하지 않습니다. 소비자는 `recipe_names_complete: false`를 완전한
   빈 결과로 해석하면 안 됩니다.
-- **카테고리 / tool_type:** the skewvoir 검색 UI sends `tool_type` only when
-  the user picks exactly one 카테고리 (CD-SEM → `cd-sem`, HV-SEM →
-  `hv-sem`). No pick (or both picked) omits the param, and the office
-  adapter must then search BOTH aliases in one request
-  (`meas_hist_cdsem,meas_hist_hvsem` — `ALL_INDICES` in
-  `_office_meas_hist.py`), deriving each row's `tool_type` from its
-  `_index` name. The FAB → 카테고리 → 장비 모델 → EQ dropdown cascade is
+- **카테고리 / tool_type:** a repeated param
+  (`?tool_type=cd-sem&tool_type=provision`). The skewvoir 검색 UI sends the
+  picked 카테고리, or all four families when none is picked, and the adapter
+  searches those aliases in one request, deriving each row's `tool_type` from
+  its `_index` name. An absent param still means the Hitachi pair. The FAB → 카테고리 → 장비 모델 → EQ dropdown cascade is
   frontend-only (joined through `sem_list`), so it needs no office work
   here.
 - Notes: `range.to` in the response is the caller-facing INCLUSIVE end date
@@ -169,6 +175,7 @@
   class MeasHistFacetsResponse(TypedDict):
       tool_type: ToolType | None
       anchor: str
+      floor: str                        # first day still searched
       retention_days: int
       fab: list[MeasHistFacetValue]     # {value: str, count: int}
       model: list[MeasHistFacetValue]

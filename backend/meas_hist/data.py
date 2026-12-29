@@ -15,6 +15,7 @@ from backend.meas_hist.providers.mock import (
     MAX_RESULT_WINDOW,
     MOCK_SEARCH_FIXTURES,
     RETENTION_DAYS,
+    ToolScope,
     ToolType,
 )
 
@@ -24,6 +25,7 @@ __all__ = [
     "MeasHistResponse",
     "MeasHistSearchResponse",
     "MeasHistFacetsResponse",
+    "ToolScope",
     "ToolType",
     "get_meas_hist",
     "find_meas_hist_by_msr",
@@ -62,7 +64,7 @@ def find_meas_hist_in_window(eqp_id: str, start: datetime, end: datetime) -> Mea
 
 
 def search_meas_hist(
-    tool_type: ToolType | None = None,
+    tool_type: ToolScope = None,
     fab: list[str] | None = None,
     model: list[str] | None = None,
     eq: list[str] | None = None,
@@ -92,6 +94,6 @@ def search_meas_hist(
 
 
 def get_meas_hist_facets(
-    tool_type: ToolType | None = None,
+    tool_type: ToolScope = None,
 ) -> MeasHistFacetsResponse:
     return _provider().get_meas_hist_facets(tool_type)

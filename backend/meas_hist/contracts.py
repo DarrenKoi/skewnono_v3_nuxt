@@ -88,6 +88,9 @@ class MeasHistFacetValue(TypedDict):
 class MeasHistFacetsResponse(TypedDict):
     tool_type: ToolType | None
     anchor: str
+    # First day still searched. anchor - retention_days, or earlier when one of
+    # the families asked for has older data than the rest (a stalled loader).
+    floor: str
     retention_days: int
     fab: list[MeasHistFacetValue]
     model: list[MeasHistFacetValue]

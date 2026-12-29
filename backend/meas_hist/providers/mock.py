@@ -68,10 +68,12 @@ and every AMAT tool in the fleet gets rows, whereas the office loader reads only
 `available == "On"` VeritySEM hosts and `data-ip confirmed` Provision hosts.
 
 tool_type=None means the HITACHI PAIR here exactly as at the office, where it
-searches `meas_hist_cdsem,meas_hist_hvsem`: the CD/HV 스큐보아 landing, the
-recipe-search 측정 이력 view and the tttm / lateral_recipe mocks all ask with
-None or a Hitachi family, and must not start seeing AMAT rows. AMAT rows are
-reached by naming the family, or by msr.
+searches `meas_hist_cdsem,meas_hist_hvsem`: the tttm / lateral_recipe mocks and
+scripts ask with None or a Hitachi family, and must not start seeing AMAT rows.
+AMAT rows are reached by naming the family, or by msr. The 스큐보아 search names
+its families, several at once as a tuple. All families share one frozen clock
+here, whereas at the office each AMAT alias has its own latest timestamp and a
+tuple spans from the oldest family's 60 days to the newest clock.
 
 Recipe vocabulary: the seeded universe draws from RECIPE_CATALOG (a small,
 fixture-pinned list). Recipe 현황 (recipe_tat / fail_issue) ranks a DIFFERENT,
@@ -425,8 +427,14 @@ def _amat_row(
     )
 
 
-def _in_scope(row: MeasHistRow, tool_type: ToolType | None) -> bool:
+# One family, several searched together (the unified 스큐보아 search), or None.
+ToolScope = ToolType | tuple[ToolType, ...] | None
+
+
+def _in_scope(row: MeasHistRow, tool_type: ToolScope) -> bool:
     """None = the Hitachi pair, as at the office (module docstring)."""
+    if isinstance(tool_type, tuple):
+        return row["tool_type"] in tool_type
     return row["tool_type"] == tool_type if tool_type else row["tool_type"] in SEM_TOOL_TYPES
 
 
@@ -814,7 +822,7 @@ def _matches_any_term(row: MeasHistRow, terms: list[str]) -> bool:
 
 
 def search_meas_hist(
-    tool_type: ToolType | None = None,
+    tool_type: ToolScope = None,
     fab: list[str] | None = None,
     model: list[str] | None = None,
     eq: list[str] | None = None,
@@ -930,7 +938,7 @@ def _facet_counts(rows: tuple[MeasHistRow, ...], key: str) -> list[MeasHistFacet
     ]
 
 
-def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsResponse:
+def get_meas_hist_facets(tool_type: ToolScope = None) -> MeasHistFacetsResponse:
     """Dropdown options — only values that actually exist inside retention.
 
     Recipe is intentionally NOT aggregated here: the office index carries
@@ -951,8 +959,9 @@ def get_meas_hist_facets(tool_type: ToolType | None = None) -> MeasHistFacetsRes
     )
 
     return MeasHistFacetsResponse(
-        tool_type=tool_type,
+        tool_type=None if isinstance(tool_type, tuple) else tool_type,
         anchor=RETENTION_ANCHOR.strftime("%Y-%m-%d"),
+        floor=start.strftime("%Y-%m-%d"),
         retention_days=RETENTION_DAYS,
         fab=_facet_counts(rows, "fab_name"),
         model=_facet_counts(rows, "eqp_model_cd"),
