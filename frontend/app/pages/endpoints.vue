@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { apiGroups, authNotes, BASE_URL, examples, tokenSteps } from '~/data/apiCatalog'
-import type { ApiGroup } from '~/data/apiCatalog'
+import type { ApiEndpoint, ApiGroup } from '~/data/apiCatalog'
+import { ENDPOINT_PROMPTS } from '~/data/apiEndpointPrompts'
 import samplesJson from '~/data/apiSamples.json'
-import { apiDoc, sampleText } from '~/utils/apiLlmDoc'
+import { apiDoc, endpointKey, promptDoc, sampleText } from '~/utils/apiLlmDoc'
 import type { ApiSamples } from '~/utils/apiLlmDoc'
 import { curlExample, methodColor, pythonExample } from '~/utils/apiSnippets'
 
@@ -29,6 +30,12 @@ const navClass = (key: string) => activePanel.value === key
 const selectedApiGroup = computed<ApiGroup>(() =>
   apiGroups.find(group => group.name === activePanel.value) ?? apiGroups[0]!
 )
+
+const requestFor = (endpoint: ApiEndpoint): string => {
+  const key = endpointKey(endpoint)
+  const prompt = ENDPOINT_PROMPTS[key]!
+  return promptDoc({ ask: prompt.ask, endpoints: [key, ...prompt.with ?? []] }, apiGroups, samples)
+}
 </script>
 
 <template>
@@ -255,11 +262,12 @@ const selectedApiGroup = computed<ApiGroup>(() =>
                   {{ selectedApiGroup.description }}
                 </p>
                 <p class="mt-2 text-xs text-(--sk-ink-muted)">
-                  Python 예시는 'API Token 사용법'의 공통 준비 코드(BASE_URL, HEADERS)를 먼저 실행한 뒤 사용합니다. "LLM용 복사"에는 이 코드와 규칙이 함께 들어 있습니다.
+                  Python 예시는 'API Token 사용법'의 공통 준비 코드(BASE_URL, HEADERS)를 먼저 실행한 뒤 사용합니다. "LLM에게 시키기"의 요청문에는 이 코드와 규칙이 함께 들어 있습니다.
                 </p>
               </div>
-              <EndpointsCopyButton
+              <EndpointsLlmText
                 primary
+                :title="`${selectedApiGroup.name} 문서`"
                 label="그룹 전체 LLM용 복사"
                 :text="() => apiDoc([selectedApiGroup], samples)"
               />
@@ -319,25 +327,41 @@ const selectedApiGroup = computed<ApiGroup>(() =>
               :key="`${endpoint.method}:${endpoint.path}`"
               class="rounded-(--sk-r-card) border border-(--sk-border) bg-(--sk-surface) p-4"
             >
-              <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                <div class="min-w-0 space-y-2">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <UBadge
-                      :label="endpoint.method"
-                      :color="methodColor(endpoint.method)"
-                      variant="subtle"
-                    />
-                    <code class="break-all sk-value-num">{{ endpoint.path }}</code>
-                  </div>
-                  <p class="sk-body leading-6">
-                    {{ endpoint.summary }}
-                  </p>
+              <div class="min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <UBadge
+                    :label="endpoint.method"
+                    :color="methodColor(endpoint.method)"
+                    variant="subtle"
+                  />
+                  <code class="break-all sk-value-num">{{ endpoint.path }}</code>
                 </div>
-                <EndpointsCopyButton
-                  label="LLM용 복사"
-                  :text="() => apiDoc([{ ...selectedApiGroup, guide: undefined, endpoints: [endpoint] }], samples)"
-                  :aria-label="`${endpoint.path} LLM용 복사`"
-                />
+                <p class="sk-body leading-6">
+                  {{ endpoint.summary }}
+                </p>
+              </div>
+
+              <div class="mt-4 rounded-(--sk-r-nav) border border-(--sk-border) p-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <h2 class="flex items-center gap-2 sk-title">
+                    <UIcon
+                      name="i-lucide-sparkles"
+                      class="h-4 w-4 shrink-0 text-(--sk-ink-muted)"
+                    />
+                    LLM에게 시키기
+                  </h2>
+                  <EndpointsLlmText
+                    :title="`${endpoint.method} ${endpoint.path} 요청문`"
+                    label="요청문 복사"
+                    :text="() => requestFor(endpoint)"
+                  />
+                </div>
+                <p class="mt-2 sk-body leading-relaxed">
+                  {{ ENDPOINT_PROMPTS[endpointKey(endpoint)]?.ask }}
+                </p>
+                <p class="mt-2 sk-meta">
+                  〈 〉 안을 원하는 값으로 바꾸십시오. API 설명과 지킬 규칙이 함께 복사됩니다.
+                </p>
               </div>
 
               <dl class="mt-4 grid gap-3">

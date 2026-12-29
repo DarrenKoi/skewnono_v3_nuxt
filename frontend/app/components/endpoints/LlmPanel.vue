@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { apiGroups } from '~/data/apiCatalog'
 import { API_PROMPTS } from '~/data/apiPrompts'
-import { apiDoc, lengthLabel, promptDoc } from '~/utils/apiLlmDoc'
+import { apiDoc, guideDoc, lengthLabel, promptDoc } from '~/utils/apiLlmDoc'
 import type { ApiSamples } from '~/utils/apiLlmDoc'
 import { downloadBlob } from '~/utils/tableExport'
 
@@ -13,8 +13,8 @@ const steps = [
     detail: '처음 한 번만 하면 됩니다. 토큰은 코드나 대화창에 적지 않습니다. 방법은 왼쪽 "API Token 사용법"에 있습니다.'
   },
   {
-    title: '하려는 일을 골라 복사하고 붙여 넣기',
-    detail: '아래에서 가까운 것을 골라 복사해 LLM에 붙여 넣은 뒤, 〈 〉 안을 원하는 값으로 바꿉니다. 필요한 API 설명과 지킬 규칙이 함께 복사됩니다.'
+    title: '복사해서 붙여 넣고 시키기',
+    detail: 'API 안내문을 붙여 넣고 하려는 일을 말하거나, 자주 시키는 일에서 가까운 것을 골라 〈 〉 안을 원하는 값으로 바꿉니다.'
   },
   {
     title: '받은 코드를 실행하고, 안 되면 오류를 알려 주기',
@@ -26,6 +26,9 @@ const prompts = computed(() => API_PROMPTS.map((prompt) => {
   const text = promptDoc(prompt, apiGroups, props.samples)
   return { ...prompt, text, length: lengthLabel(text) }
 }))
+
+const guide = guideDoc(apiGroups)
+const endpointCount = apiGroups.reduce((sum, group) => sum + group.endpoints.length, 0)
 
 const fullDoc = computed(() => apiDoc(apiGroups, props.samples))
 
@@ -40,7 +43,7 @@ const saveDoc = () =>
         LLM에게 이렇게 시켜보세요
       </h1>
       <p class="mt-3 max-w-3xl sk-body leading-relaxed">
-        코드를 직접 쓰지 않아도 됩니다. 하려는 일을 골라 복사하고, 쓰고 있는 LLM(Claude Code, Codex, 사내 챗봇 등)에 붙여 넣으십시오.
+        코드를 직접 쓰지 않아도 됩니다. 아래 글을 복사해 쓰고 있는 LLM(Claude Code, Codex, 사내 챗봇 등)에 붙여 넣으십시오.
       </p>
     </header>
 
@@ -60,33 +63,55 @@ const saveDoc = () =>
       </li>
     </ol>
 
+    <div class="flex flex-col gap-4 rounded-(--sk-r-card) border border-(--sk-border) bg-(--sk-surface) p-4 md:flex-row md:items-start md:justify-between">
+      <div class="min-w-0 max-w-3xl">
+        <h2 class="sk-heading">
+          API 안내문
+        </h2>
+        <p class="mt-1 sk-body leading-relaxed">
+          간단한 개요와 API {{ endpointCount }}개의 경로가 들어 있습니다. 명령을 직접 실행하는 LLM(Claude Code, Codex 등)은 이것만 있으면 필요한 API를 스스로 찾아 호출합니다. 아래의 전체 문서 파일도 작업 폴더에 두면 자세한 설명까지 찾아 읽습니다.
+        </p>
+        <p class="mt-3 sk-meta">
+          {{ lengthLabel(guide) }}
+        </p>
+      </div>
+      <EndpointsLlmText
+        primary
+        title="API 안내문"
+        :text="guide"
+      />
+    </div>
+
+    <h2 class="sk-heading">
+      자주 시키는 일
+    </h2>
     <div class="grid gap-4 xl:grid-cols-2">
       <article
         v-for="prompt in prompts"
         :key="prompt.title"
         class="flex min-w-0 flex-col rounded-(--sk-r-card) border border-(--sk-border) bg-(--sk-surface) p-4"
       >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="sk-heading">
-              {{ prompt.title }}
-            </h2>
-            <p class="mt-1 sk-body leading-relaxed">
-              {{ prompt.result }}
-            </p>
-          </div>
-          <EndpointsCopyButton
-            primary
-            :text="prompt.text"
-            :aria-label="`${prompt.title} 요청문 복사`"
-          />
+        <div class="min-w-0">
+          <h3 class="sk-heading">
+            {{ prompt.title }}
+          </h3>
+          <p class="mt-1 sk-body leading-relaxed">
+            {{ prompt.result }}
+          </p>
         </div>
         <p class="mt-3 flex-1 whitespace-pre-line rounded-(--sk-r-nav) bg-(--sk-muted-surface) p-3 sk-body leading-relaxed">
           {{ prompt.ask }}
         </p>
-        <p class="mt-3 sk-meta">
-          API {{ prompt.endpoints.length }}개의 설명과 규칙 포함 · {{ prompt.length }}
-        </p>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p class="sk-meta">
+            API {{ prompt.endpoints.length }}개의 설명과 규칙 포함 · {{ prompt.length }}
+          </p>
+          <EndpointsLlmText
+            primary
+            :title="prompt.title"
+            :text="prompt.text"
+          />
+        </div>
       </article>
     </div>
 
@@ -95,7 +120,7 @@ const saveDoc = () =>
         위에 없는 일을 시키려면
       </h2>
       <p class="mt-2 max-w-3xl sk-body leading-relaxed">
-        전체 문서를 주고 자유롭게 요청하십시오. {{ lengthLabel(fullDoc) }}라 대화창에 붙여 넣기보다 파일로 저장해 작업 폴더에 두고 "skewnono-api.md를 읽고 …를 만들어 주세요"라고 시키는 편이 좋습니다. 일부만 필요하면 왼쪽 API 카탈로그에서 그룹이나 endpoint마다 있는 "LLM용 복사"를 쓰십시오.
+        전체 문서에는 모든 API의 인자, 주의할 점, 응답 예시가 있습니다. {{ lengthLabel(fullDoc) }}라 대화창에 붙여 넣기보다 파일로 저장해 작업 폴더에 두고 "skewnono-api.md를 읽고 …를 만들어 주세요"라고 시키는 편이 좋습니다. API 하나로 되는 일은 왼쪽 API 카탈로그에서 endpoint마다 있는 "LLM에게 시키기"를 쓰십시오.
       </p>
       <div class="mt-4 flex flex-wrap gap-2">
         <UButton
@@ -105,10 +130,11 @@ const saveDoc = () =>
           variant="outline"
           @click="saveDoc"
         />
-        <EndpointsCopyButton
-          :text="fullDoc"
+        <EndpointsLlmText
+          primary
+          title="전체 문서"
           label="전체 문서 복사"
-          size="md"
+          :text="fullDoc"
         />
       </div>
       <p class="mt-4 sk-meta">

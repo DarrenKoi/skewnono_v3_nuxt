@@ -941,7 +941,7 @@ Path("shot01.jpeg").write_bytes(resp.content)`
   },
   {
     name: 'AFM',
-    description: 'AFM 측정 결과 파일, point별 profile, 이미지와 원본입니다. 파일명(filename)에 #가 들어 있어 URL 경로에 그대로 쓰면 HTTP 클라이언트가 # 뒤를 fragment로 잘라 버립니다. 경로에 넣기 전에 항상 퍼센트 인코딩하십시오 (Python: urllib.parse.quote(filename, safe="")). 아래 예시의 경로는 인코딩된 형태입니다. 팁 모니터링, 가동 현황, Recipe 현황 화면은 /api/afm/files의 row만으로 브라우저에서 계산하므로 스크립트도 이 호출 하나로 같은 입력을 얻습니다. afm endpoint는 rate limit 대상에서 제외되어 있습니다. 응답은 대부분 { success, data, tool, message } 형태이고, 없는 파일은 404와 { success: false, error, message, tool }로 답합니다.',
+    description: 'AFM 측정 결과 파일, point별 profile, 이미지와 원본입니다. 파일명(filename)에 #가 들어 있어 URL 경로에 그대로 쓰면 HTTP 클라이언트가 # 뒤를 fragment로 잘라 버립니다. 경로에 넣기 전에 항상 퍼센트 인코딩하십시오 (Python: urllib.parse.quote(filename, safe="")). 호출 예시의 경로는 인코딩된 형태입니다. 팁 모니터링, 가동 현황, Recipe 현황 화면은 /api/afm/files의 row만으로 브라우저에서 계산하므로 스크립트도 이 호출 하나로 같은 입력을 얻습니다. afm endpoint는 rate limit 대상에서 제외되어 있습니다. 응답은 대부분 { success, data, tool, message } 형태이고, 없는 파일은 404와 { success: false, error, message, tool }로 답합니다.',
     icon: 'i-lucide-ruler',
     endpoints: [
       {

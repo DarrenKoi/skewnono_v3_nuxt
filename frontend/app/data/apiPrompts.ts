@@ -20,6 +20,26 @@ export type ApiPrompt = {
   endpoints: string[]
 }
 
+// The short guide (utils/apiLlmDoc.ts `guideDoc`): a map of the API for an LLM that can run
+// commands. It finds an endpoint here, looks its details up, then calls it.
+export const LLM_GUIDE_STEPS = [
+  '하려는 일에 맞는 endpoint를 아래 카탈로그에서 고릅니다.',
+  '작업 폴더에 skewnono-api.md가 있으면 고른 endpoint를 제목(예: ### GET /api/sem-list)으로 검색해 그 부분과 "꼭 지킬 것"만 읽습니다. 파일이 크니 통째로 읽지 않습니다. 파일이 없으면 저에게 API 리스트 화면(http://skewnono.skhynix.com/endpoints)에서 받아 달라고 하거나, 범위를 좁혀 한 번 호출해 실제 응답을 확인합니다.',
+  '터미널이나 Python 실행 도구로 직접 호출합니다. 직접 실행할 수 없으면 제가 실행할 짧은 코드를 주고 결과를 기다립니다.',
+  '받은 건수와 적용된 조건을 확인한 뒤 답합니다. 카탈로그에 없는 endpoint나 인자는 지어내지 않습니다.'
+]
+
+// The few of LLM_API_RULES that break a call or an answer when unknown.
+export const LLM_GUIDE_RULES = [
+  '토큰은 환경 변수 SKEWNONO_TOKEN에서 읽고 화면, 코드, 파일에 적지 않습니다.',
+  '경로의 { }는 값으로 바꿉니다. 경로에 넣는 값에 #이나 /가 있으면 퍼센트 인코딩합니다.',
+  '인자 뒤의 *는 필수라는 뜻입니다. 경로에 없는 인자는 GET이면 query, POST이면 JSON 본문에 넣습니다. 대부분의 endpoint는 모르는 인자를 오류 없이 무시하므로 이름을 그대로 씁니다.',
+  'fab_name은 M16A, R3처럼 적습니다. 어떤 fab과 장비가 있는지는 GET /api/sem-list로 확인합니다.',
+  '측정 이력의 시각은 끝에 Z가 붙어 있어도 한국 시각(KST)입니다.',
+  '호출은 5초에 50회까지입니다. 큰 응답은 파일로 저장하고 건수와 첫 row만 출력합니다.',
+  '0건은 "없었다"는 증거가 아니고 null은 0이 아닙니다.'
+]
+
 export const LLM_WORKING_RULES = [
   '〈 〉 안의 값이 비어 있거나 예시 그대로이면 코드를 쓰기 전에 저에게 물어봐 주세요.',
   'Python 3와 requests, pandas, openpyxl, matplotlib만 써 주세요. 시작할 때 설치되어 있는지 확인하고, 없으면 설치 명령을 알려 주세요. 사내 PC라 다른 패키지는 설치가 안 될 수 있으니 필요하면 먼저 물어봐 주세요.',
