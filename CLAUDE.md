@@ -153,7 +153,10 @@ browser by hand — load the `browser-verify` skill first (it picks the tool;
   Exactly one process runs them (uWSGI worker 1; the Werkzeug reloader's app
   child at home). `wsgi.ini`'s `lazy-apps` and `enable-threads` are
   load-bearing for this — see `docs/deployment.md`. Check runs with
-  `GET /api/health/jobs`.
+  `GET /api/health/jobs`. Everything we delete on a schedule (this scheduler,
+  Airflow in `flask_modules`, OpenSearch ISM) is listed in
+  `docs/scheduled_tasks/README.md`; update it in the same change whenever a new
+  key, index or folder starts accumulating or a retention changes.
 
 ## Development Notes
 

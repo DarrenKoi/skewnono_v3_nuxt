@@ -41,6 +41,7 @@ from collections.abc import Callable
 from apscheduler.triggers.cron import CronTrigger
 
 from backend._scheduler.locks import make_job_lock
+from backend._scheduler.tasks.amat_pickles import purge_amat_pickles
 from backend._scheduler.tasks.device_statistics import (
     sweep_weekly_snapshots,
     write_weekly_snapshot,
@@ -86,6 +87,11 @@ def _log_retention_cron() -> dict:
     return {"hour": 0, "minute": 20}
 
 
+def _amat_pickle_purge_cron() -> dict:
+    """04:20 nightly, just after Airflow's Hitachi pickle sweep at 04:05."""
+    return {"hour": 4, "minute": 20}
+
+
 def _weekly_snapshot_sweep_cron() -> dict:
     """90 minutes after the write, never before: sweeping first could delete
     the oldest kept snapshot in the same hour the newest arrives, and a failed
@@ -97,6 +103,12 @@ JOB_REGISTRY: dict[str, dict] = {
     "image_cache_purge": {
         "fn": purge_image_cache,
         "cron": _image_cache_purge_cron,
+        "lock_ttl": 600,
+        "misfire_grace_time": 3600,
+    },
+    "amat_pickle_purge": {
+        "fn": purge_amat_pickles,
+        "cron": _amat_pickle_purge_cron,
         "lock_ttl": 600,
         "misfire_grace_time": 3600,
     },

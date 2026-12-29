@@ -35,6 +35,9 @@ minio_pkl -> string: amat_sem/{veritysem,provision}/dict_pkl/YYYY/MM/DD/<msr>.pk
                (user/2067928/ prefix 를 붙이지 않은 상대 key — Hitachi 의 hitachi_sem/... 과 같은 규칙)
 minio_msr -> string: amat_sem/{veritysem,provision}/raw_msr/YYYY/MM/DD/<msr>/<원본 파일명>
                (폴더 단위면 <msr>.zip)
+보존 -> dict_pkl 은 backend 스케줄러의 amat_pickle_purge 가 매일 04:20 KST 에 61일 기준으로 지웁니다
+               (적재가 멈추면 가장 최근 폴더 날짜부터 셉니다). raw_msr 은 지우지 않습니다.
+               index 문서의 보존(ISM)이 설정되어 있는지는 OFFICE-VERIFY 입니다.
 
 verity_report_dir -> string: VeritySEM 전용. KLA 를 읽은 Reports 폴더. 이미지는 이 폴더의 형제인 Images 에
                있습니다(user-confirmed 2026-12-28). output_path 부터 적는지, 그 아래만 적는지는

@@ -270,7 +270,14 @@ Variable 을 끄십시오. (2) 같은 모듈의 일회성 스크립트
 전부**입니다. 그대로 실행하면 60일 창이 아직 서비스하는 픽클과 raw 원본까지
 지웁니다 — 회수(reclaim)용이지 이 정책이 아닙니다.
 
-이미지 캐시(7일, `2067928/image_cache/`)와는 prefix 가 분리되어 있어 서로
+VeritySEM · Provision 픽클(`amat_sem/{veritysem,provision}/dict_pkl/`)은 위 DAG 의
+대상이 아닙니다. 이 저장소의 스케줄러 작업 `amat_pickle_purge`
+(`backend/_scheduler/tasks/amat_pickles.py`, 매일 04:20 KST)가 61일 기준으로
+지웁니다. 적재가 멈추면 오늘이 아니라 가장 최근 날짜 폴더부터 세므로 60일 조회
+창을 침범하지 않습니다. dry-run 없이 바로 지우며,
+`SKEWNONO_AMAT_PICKLE_RETENTION_DAYS=0` 으로 끕니다. `raw_msr` 은 지우지 않습니다.
+
+이미지 캐시(3일, `2067928/image_cache/`)와는 prefix 가 분리되어 있어 서로
 건드리지 않습니다 — `msr_image/MIGRATION.md` 참고.
 
 ## Verify

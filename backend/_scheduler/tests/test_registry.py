@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from flask import Flask
 
@@ -41,11 +43,18 @@ def test_every_entry_has_a_function_and_a_trigger(triggers):
 def test_every_job_is_registered():
     assert set(JOB_REGISTRY) == {
         "image_cache_purge",
+        "amat_pickle_purge",
         "weekly_snapshot_write",
         "weekly_snapshot_sweep",
         "uwsgi_touch_reload",
         "log_retention",
     }
+
+
+def test_every_job_is_in_the_scheduled_tasks_doc():
+    doc = (Path(__file__).parents[3] / "docs/scheduled_tasks/README.md").read_text("utf-8")
+    missing = [name for name in JOB_REGISTRY if f"`{name}`" not in doc]
+    assert not missing, f"add to docs/scheduled_tasks/README.md: {missing}"
 
 
 def test_no_two_jobs_share_a_fire_instant(triggers):

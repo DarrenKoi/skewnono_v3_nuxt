@@ -21,8 +21,9 @@
   앞의 것을 덮습니다.
 - `YYYY/MM/DD` 는 그 측정 `timestamp` 의 KST 날짜입니다.
 - MinIO 자격 증명은 `user/2067928/` 아래만 씁니다. 그 밖은 AccessDenied 입니다.
-- 보존: Hitachi 와 같이 `dict_pkl` 을 61일 기준으로 지운다면 정리 작업(`minio_purge_old_pickles`)에
-  새 폴더 둘을 더합니다. `raw_msr` 은 지우지 않습니다.
+- 보존: `dict_pkl` 은 SKEWNONO backend 스케줄러의 `amat_pickle_purge` 가 매일 04:20 KST 에 61일
+  기준으로 지웁니다(2026-12-30 추가). Hitachi 용 Airflow DAG `minio_purge_old_pickles` 에는 폴더를
+  더하지 않습니다. `raw_msr` 은 지우지 않습니다.
 
 ## 2. A — index mapping
 

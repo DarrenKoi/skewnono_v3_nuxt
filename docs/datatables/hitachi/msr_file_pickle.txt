@@ -26,6 +26,8 @@ minio_config.py 가 공급). minio_handler.MinioObject().get_pickle 로 로드.
 건드리지 않습니다. 61 은 meas_hist 의 60일 조회 창에서 나온 값이며, 그 창은
 now 가 아니라 anchor=max(timestamp) 기준이라 적재 지연 L일이면 실질 여유가
 1-L일로 줄어듭니다 — 자세한 내용은 backend/msr_file/MIGRATION.md.
+VeritySEM · Provision(amat_sem/)은 이 DAG 가 아니라 backend 스케줄러의
+amat_pickle_purge 가 지웁니다(../veritysem/meas_hist.txt).
 
 =====
 
