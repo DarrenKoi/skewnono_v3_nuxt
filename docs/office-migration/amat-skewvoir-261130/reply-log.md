@@ -10,6 +10,7 @@ Office agent 의 회신을 원문 그대로 남기고, 읽은 방법과 반영�
 | 4 | 2026-12-28 | Home 의 질문 (FDC 화면) | VeritySEM · Provision 에 FDC 없음 |
 | 5 | 2026-12-28 | Home 의 질문 (FDC 화면) | FDC 경고 로그와 탭 제거 |
 | 6 | 2026-12-29 | 01 의 C (측정 이미지), 03 (적재기 출력 규격) | Provision 사이트 TIFF, `-999`, CD 판정 |
+| 7 | 2026-12-29 | 회신 6 의 pickle 모양 (Labels Legend) | 합의된 key 이름을 명세와 mock 에 기록 |
 
 ## 회신 1 — 2026-12-07
 
