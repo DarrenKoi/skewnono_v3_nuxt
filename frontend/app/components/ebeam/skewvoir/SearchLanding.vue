@@ -115,35 +115,32 @@
 import type { MeasHistRow, MeasHistToolType } from '~/composables/useMeasHistApi'
 import type { SkewvoirRecentEntry } from '~/composables/useSkewvoirRecentlyViewed'
 import type { SkewvoirSelection } from '~/composables/useSkewvoirWorkspace'
-import { measHistRowToSelection } from '~/utils/skewvoirLinks'
+import { measHistRowToSelection, skewvoirAnalysisRoute } from '~/utils/skewvoirLinks'
 import { toSkewvoirRecentMeasurement, type SkewvoirRecentMeasurement } from '~/utils/skewvoirRecent'
 import { qstr } from '~/utils/skewvoirAnalysis/routeQuery'
-import { landingToolType } from '~/utils/measHistCascade'
+import { emptyMeasHistFilters } from '~/utils/measHistFilters'
+import { selectionFamilies } from '~/utils/skewvoirSearchUi'
+import { SEM_TOOL_TYPES } from '~/utils/toolType'
 
-const props = defineProps<{
-  toolLabel: string
-  toolType: MeasHistToolType
-}>()
-
-const ws = useSkewvoirWorkspace(props.toolType, props.toolLabel)
-// The toolType keys the search session so the CD-SEM and HV-SEM landings each
-// keep their own; it does NOT narrow the query. The search still spans both
-// SEM families, and the 카테고리 dropdown is the only thing that scopes it to
-// one index.
-const search = useMeasHistSearch(props.toolType)
+const search = useMeasHistSearch()
 // Deep link from another page (utils/skewvoirLinks.ts): `?q=eq:X recipe:Y&fab=R3`
 // seeds the search bar + FAB filter, runs ONE search once facets are ready,
 // and is then dropped from the URL so a reload keeps whatever the user typed.
+// The link names its whole scope, so the remembered picks give way to it: a
+// kept Provision pick would answer a CD-SEM tool's link with nothing.
 const route = useRoute()
 const router = useRouter()
 const linkedQuery = qstr(route.query.q)
 const linkedFab = qstr(route.query.fab)
 if (linkedQuery || linkedFab) {
-  if (linkedQuery) search.queryText.value = linkedQuery
-  if (linkedFab) search.filters.value = { ...search.filters.value, fab: [linkedFab.toUpperCase()] }
+  search.queryText.value = linkedQuery ?? ''
+  search.filters.value = { ...emptyMeasHistFilters(), fab: linkedFab ? [linkedFab.toUpperCase()] : [] }
   void router.replace({ path: route.path })
+  // An unsearched session keeps the filter watcher quiet, so once it has run
+  // the link's own search is the only one.
+  search.searched.value = false
   if (!search.searchDisabled.value) {
-    void search.search()
+    void nextTick(search.search)
   } else {
     const stop = watch(search.searchDisabled, (disabled) => {
       if (disabled) return
@@ -152,32 +149,32 @@ if (linkedQuery || linkedFab) {
     })
   }
 }
-const selection = useSkewvoirSearchSelection(props.toolType)
-const recent = useSkewvoirRecentlyViewed(props.toolType)
+const selection = useSkewvoirSearchSelection()
+const recent = useSkewvoirRecentlyViewed()
 const recentOpen = ref(false)
 
 // Expiry in the recently-viewed list is judged against the backend's retention
-// anchor, not wall clock.
-watch(search.anchor, value => recent.setAnchor(value), { immediate: true })
+// floor, not wall clock.
+watch(search.floor, value => recent.setFloor(value), { immediate: true })
 
 const open = (row: MeasHistRow) => {
-  recent.record('single', [toSkewvoirRecentMeasurement(row)])
-  ws.openAnalysis(measHistRowToSelection(row))
+  recent.record(row.tool_type, 'single', [toSkewvoirRecentMeasurement(row)])
+  void navigateTo(skewvoirAnalysisRoute(row.tool_type, measHistRowToSelection(row)))
 }
 
 const openSet = () => {
   const rows = selection.selected.value
   const first = rows[0]
-  if (!first) return
-  recent.record('time-series', rows.map(toSkewvoirRecentMeasurement))
-  ws.openAnalysisSet(measHistRowToSelection(first), rows.map(r => r.msr), 'time-series')
+  if (!first || selectionFamilies(rows).length > 1) return
+  recent.record(first.tool_type, 'time-series', rows.map(toSkewvoirRecentMeasurement))
+  void navigateTo(skewvoirAnalysisRoute(first.tool_type, measHistRowToSelection(first), rows.map(r => r.msr)))
 }
 
 // Recent stores full_name. A Hitachi full_name is `class/recipe`, so the class
 // is stripped; an AMAT recipe_name IS the whole recipe_id, slashes included.
-const recentSelection = (measurement: SkewvoirRecentMeasurement): SkewvoirSelection => ({
+const recentSelection = (toolType: MeasHistToolType, measurement: SkewvoirRecentMeasurement): SkewvoirSelection => ({
   lot: measurement.lot,
-  recipe: measurement.recipe.includes('/') && !landingToolType(props.toolType)
+  recipe: measurement.recipe.includes('/') && (SEM_TOOL_TYPES as readonly string[]).includes(toolType)
     ? measurement.recipe.slice(measurement.recipe.indexOf('/') + 1)
     : measurement.recipe,
   eq: measurement.eq,
@@ -190,18 +187,12 @@ const openRecent = (item: SkewvoirRecentEntry) => {
   const focus = item.measurements[0]
   if (!focus) return
   // Reopening an entry makes it recent again and moves it to the top.
-  recent.record(item.mode, item.measurements)
-  const focusSelection = recentSelection(focus)
-  if (item.mode === 'time-series') {
-    ws.openAnalysisSet(
-      focusSelection,
-      item.measurements.map(measurement => measurement.msr),
-      'time-series'
-    )
-    return
-  }
-
-  ws.openAnalysis(focusSelection)
+  recent.record(item.toolType, item.mode, item.measurements)
+  void navigateTo(skewvoirAnalysisRoute(
+    item.toolType,
+    recentSelection(item.toolType, focus),
+    item.mode === 'time-series' ? item.measurements.map(measurement => measurement.msr) : undefined
+  ))
 }
 
 const openRecentFromRail = (item: SkewvoirRecentEntry) => {

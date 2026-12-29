@@ -47,13 +47,17 @@ export const measHistRowToSelection = (row: MeasHistRow): SkewvoirSelection => (
   capturedAt: row.timestamp
 })
 
+/** The analysis screen of the family that measured it: one measurement, or the
+ *  Time-Series set `msrs` with `focus` as its focus. */
+export const skewvoirAnalysisRoute = (toolType: SkewvoirToolType, focus: SkewvoirSelection, msrs?: string[]) => ({
+  path: `${skewvoirBasePath(toolType)}/analysis`,
+  query: msrs ? toAnalysisQuery(focus, 'time-series', msrs, 'set') : toAnalysisQuery(focus)
+})
+
 export const skewvoirAnalysisRouteForRow = (
   toolType: string,
   row: MeasHistRow
 ): { path: string, query: Record<string, string> } | null => {
   if (!hasMsrIdentity(row) || !hasSkewvoir(toolType)) return null
-  return {
-    path: `${skewvoirBasePath(toolType)}/analysis`,
-    query: toAnalysisQuery(measHistRowToSelection(row))
-  }
+  return skewvoirAnalysisRoute(toolType, measHistRowToSelection(row))
 }

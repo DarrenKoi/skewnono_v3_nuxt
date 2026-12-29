@@ -3,10 +3,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildCascadedOptions,
-  landingCategories,
-  landingToolType,
   pruneCascadedFilters,
-  reconcileCascadedFilters
+  reconcileCascadedFilters,
+  searchedToolTypes
 } from './measHistCascade.ts'
 import type { SemListRow } from '~/composables/useSemListApi'
 
@@ -55,7 +54,9 @@ test('no picks: everything offered, category counts sum model doc counts', () =>
   const r = buildCascadedOptions(FACETS, FLEET, NO_PICKS)
   assert.deepEqual(r.category, [
     { value: 'CD-SEM', count: 80 },
-    { value: 'HV-SEM', count: 20 }
+    { value: 'HV-SEM', count: 20 },
+    { value: 'VeritySEM', count: 0 },
+    { value: 'Provision', count: 0 }
   ])
   assert.deepEqual(r.model.map(o => o.value), ['CG6300', 'CG6360', 'TP3000'])
   // Retired ECDX999 stays offered while no pick requires mapping it.
@@ -99,7 +100,7 @@ test('empty sem_list skips fleet constraints but keeps the static category rule'
   // eq cannot be mapped at all without the fleet -> left un-narrowed.
   assert.deepEqual(r.eq.map(o => o.value), ['ECDX100', 'ECDX200', 'PCD300', 'ECDX999'])
   // Both categories stay offered even when the fleet table is empty.
-  assert.deepEqual(r.category.map(o => o.value), ['CD-SEM', 'HV-SEM'])
+  assert.deepEqual(r.category.map(o => o.value), ['CD-SEM', 'HV-SEM', 'VeritySEM', 'Provision'])
 })
 
 test('prune drops picks the narrowed options no longer offer', () => {
@@ -197,25 +198,21 @@ test('the fleet join tolerates the two backends disagreeing on fab casing', () =
   assert.deepEqual(upper.eq.map(o => o.value), ['EQP2'])
 })
 
-test('an AMAT landing offers and pins only its own family', () => {
-  assert.equal(landingToolType('veritysem'), 'veritysem')
-  assert.equal(landingToolType('provision'), 'provision')
-  // Hitachi landings are not pinned: the 카테고리 picks decide there.
-  assert.equal(landingToolType('cd-sem'), undefined)
-  assert.equal(landingToolType('hv-sem'), undefined)
-  assert.deepEqual(landingCategories('hv-sem'), ['CD-SEM', 'HV-SEM'])
+test('the picked categories scope the search; no pick searches every family', () => {
+  assert.deepEqual(searchedToolTypes([]), ['cd-sem', 'hv-sem', 'veritysem', 'provision'])
+  // Two of four must not widen back to all four.
+  assert.deepEqual(searchedToolTypes(['Provision', 'CD-SEM']), ['cd-sem', 'provision'])
+  assert.deepEqual(searchedToolTypes(['VeritySEM']), ['veritysem'])
+})
 
-  // The AMAT landing's facets hold only that family's models (tool_type=veritysem).
+test('Hitachi and AMAT models narrow side by side', () => {
   const facets = {
-    model: [{ value: 'VERITYSEM_4', count: 3 }, { value: 'VERITYSEM_5', count: 2 }],
-    eq: [{ value: 'VCD1', count: 3 }, { value: 'VCD2', count: 2 }]
+    model: [...FACETS.model, { value: 'VERITYSEM_4', count: 3 }, { value: 'PROVISION_10', count: 2 }],
+    eq: [...FACETS.eq, { value: 'VCD1', count: 3 }, { value: 'ACD1', count: 2 }]
   }
-  const rows = [sem('VCD1', 'VERITYSEM_4', 'M16A'), sem('VCD2', 'VERITYSEM_5', 'R3')]
-  const offered = landingCategories('veritysem')
-  const r = buildCascadedOptions(facets, rows, NO_PICKS, offered)
-  assert.deepEqual(r.category, [{ value: 'VeritySEM', count: 5 }])
-  // Picking the family keeps every model and tool rather than emptying them.
-  const picked = buildCascadedOptions(facets, rows, { ...NO_PICKS, category: ['VeritySEM'] }, offered)
-  assert.deepEqual(picked.model.map(o => o.value), ['VERITYSEM_4', 'VERITYSEM_5'])
-  assert.deepEqual(picked.eq.map(o => o.value), ['VCD1', 'VCD2'])
+  const rows = [...FLEET, sem('VCD1', 'VERITYSEM_4', 'M16A'), sem('ACD1', 'PROVISION_10', 'R3')]
+  const r = buildCascadedOptions(facets, rows, { ...NO_PICKS, category: ['HV-SEM', 'Provision'] })
+  assert.deepEqual(r.category.map(o => o.count), [80, 20, 3, 2])
+  assert.deepEqual(r.model.map(o => o.value), ['TP3000', 'PROVISION_10'])
+  assert.deepEqual(r.eq.map(o => o.value), ['PCD300', 'ACD1'])
 })

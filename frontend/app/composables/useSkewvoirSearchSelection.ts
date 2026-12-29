@@ -1,15 +1,15 @@
-import type { MeasHistRow, MeasHistToolType } from '~/composables/useMeasHistApi'
+import type { MeasHistRow } from '~/composables/useMeasHistApi'
 import {
   addMeasHistSelection,
   removeMeasHistSelection,
   setMeasHistSelections,
   toggleMeasHistSelection
 } from '~/utils/measHistSelection'
+import { TOOL_TYPES } from '~/utils/toolType'
 
 // Mirrors recipe-search's persistent working set. Search results may be
-// replaced repeatedly; selected measurements remain available by tool type.
-const storageKey = (toolType: MeasHistToolType) =>
-  `skewnono:skewvoir.selection.${toolType}`
+// replaced repeatedly; selected measurements remain available.
+const STORAGE_KEY = 'skewnono:skewvoir.selection'
 
 const normalizeRows = (parsed: unknown): MeasHistRow[] => {
   if (!Array.isArray(parsed)) return []
@@ -25,10 +25,34 @@ const normalizeRows = (parsed: unknown): MeasHistRow[] => {
   )
 }
 
-export const useSkewvoirSearchSelection = (toolType: MeasHistToolType) => {
+const readRows = (key: string): MeasHistRow[] => {
+  try {
+    return normalizeRows(JSON.parse(window.localStorage.getItem(key) ?? '[]'))
+  } catch {
+    return [] // one damaged key must not cost the others
+  }
+}
+
+// Until 2026-12-30 each family's landing kept its own set. Fold those into the
+// shared one, once: the old keys are removed so a cleared set stays cleared.
+const adoptPerFamilySets = () => {
+  if (!import.meta.client) return
+  try {
+    const keys = TOOL_TYPES.map(toolType => `${STORAGE_KEY}.${toolType}`)
+    const old = keys.flatMap(readRows)
+    if (old.length) {
+      const current = readRows(STORAGE_KEY)
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(setMeasHistSelections(current, old, true)))
+    }
+    keys.forEach(key => window.localStorage.removeItem(key))
+  } catch { /* storage can be unavailable: the old keys stay for the next visit */ }
+}
+
+export const useSkewvoirSearchSelection = () => {
+  adoptPerFamilySets()
   const selected = usePersistedState<MeasHistRow[]>(
-    `skewvoir:search-selection:${toolType}`,
-    storageKey(toolType),
+    'skewvoir:search-selection',
+    STORAGE_KEY,
     { default: () => [], normalize: normalizeRows }
   )
 

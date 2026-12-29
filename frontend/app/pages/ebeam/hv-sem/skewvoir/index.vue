@@ -1,8 +1,5 @@
 <template>
-  <EbeamSkewvoirSearchLanding
-    tool-label="HV-CD-SEM"
-    tool-type="hv-sem"
-  />
+  <EbeamSkewvoirSearchLanding />
 </template>
 
 <script setup lang="ts">

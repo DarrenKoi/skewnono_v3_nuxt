@@ -4,7 +4,7 @@
 
     <!-- Cascade order: FAB → 카테고리 → 장비 모델 → EQ. Each pick narrows the
          dropdowns to its right (sem_list is the join table); no 카테고리 pick
-         means the search spans both SEM indices. -->
+         means the search spans all four families. -->
     <EbeamSkewvoirSearchFacetSelect
       label="FAB"
       :options="options.fab"

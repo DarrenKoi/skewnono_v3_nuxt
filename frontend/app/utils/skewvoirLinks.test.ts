@@ -5,6 +5,7 @@ import type { MeasHistRow } from '../composables/useMeasHistApi.ts'
 import {
   hasSkewvoir,
   measHistRowToSelection,
+  skewvoirAnalysisRoute,
   skewvoirAnalysisRouteForRow,
   skewvoirSearchRoute
 } from './skewvoirLinks.ts'
@@ -118,4 +119,12 @@ test('analysis links read back as a single-MSR selection', () => {
   assert.equal(route.query.msrs, 'msr-1234567890')
   assert.deepEqual(parseMsrList(route.query), ['msr-1234567890'])
   assert.equal(parseScope(route.query), 'single')
+})
+
+test('a Time-Series set opens on its own family with every msr', () => {
+  const route = skewvoirAnalysisRoute('veritysem', measHistRowToSelection(row), ['a', 'b'])
+  assert.equal(route.path, '/ebeam/veritysem/skewvoir/analysis')
+  assert.deepEqual(parseMsrList(route.query), ['a', 'b'])
+  assert.equal(parseScope(route.query), 'set')
+  assert.equal(route.query.view, 'time-series')
 })

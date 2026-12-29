@@ -538,7 +538,7 @@ const blocked = computed<{ title: string, hint: string }>(() => {
 // nothing beside it, and the skew lens reads 단일 장비 — three degenerate views
 // of a comparison that has no second term. The spec puts that case in the empty
 // state, and it is one click away (the analyze button only requires a non-empty
-// selection, and openAnalysisSet always writes scope=set).
+// selection, and skewvoirAnalysisRoute always writes scope=set).
 const hasComparableSetData = computed(() => comparableCount.value >= 2)
 
 const lensTabsVisible = computed(() =>

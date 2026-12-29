@@ -79,7 +79,7 @@
         >
           <span class="sk-label">세트 편집</span>
           <!-- `virtualize` because the candidate pool is every analyzable
-               measurement of BOTH families — a few hundred at mock scale,
+               measurement of the family — a few hundred at mock scale,
                thousands at office retention. Rendering them all as DOM nodes
                is what made this popup drag; virtualization keeps the open cost
                flat regardless of pool size. -->
@@ -138,7 +138,7 @@ const referenceLabel = computed(() => {
 })
 
 const candidateItems = computed(() =>
-  props.analysis.candidateRows.value.map(r => ({
+  props.analysis.editableRows.value.map(r => ({
     label: `${formatRecipeTimestamp(r.timestamp)} · ${r.eqp_id} · ${r.lot_id}`,
     value: r.msr
   }))

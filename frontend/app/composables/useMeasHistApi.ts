@@ -58,6 +58,9 @@ export interface MeasHistFacets {
   // The clock the retention window is measured from. Phase 1 pins this to the
   // mock's frozen NOW; never substitute wall-clock today.
   anchor: string
+  // First day still searched; earlier than anchor - retention_days when one
+  // family's data stopped before the others'.
+  floor: string
   retention_days: number
   fab: MeasHistFacetValue[]
   model: MeasHistFacetValue[]
@@ -69,9 +72,9 @@ export interface MeasHistFacets {
 }
 
 export interface MeasHistSearchParams {
-  // Absent = no 카테고리 picked: the backend searches BOTH indices
-  // (meas_hist_cdsem + meas_hist_hvsem) and derives each row's tool_type.
-  toolType?: MeasHistToolType
+  // Several families are searched together, each row tagged with its own.
+  // Absent = the Hitachi pair, so name the AMAT families to see them.
+  toolType?: MeasHistToolType | readonly MeasHistToolType[]
   fab?: string[]
   model?: string[]
   eq?: string[]
@@ -151,7 +154,7 @@ export const useMeasHistApi = () => {
   const searchMeasHist = async (params: MeasHistSearchParams): Promise<MeasHistSearchResponse> => {
     // Repeated params (?eq=A&eq=B) are how a field ORs its values.
     const query: Record<string, string | string[] | number> = {}
-    if (params.toolType) query.tool_type = params.toolType
+    if (params.toolType?.length) query.tool_type = [params.toolType].flat()
 
     for (const key of ['fab', 'model', 'eq', 'recipe', 'lot', 'msr', 'q'] as const) {
       const values = params[key]
@@ -165,9 +168,9 @@ export const useMeasHistApi = () => {
     return await $fetch<MeasHistSearchResponse>(joinApiPath(base, '/meas-hist/search'), { query })
   }
 
-  const fetchMeasHistFacets = async (toolType?: MeasHistToolType): Promise<MeasHistFacets> =>
+  const fetchMeasHistFacets = async (toolTypes: readonly MeasHistToolType[]): Promise<MeasHistFacets> =>
     await $fetch<MeasHistFacets>(joinApiPath(base, '/meas-hist/facets'), {
-      query: toolType ? { tool_type: toolType } : undefined
+      query: { tool_type: [...toolTypes] }
     })
 
   return { fetchMeasHist, fetchMeasHistWindow, searchMeasHist, fetchMeasHistFacets }

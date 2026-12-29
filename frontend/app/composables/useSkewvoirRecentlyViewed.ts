@@ -1,5 +1,4 @@
 import type { MeasHistToolType } from '~/composables/useMeasHistApi'
-import { shiftIsoDate } from '../utils/dateTime.ts'
 import {
   addSkewvoirRecentItem,
   buildSkewvoirRecentItem,
@@ -18,7 +17,6 @@ export interface SkewvoirRecentEntry extends SkewvoirRecentItem {
 
 const STORAGE_KEY = 'skewvoir-recently-viewed'
 const MAX_ITEMS = 15
-const RETENTION_DAYS = 60
 
 // Kept alongside the usePersistedState watcher for refresh(): re-reads what
 // another tab may have written since this SPA instance last touched storage.
@@ -32,29 +30,27 @@ const readAll = (): SkewvoirRecentItem[] => {
   }
 }
 
-export const useSkewvoirRecentlyViewed = (toolType: MeasHistToolType) => {
+export const useSkewvoirRecentlyViewed = () => {
   const all = usePersistedState<SkewvoirRecentItem[]>(
     'skewvoir-recently-viewed-store',
     STORAGE_KEY,
     { default: () => [], normalize: normalizeSkewvoirRecentItems }
   )
-  // The retention floor comes from the backend's anchor, never wall clock —
-  // the Phase 1 mock's clock is frozen well before today.
-  const anchor = useState<string>('skewvoir-recent-anchor', () => '')
+  // The retention floor comes from the backend, never wall clock — the Phase 1
+  // mock's clock is frozen well before today.
+  const floor = useState<string>('skewvoir-recent-floor', () => '')
 
-  const setAnchor = (value: string) => {
-    if (value) anchor.value = value
+  const setFloor = (value: string) => {
+    if (value) floor.value = value
   }
 
   const items = computed<SkewvoirRecentEntry[]>(() => {
-    const floor = anchor.value ? shiftIsoDate(anchor.value, RETENTION_DAYS) : ''
     return all.value
-      .filter(item => item.toolType === toolType)
       .map((item) => {
-        const expiredCount = floor
+        const expiredCount = floor.value
           ? item.measurements.filter(measurement =>
             Boolean(measurement.capturedAt)
-            && measurement.capturedAt.slice(0, 10) < floor
+            && measurement.capturedAt.slice(0, 10) < floor.value
           ).length
           : 0
         return {
@@ -66,6 +62,7 @@ export const useSkewvoirRecentlyViewed = (toolType: MeasHistToolType) => {
   })
 
   const record = (
+    toolType: MeasHistToolType,
     mode: SkewvoirRecentMode,
     measurements: SkewvoirRecentMeasurement[],
     viewedAt = new Date().toISOString()
@@ -81,12 +78,12 @@ export const useSkewvoirRecentlyViewed = (toolType: MeasHistToolType) => {
   }
 
   const clear = () => {
-    all.value = all.value.filter(item => item.toolType !== toolType)
+    all.value = []
   }
 
   const refresh = () => {
     all.value = readAll()
   }
 
-  return { items, record, remove, clear, refresh, setAnchor }
+  return { items, record, remove, clear, refresh, setFloor }
 }

@@ -106,13 +106,12 @@ const readinessOpen = ref(false)
 // analysis too. If the landing page already wrote a rich single/group entry,
 // reuse its metadata; candidate rows can enrich a deep-link placeholder once
 // the measurement history finishes loading.
-const recent = useSkewvoirRecentlyViewed(props.toolType)
-// No toolType: shares the both-indices facets cache with SearchLanding (the
-// retention anchor is global — computed across both aliases office-side).
-const { anchor } = useMeasHistFacets()
+const recent = useSkewvoirRecentlyViewed()
+// Shares SearchLanding's facets cache; only the retention floor is read here.
+const { floor } = useMeasHistFacets()
 const openedAt = new Date().toISOString()
 
-watch(anchor, value => recent.setAnchor(value), { immediate: true })
+watch(floor, value => recent.setFloor(value), { immediate: true })
 
 const recordCurrentAnalysis = () => {
   const sel = ws.selection.value
@@ -154,7 +153,7 @@ const recordCurrentAnalysis = () => {
     return { msr, lot: '', recipe: '', eq: '', fab: '', capturedAt: '' }
   })
 
-  recent.record(mode, measurements, existing?.viewedAt ?? openedAt)
+  recent.record(props.toolType, mode, measurements, existing?.viewedAt ?? openedAt)
 }
 
 onMounted(recordCurrentAnalysis)

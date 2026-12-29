@@ -4,7 +4,6 @@ import type { SkewvoirSelection, SkewvoirViewKind } from '~/composables/useSkewv
 import type { MethodConfig } from '~/utils/anomaly/types'
 import type { AnalysisScope, SequenceAxisMode, TsAxisMode, TsBaseline, TsView } from '~/utils/skewvoirAnalysis/types'
 import {
-  DEFAULT_VIEW,
   applyQueryPatch,
   encodeAnomalyCfg,
   encodeBaseline,
@@ -27,7 +26,6 @@ import {
   parseTsView,
   parseView,
   qstr,
-  toAnalysisQuery,
   type FocusIdentity,
   type QueryPatch,
   type SharedRadialModel
@@ -110,18 +108,6 @@ export const useSkewvoirRoute = (toolType: MeasHistToolType) => {
   // site/ref/metric/grain above.
   const filterParam = computed<string | undefined>(() => qstr(route.query.filter))
 
-  // Navigate from search into analysis for a single picked measurement.
-  const openAnalysis = (sel: SkewvoirSelection, v: SkewvoirViewKind = DEFAULT_VIEW) =>
-    navigateTo({ path: analysisPath, query: toAnalysisQuery(sel, v) })
-
-  // Navigate from search into analysis with a curated comparison set (focus +
-  // the explicit msr list); defaults to the Time-Series view.
-  const openAnalysisSet = (
-    focus: SkewvoirSelection,
-    msrs: string[],
-    v: SkewvoirViewKind = 'time-series'
-  ) => navigateTo({ path: analysisPath, query: toAnalysisQuery(focus, v, msrs, 'set') })
-
   // Switch the active view without losing the rest of the selection. replace()
   // keeps view changes out of the back-stack so Back returns to search.
   const setView = (v: SkewvoirViewKind) =>
@@ -201,8 +187,6 @@ export const useSkewvoirRoute = (toolType: MeasHistToolType) => {
     acrossX,
     acrossY,
     filterParam,
-    openAnalysis,
-    openAnalysisSet,
     setView,
     setMsrs,
     setParam,

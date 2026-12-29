@@ -66,6 +66,11 @@ export const summarizeSelectionCoverage = (rows: MeasHistRow[]): SelectionCovera
   equipment: new Set(rows.map(row => row.eqp_id)).size
 })
 
+/** The families in a working set. Time-Series compares one family at a time: the
+ *  analysis screen takes its menus and labels from a single family. */
+export const selectionFamilies = (rows: MeasHistRow[]): MeasHistRow['tool_type'][] =>
+  [...new Set(rows.map(row => row.tool_type))]
+
 export const summarizeRecentValues = (values: string[]): string => {
   const unique = [...new Set(values.filter(Boolean))]
   if (!unique.length) return '—'

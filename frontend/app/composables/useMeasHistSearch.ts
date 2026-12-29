@@ -1,12 +1,9 @@
 import type { MeasHistFacetValue, MeasHistRow } from '~/composables/useMeasHistApi'
 import {
   buildCascadedOptions,
-  CATEGORY_TO_TOOL_TYPE,
-  landingCategories,
-  landingToolType,
   pruneCascadedFilters,
   reconcileCascadedFilters,
-  type SkewvoirCategory
+  searchedToolTypes
 } from '~/utils/measHistCascade'
 import {
   emptyMeasHistFilters,
@@ -16,7 +13,6 @@ import {
   serializeMeasHistFilters
 } from '~/utils/measHistFilters'
 import { parseMeasHistQuery, resolveDateRange, stripDateTokens } from '~/utils/measHistQuery'
-import { shiftIsoDate } from '../utils/dateTime.ts'
 import {
   DEFAULT_MEAS_HIST_SORT,
   isReordered,
@@ -29,8 +25,8 @@ import {
 // No `recipe` field: recipes are found via the search bar only (there is no
 // RECIPE dropdown — see FilterBar.vue). Bare recipe fragments use `q`;
 // explicit `recipe:value` tokens still reach the recipe request field.
-// `category` holds 카테고리 display values ('CD-SEM' | 'HV-SEM'); exactly one
-// pick scopes the request to that index, anything else searches both.
+// `category` holds 카테고리 display values (SKEWVOIR_CATEGORIES); the picks scope
+// the request to those families, no pick searches all of them.
 export interface MeasHistFilters {
   fab: string[]
   category: string[]
@@ -51,20 +47,11 @@ export interface MeasHistFilterOptions {
 
 const PAGE_SIZE = 50
 
-// `toolType` keys the session state. On a Hitachi landing it never reaches
-// buildParams: the search spans both Hitachi families unless the 카테고리
-// filter narrows it (the per-route tool type only scopes the workspace shell
-// — recent items, selection — not the search itself). It is taken here for the
-// same reason useSkewvoirSearchSelection takes it: the CD-SEM and HV-SEM
-// landings are separate screens, and arriving at one should not show a session
-// the user built on the other. On an AMAT landing it DOES scope the search and
-// the facets: VeritySEM and Provision each have their own index and are
-// searched alone (landingToolType).
-export const useMeasHistSearch = (toolType: MeasHistToolType) => {
+// One session for every 스큐보아 landing: the four families are searched together,
+// so whichever family's analysis the user comes back from finds the same search.
+export const useMeasHistSearch = () => {
   const { searchMeasHist } = useMeasHistApi()
-  const pinnedToolType = landingToolType(toolType)
-  const offeredCategories = landingCategories(toolType)
-  const { facets, pending: facetsPending, error: facetsError, known, anchor, retentionDays } = useMeasHistFacets(pinnedToolType)
+  const { facets, pending: facetsPending, error: facetsError, known, anchor, floor, retentionDays } = useMeasHistFacets()
   // Fleet table powering the dropdown cascade. Shares the app-wide 'sem-list'
   // cache; an empty list just degrades the cascade to un-narrowed options.
   const { data: semRows } = useSemList()
@@ -94,7 +81,7 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
   // user assembled deliberately; a result page is just the last thing the
   // backend said. The dropdown picks are the one exception below — they are
   // authored the same way the selection is, so they persist too.
-  const key = (name: string) => `meas-hist-search:${toolType}:${name}`
+  const key = (name: string) => `meas-hist-search:${name}`
 
   const queryText = useState(key('query-text'), () => '')
   const narrowText = useState(key('narrow-text'), () => '')
@@ -102,7 +89,7 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
   // The retention window is anchored to the backend's declared clock, never to
   // wall-clock today — the Phase 1 mock's data ends at a frozen NOW.
   const defaultRange = computed(() => ({
-    start: anchor.value ? shiftIsoDate(anchor.value, retentionDays.value) : '',
+    start: floor.value,
     end: anchor.value
   }))
 
@@ -110,11 +97,9 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
   // tools a person searches is a standing description of the fleet they own,
   // so it survives a reload; the date window inside the same object does not
   // (see measHistFilters.ts for why absolute dates must not be restored).
-  // Keyed per toolType like the selection beside it, so the CD-SEM and HV-SEM
-  // landings keep their own.
   const filters = usePersistedState<MeasHistFilters>(
     key('filters'),
-    `skewnono:skewvoir.search-filters.${toolType}`,
+    'skewnono:skewvoir.search-filters',
     {
       default: emptyMeasHistFilters,
       normalize: normalizeStoredMeasHistFilters,
@@ -131,8 +116,7 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
     const cascaded = buildCascadedOptions(
       { model: facets.value.model, eq: facets.value.eq },
       semRows.value,
-      { fab: filters.value.fab, category: filters.value.category, model: filters.value.model },
-      offeredCategories
+      { fab: filters.value.fab, category: filters.value.category, model: filters.value.model }
     )
     return { fab: facets.value.fab, ...cascaded }
   })
@@ -204,15 +188,8 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
     const p = parsed.value
     const { start: from, end: to } = resolvedRange.value
 
-    // An AMAT landing is pinned to its own index. On a Hitachi landing exactly
-    // one 카테고리 pick scopes to that index; zero or both means the backend
-    // searches meas_hist_cdsem AND meas_hist_hvsem together.
-    const pickedTools = filters.value.category
-      .map(category => CATEGORY_TO_TOOL_TYPE[category as SkewvoirCategory])
-      .filter(Boolean)
-
     return {
-      toolType: pinnedToolType ?? (pickedTools.length === 1 ? pickedTools[0] : undefined),
+      toolType: searchedToolTypes(filters.value.category),
       fab: filters.value.fab,
       model: filters.value.model,
       eq: union(filters.value.eq, p.eq),
@@ -399,6 +376,7 @@ export const useMeasHistSearch = (toolType: MeasHistToolType) => {
     defaultRange,
     resolvedRange,
     anchor,
+    floor,
     retentionDays,
     facets,
     filterOptions,

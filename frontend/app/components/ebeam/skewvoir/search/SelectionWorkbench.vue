@@ -26,7 +26,7 @@
           size="sm"
           icon="i-lucide-trending-up"
           label="Time-Series"
-          :disabled="!selected.length"
+          :disabled="!selected.length || mixed"
           @click="emit('analyze')"
         />
         <UButton
@@ -48,14 +48,19 @@
       >
         검색 결과의 체크박스로 여러 검색의 측정을 모으세요.
       </p>
+      <p
+        v-if="mixed"
+        class="w-full text-xs text-(--sk-bad-ink)"
+      >
+        {{ families.map(categoryOfToolType).join(', ') }} 측정이 섞여 있습니다. Time-Series는 한 계열만 비교할 수 있으니 나머지를 빼 주세요.
+      </p>
       <span
         v-for="row in selected"
-        v-else
         :key="row.msr"
         class="group inline-flex max-w-56 shrink-0 items-center gap-1 rounded-(--sk-r-chip) bg-(--sk-chip-bg) py-1 pl-2 pr-1 font-mono text-xs text-(--sk-ink)"
-        :title="`${row.full_name} · ${row.lot_id} · ${row.eqp_id}`"
+        :title="`${categoryOfToolType(row.tool_type)} · ${row.full_name} · ${row.lot_id} · ${row.eqp_id}`"
       >
-        <span class="truncate">{{ row.lot_id }} · {{ row.eqp_id }}</span>
+        <span class="truncate">{{ mixed ? `${categoryOfToolType(row.tool_type)} · ` : '' }}{{ row.lot_id }} · {{ row.eqp_id }}</span>
         <button
           type="button"
           class="rounded p-0.5 text-(--sk-ink-subtle) transition hover:bg-(--sk-bad)/10 hover:text-(--sk-bad-ink)"
@@ -74,7 +79,8 @@
 
 <script setup lang="ts">
 import type { MeasHistRow } from '~/composables/useMeasHistApi'
-import { summarizeSelectionCoverage } from '~/utils/skewvoirSearchUi'
+import { categoryOfToolType } from '~/utils/measHistCascade'
+import { selectionFamilies, summarizeSelectionCoverage } from '~/utils/skewvoirSearchUi'
 
 const props = defineProps<{
   selected: MeasHistRow[]
@@ -86,5 +92,7 @@ const emit = defineEmits<{
   analyze: []
 }>()
 
+const families = computed(() => selectionFamilies(props.selected))
+const mixed = computed(() => families.value.length > 1)
 const coverage = computed(() => summarizeSelectionCoverage(props.selected))
 </script>

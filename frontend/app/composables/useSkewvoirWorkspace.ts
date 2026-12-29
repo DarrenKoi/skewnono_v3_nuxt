@@ -94,8 +94,6 @@ export const useSkewvoirWorkspace = (toolType: MeasHistToolType, toolLabel: stri
     filterParam: skRoute.filterParam,
     openView,
     goSearch,
-    openAnalysis: skRoute.openAnalysis,
-    openAnalysisSet: skRoute.openAnalysisSet,
     setMsrs: skRoute.setMsrs,
     setParam: skRoute.setParam,
     setFocus: skRoute.setFocus,

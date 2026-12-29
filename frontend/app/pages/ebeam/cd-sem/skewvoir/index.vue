@@ -1,8 +1,5 @@
 <template>
-  <EbeamSkewvoirSearchLanding
-    tool-label="CD-SEM"
-    tool-type="cd-sem"
-  />
+  <EbeamSkewvoirSearchLanding />
 </template>
 
 <script setup lang="ts">

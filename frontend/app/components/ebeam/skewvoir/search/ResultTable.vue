@@ -239,6 +239,9 @@
             <td class="px-3 py-2 font-mono text-zinc-600 dark:text-zinc-300">
               {{ row.eqp_id }}
             </td>
+            <td class="px-3 py-2 whitespace-nowrap text-(--sk-ink-muted)">
+              {{ categoryOfToolType(row.tool_type) }}
+            </td>
             <td class="px-3 py-2">
               <span class="rounded-(--sk-r-chip) bg-(--sk-chip-bg) px-1.5 py-0.5 font-mono text-xs text-(--sk-chip-text)">
                 {{ row.fab_name }}
@@ -298,6 +301,7 @@
 import type { MeasHistRow } from '~/composables/useMeasHistApi'
 import type { MeasHistSort, MeasHistSortKey } from '~/utils/measHistSort'
 import { copyTextToClipboard } from '~/utils/tableExport'
+import { categoryOfToolType } from '~/utils/measHistCascade'
 import { hasMsrIdentity, measHistRowKey } from '~/utils/measHistSelection'
 
 const props = defineProps<{
@@ -327,13 +331,14 @@ const emit = defineEmits<{
 }>()
 
 // Declared here rather than in the template so the header order and the body's
-// <td> order have one place to be checked against each other. FAB carries no
-// sortKey on purpose: it is a coarse facet with its own dropdown filter, so
-// ordering by it only groups rows, which filtering already does better.
+// <td> order have one place to be checked against each other. 카테고리 and FAB
+// carry no sortKey on purpose: each is a coarse facet with its own dropdown
+// filter, so ordering by it only groups rows, which filtering already does better.
 const COLUMNS: { label: string, sortKey: MeasHistSortKey | null }[] = [
   { label: 'LOT', sortKey: 'lot' },
   { label: 'RECIPE', sortKey: 'recipe' },
   { label: 'EQ', sortKey: 'eq' },
+  { label: '카테고리', sortKey: null },
   { label: 'FAB', sortKey: null },
   { label: 'CAPTURED', sortKey: 'timestamp' }
 ]

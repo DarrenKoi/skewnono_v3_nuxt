@@ -13,7 +13,7 @@
 // today can sit wholly outside retention by the next visit, and restoring it
 // would greet the user with a legitimately empty table under an
 // out_of_retention banner they never asked for. Left empty, the composable
-// falls back to `defaultRange` (anchor − retentionDays … anchor), which is
+// falls back to `defaultRange` (the backend's floor … anchor), which is
 // correct whenever the page happens to load. The typed query is likewise
 // session-only: it is a question, not a setting.
 //

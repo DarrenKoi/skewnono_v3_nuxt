@@ -1,8 +1,5 @@
 <template>
-  <EbeamSkewvoirSearchLanding
-    tool-label="Provision"
-    tool-type="provision"
-  />
+  <EbeamSkewvoirSearchLanding />
 </template>
 
 <script setup lang="ts">

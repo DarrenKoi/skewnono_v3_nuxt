@@ -3,6 +3,7 @@ import test from 'node:test'
 import type { MeasHistRow } from '../composables/useMeasHistApi.ts'
 import type { ParsedQuery } from './measHistQuery.ts'
 import {
+  selectionFamilies,
   buildSearchScopeSummary,
   summarizeRecentValues,
   summarizeSelectionCoverage
@@ -75,6 +76,12 @@ test('selection coverage deduplicates recipes, lots, and equipment', () => {
     lots: 2,
     equipment: 2
   })
+})
+
+test('a working set names each family it holds once', () => {
+  const cd = row('MSR-1', 'R', 'L', 'E')
+  assert.deepEqual(selectionFamilies([cd, { ...cd, msr: 'MSR-2' }]), [cd.tool_type])
+  assert.equal(selectionFamilies([cd, { ...cd, msr: 'MSR-3', tool_type: 'provision' }]).length, 2)
 })
 
 test('recent value summary stays compact in a narrow rail', () => {

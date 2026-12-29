@@ -52,7 +52,7 @@
               ? 'bg-(--sk-brand-soft) text-(--sk-brand-ink)'
               : 'bg-(--sk-chip-bg) text-(--sk-chip-text)'"
           >
-            {{ item.mode === 'time-series' ? `Time-Series · ${item.measurements.length}` : '단일' }}
+            {{ categoryOfToolType(item.toolType) }} · {{ item.mode === 'time-series' ? `Time-Series · ${item.measurements.length}` : '단일' }}
           </span>
           <button
             type="button"
@@ -87,6 +87,7 @@
 
 <script setup lang="ts">
 import type { SkewvoirRecentEntry } from '~/composables/useSkewvoirRecentlyViewed'
+import { categoryOfToolType } from '~/utils/measHistCascade'
 import { summarizeRecentValues } from '~/utils/skewvoirSearchUi'
 
 defineProps<{

@@ -28,7 +28,8 @@ import {
 } from '~/utils/skewvoirAnalysis/timeSeries'
 import { splitBaseline } from '~/utils/skewvoirAnalysis/baselineCompare'
 import { isSetColdLoading, isSetPoolComplete, resolveSetRows, setComparedMembers, setLoadIssues, setOverflow, shouldLoadSet, shownView, unresolvedPicks } from '~/utils/skewvoirAnalysis/curatedSet'
-import { landingToolType } from '~/utils/measHistCascade'
+import { selectionFamilies } from '~/utils/skewvoirSearchUi'
+import { TOOL_TYPES } from '~/utils/toolType'
 import { cacheFocusFile, isFocusStillCurrent, lookupFocusFile } from '~/utils/skewvoirAnalysis/focusCache'
 import { focusIdentityFromRow } from '~/utils/skewvoirAnalysis/routeQuery'
 import { toggleKey, siteKey } from '~/utils/mpSelection'
@@ -68,39 +69,22 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
 
   const rows = computed<MeasHistRow[]>(() => hist.value?.rows ?? [])
 
-  // The OTHER SEM family's history — picker candidates only, fetched lazily the
-  // first time a looked-up pick turns out to belong to that family (search
-  // spans both, so a curated set may legitimately mix them). Only CD-SEM/HV-SEM
-  // have a pair (otherSemFamily); an AMAT family has none, so this never fires
-  // for it.
-  const otherToolType: MeasHistToolType | null = otherSemFamily(ws.toolType)
-  const { data: otherHist, execute: loadOtherHist } = useAsyncData<MeasHistResponse>(
-    `skewvoir-meas-hist:${otherToolType ?? 'none'}`,
-    () => fetchMeasHist({ toolType: otherToolType as MeasHistToolType }),
-    {
-      immediate: false,
-      default: () => ({ tool_type: otherToolType, fab_name: null, recipe_name: null, total: 0, rows: [] }),
-      getCachedData: payloadCache
-    }
-  )
-
   // The URL picks' own history rows, asked for BY ID through the search
-  // endpoint (full retention, both Hitachi families) — see unresolvedPicks.
+  // endpoint (full retention, every family) — see unresolvedPicks.
   const pickedRows = ref<MeasHistRow[]>([])
   const pickFallbacks = ref(new Map<string, MeasHistRow>())
   // Failed IDs leave the tried set so the next selection change or retry can ask again.
   const pickedTried = new Set<string>()
   const pickedFailed = ref(new Set<string>())
   const pickedPending = ref(new Set<string>())
-  const historyRows = computed(() => [...rows.value, ...(otherHist.value?.rows ?? [])])
 
-  // The histories, with each looked-up pick's own row taking the place of the
+  // The history, with each looked-up pick's own row taking the place of the
   // history's copy (the exact answer for that id is what the file batch should
-  // be built from), then the picks no history holds. Everything that resolves
+  // be built from), then the picks it does not hold. Everything that resolves
   // an msr to its history row (focus, curated set, picker candidates) reads
   // THIS list.
   const allRows = computed<MeasHistRow[]>(() => {
-    const base = historyRows.value
+    const base = rows.value
     if (!pickedRows.value.length) return base
     const picked = new Map(pickedRows.value.map(r => [r.msr, r]))
     const seen = new Set<string>()
@@ -116,23 +100,13 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   // for the focus-switcher chip strip.
   const focusMsr = computed<string | null>(() => ws.selection.value?.msr ?? null)
 
-  let otherHistWanted = false
-  watch([pickedRows, () => ws.msrList.value], ([picked, ids]) => {
-    if (otherToolType === null || otherHistWanted) return
-    if (picked.some(r => r.tool_type === otherToolType && ids.includes(r.msr))) {
-      otherHistWanted = true
-      loadOtherHist()
-    }
-  })
-
   const lookupFailed = computed(() => ws.msrList.value.some(id => pickedFailed.value.has(id)))
   const picksResolving = computed(() =>
     ws.msrList.value.some(id => pickedPending.value.has(id))
   )
 
-  // Ask the search for every pick it has not answered for. No tool_type on a
-  // Hitachi landing = both Hitachi families, matching the search the picks came
-  // from; an AMAT landing is pinned to its own family.
+  // Ask the search for every pick it has not answered for, in every family: a
+  // link shared while CD-SEM and HV-SEM could share a set must still open whole.
   const lookupPicks = async () => {
     const missing = unresolvedPicks(
       [focusMsr.value, ...ws.msrList.value],
@@ -151,7 +125,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
       let offset = 0
       while (remaining.size) {
         const res = await searchMeasHist({
-          toolType: landingToolType(ws.toolType),
+          toolType: TOOL_TYPES,
           msr: [...remaining],
           offset,
           limit: 500
@@ -175,7 +149,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
       if (found.length) pickedRows.value = [...pickedRows.value, ...found]
       // Snapshot cached fallbacks at settlement. Later candidate updates must
       // not change the membership of a batch that has already started.
-      for (const row of historyRows.value) {
+      for (const row of rows.value) {
         if (remaining.delete(row.msr)) pickFallbacks.value.set(row.msr, row)
       }
       for (const id of missing) pickedPending.value.delete(id)
@@ -534,10 +508,22 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
   }
 
   // All analyzable measurements — the candidate pool for the Time-Series picker.
-  // Spans both families once the other family's history has been pulled in.
   const candidateRows = computed<MeasHistRow[]>(() =>
     allRows.value.filter(r => r.msr_check === 'Yes')
   )
+
+  // What the set editor offers: the members, to drop, and to add only rows of
+  // the one family the set already holds. An old link that mixes families still
+  // opens; it can shrink but not grow, and nothing is offered until every
+  // member's family is known.
+  const editableRows = computed<MeasHistRow[]>(() => {
+    // The focus counts as a member: the editor always keeps it (ensureFocus).
+    const members = new Set([focusMsr.value, ...ws.msrList.value].filter((id): id is string => Boolean(id)))
+    const known = allRows.value.filter(r => members.has(r.msr))
+    const families = selectionFamilies(known)
+    const family = new Set(known.map(r => r.msr)).size === members.size && families.length === 1 ? families[0] : null
+    return candidateRows.value.filter(r => ws.msrList.value.includes(r.msr) || r.tool_type === family)
+  })
 
   // The EXPLICIT curated comparison set, resolved from the URL `msrs` list (in
   // its authored order, capped defensively at TREND_LIMIT).
@@ -990,6 +976,7 @@ export const useSkewvoirAnalysis = (ws: SkewvoirWorkspace) => {
     activeOverview,
     overviewFor,
     candidateRows,
+    editableRows,
     setRows,
     setFiles,
     setPending,

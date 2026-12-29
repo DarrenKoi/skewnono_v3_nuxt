@@ -1,8 +1,5 @@
 <template>
-  <EbeamSkewvoirSearchLanding
-    tool-label="VeritySEM"
-    tool-type="veritysem"
-  />
+  <EbeamSkewvoirSearchLanding />
 </template>
 
 <script setup lang="ts">
