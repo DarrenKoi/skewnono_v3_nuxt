@@ -12,7 +12,7 @@ import {
   normalizeStoredMeasHistFilters,
   serializeMeasHistFilters
 } from '~/utils/measHistFilters'
-import { parseMeasHistQuery, resolveDateRange, stripDateTokens } from '~/utils/measHistQuery'
+import { defaultSearchRange, isNarrowerThanRetention, parseMeasHistQuery, resolveDateRange, stripDateTokens } from '~/utils/measHistQuery'
 import {
   DEFAULT_MEAS_HIST_SORT,
   isReordered,
@@ -88,10 +88,7 @@ export const useMeasHistSearch = () => {
 
   // The retention window is anchored to the backend's declared clock, never to
   // wall-clock today — the Phase 1 mock's data ends at a frozen NOW.
-  const defaultRange = computed(() => ({
-    start: floor.value,
-    end: anchor.value
-  }))
+  const defaultRange = computed(() => defaultSearchRange(floor.value, anchor.value))
 
   // The only persisted slice of the session. Which fab, family, model and
   // tools a person searches is a standing description of the fleet they own,
@@ -315,6 +312,11 @@ export const useMeasHistSearch = () => {
     filters.value = { ...filters.value, from: range.start, to: range.end }
   }
 
+  // An empty answer may only mean the default 30 days were too short: offer the
+  // whole of retention, which re-searches like any other 기간 edit.
+  const canWiden = computed(() => isNarrowerThanRetention(resolvedRange.value, floor.value, anchor.value))
+  const widen = () => setDateRange({ start: floor.value, end: anchor.value })
+
   const reset = () => {
     // Supersede any in-flight request first, so its response can't repopulate
     // the rows we are about to clear (and so its spinner stops with them).
@@ -386,6 +388,8 @@ export const useMeasHistSearch = () => {
     loadMore,
     reset,
     resetFilters,
-    setDateRange
+    setDateRange,
+    canWiden,
+    widen
   }
 }

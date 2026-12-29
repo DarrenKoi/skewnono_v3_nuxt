@@ -110,8 +110,16 @@
         class="h-5 w-5 text-(--sk-ink-subtle)"
       />
       <p class="sk-body">
-        보존 기간({{ retentionDays }}일) 밖입니다. 기간을 조정해 주세요.
+        이 기간에는 보존된 측정이 없습니다. 측정은 {{ retentionDays }}일간 보존됩니다.
       </p>
+      <UButton
+        v-if="canWiden"
+        color="neutral"
+        variant="outline"
+        size="xs"
+        label="보존 기간 전체에서 검색"
+        @click="emit('widen')"
+      />
     </div>
 
     <div
@@ -125,6 +133,20 @@
       <p class="sk-body">
         일치하는 측정이 없습니다.
       </p>
+      <p
+        v-if="canWiden"
+        class="sk-meta"
+      >
+        선택한 기간만 검색했습니다.
+      </p>
+      <UButton
+        v-if="canWiden"
+        color="neutral"
+        variant="outline"
+        size="xs"
+        label="보존 기간 전체에서 검색"
+        @click="emit('widen')"
+      />
     </div>
 
     <div
@@ -314,6 +336,8 @@ const props = defineProps<{
   error: string | null
   hasMore: boolean
   narrowText: string
+  /** The searched 기간 leaves part of retention out. */
+  canWiden: boolean
   retentionDays: number
   selected: MeasHistRow[]
   sort: MeasHistSort
@@ -326,6 +350,7 @@ const emit = defineEmits<{
   'selectRows': [rows: MeasHistRow[], enabled: boolean]
   'loadMore': []
   'retry': []
+  'widen': []
   'toggleSort': [column: MeasHistSortKey]
   'update:narrowText': [value: string]
 }>()

@@ -1,7 +1,7 @@
 // Pure-logic tests — run with: npm --prefix frontend test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseMeasHistQuery, removeToken, resolveDateRange, stripDateTokens } from './measHistQuery.ts'
+import { defaultSearchRange, isNarrowerThanRetention, parseMeasHistQuery, removeToken, resolveDateRange, stripDateTokens } from './measHistQuery.ts'
 
 // No `recipe` list: there is no RECIPE facet/dropdown (removed — the office
 // index carries hundreds of recipes). A token unmatched by every other rule
@@ -281,6 +281,25 @@ test('stripDateTokens removes every parsed date token, leaving other tokens and 
   )
 })
 
+test('stripDateTokens keeps a prefixed value that only looks like the date', () => {
+  assert.equal(stripDateTokens('lot:261215 date:2026-12-15 261215', ['2026-12-15']), 'lot:261215')
+})
+
 test('stripDateTokens is a no-op when there are no date tokens to strip', () => {
   assert.equal(stripDateTokens('MCD018 6LD257421', []), 'MCD018 6LD257421')
+})
+
+test('a search starts on the newest 30 days, never before retention', () => {
+  assert.deepEqual(defaultSearchRange('2026-03-11', '2026-05-10'), { start: '2026-04-10', end: '2026-05-10' })
+  assert.deepEqual(defaultSearchRange('2026-05-01', '2026-05-10'), { start: '2026-05-01', end: '2026-05-10' })
+  assert.deepEqual(defaultSearchRange('', ''), { start: '', end: '' })
+})
+
+test('widening is offered only while part of retention is left out', () => {
+  const narrower = (start: string, end: string) =>
+    isNarrowerThanRetention({ start, end }, '2026-03-11', '2026-05-10')
+  assert.equal(narrower('2026-04-10', '2026-05-10'), true)
+  assert.equal(narrower('2026-03-11', '2026-04-10'), true)
+  assert.equal(narrower('2026-03-11', '2026-05-10'), false)
+  assert.equal(isNarrowerThanRetention({ start: '', end: '' }, '', ''), false)
 })

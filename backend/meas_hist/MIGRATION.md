@@ -34,7 +34,8 @@
   the rest are searched that much further back than 60 days too (accepted:
   `range` and the screen's RANGE state the real dates).
 - AMAT schema: `docs/datatables/veritysem/meas_hist.txt`. After copying, the
-  `__main__` smoke times the four-family search, prints one page per AMAT
+  `__main__` smoke times the four-family search over 30 and 60 days (the
+  스큐보아 screen starts on 30, retention is 60), prints one page per AMAT
   family and checks that a bare msr lookup comes back with that family.
 - Definition of done: the Verify command at the bottom is green.
 

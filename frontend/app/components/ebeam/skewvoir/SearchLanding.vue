@@ -55,6 +55,7 @@
           :error="search.error.value"
           :has-more="search.hasMore.value"
           :narrow-text="search.narrowText.value"
+          :can-widen="search.canWiden.value"
           :retention-days="search.retentionDays.value"
           :selected="selection.selected.value"
           :sort="search.sort.value"
@@ -65,6 +66,7 @@
           @select-rows="selection.setMany"
           @load-more="search.loadMore"
           @retry="search.search"
+          @widen="search.widen"
           @toggle-sort="search.toggleSort"
         />
       </main>

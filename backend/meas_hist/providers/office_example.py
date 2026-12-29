@@ -774,16 +774,34 @@ if __name__ == "__main__":
 
     every: tuple[ToolType, ...] = ("cd-sem", "hv-sem", "veritysem", "provision")
     get_meas_hist_facets(every)  # warms the anchors, so only the search is timed
-    began = perf_counter()
     together = search_meas_hist(tool_type=every, limit=50)
-    took = perf_counter() - began
     print(
-        f"\nsearch ALL FOUR: total={together['total']} in {took:.2f}s "
-        f"range={together['range']} families_seen={ {row['tool_type'] for row in together['rows']} }"
+        f"\nsearch ALL FOUR: total={together['total']} range={together['range']} "
+        f"families_seen={ {row['tool_type'] for row in together['rows']} }"
     )
-    began = perf_counter()
-    text = search_meas_hist(tool_type=every, q=["CD"], limit=50)
-    print(f"  free text 'CD': total={text['total']} in {perf_counter() - began:.2f}s")
+    # Does the screen's 30-day default pay? Alternating rounds, so neither window
+    # always runs on caches the other one filled; `first` still shows the cold cost.
+    # The full window starts where the screen's does (_retention_window).
+    newest = datetime.strptime(together["range"]["anchor"], "%Y-%m-%d")
+    starts = {
+        "30 days": (newest - timedelta(days=30)).strftime("%Y-%m-%d"),
+        "all kept": together["range"]["from"],
+    }
+    for label, terms in (("no text", []), ("free text 'CD'", ["CD"])):
+        seconds: dict[str, list[float]] = {window: [] for window in starts}
+        totals: dict[str, int] = {}
+        for _ in range(3):
+            for window, since in starts.items():
+                began = perf_counter()
+                totals[window] = search_meas_hist(
+                    tool_type=every, q=terms, date_from=since, limit=50
+                )["total"]
+                seconds[window].append(perf_counter() - began)
+        for window, taken in seconds.items():
+            print(
+                f"  {label}, {window}: total={totals[window]} "
+                f"first={taken[0]:.2f}s best={min(taken):.2f}s"
+            )
 
     page = search_meas_hist(tool_type="cd-sem", limit=5)
     print(

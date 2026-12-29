@@ -4,6 +4,8 @@
 // structured input contract, and so detection can lean on the facets response
 // — a token that *is* a known eqp_id needs no prefix regex to guess at.
 
+import { shiftIsoDate } from './dateTime.ts'
+
 export interface ParsedQuery {
   eq: string[]
   lot: string[]
@@ -164,6 +166,8 @@ export const removeToken = (text: string, token: string): string =>
       const prefixed = PREFIXED.exec(raw)
       const bare = prefixed ? prefixed[2]! : raw
       if (bare.toLowerCase() === token.toLowerCase()) return false
+      // `lot:261215` is a lot that merely looks like a date.
+      if (prefixed && prefixed[1]!.toLowerCase() !== 'date') return true
       return normalizeDate(bare) !== token
     })
     .join(' ')
@@ -179,6 +183,20 @@ export const removeToken = (text: string, token: string): string =>
 // passing even if that step were deleted from setDateRange.
 export const stripDateTokens = (text: string, dateTokens: string[]): string =>
   dateTokens.reduce((acc, token) => removeToken(acc, token), text)
+
+/** What a search covers until a 기간 is picked: the newest 30 days. The rest of
+ *  retention (`floor`) is one click away, not gone. Empty until facets land. */
+const DEFAULT_SEARCH_DAYS = 30
+export const defaultSearchRange = (floor: string, anchor: string): { start: string, end: string } => {
+  if (!anchor) return { start: '', end: '' }
+  const start = shiftIsoDate(anchor, DEFAULT_SEARCH_DAYS)
+  return { start: start > floor ? start : floor, end: anchor }
+}
+
+/** Does the range leave part of retention out? */
+export const isNarrowerThanRetention = (
+  range: { start: string, end: string }, floor: string, anchor: string
+): boolean => Boolean(floor && anchor) && (range.start > floor || range.end < anchor)
 
 // Resolve the effective from/to for a meas_hist search request.
 //
