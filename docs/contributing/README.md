@@ -43,6 +43,9 @@ Nuxt 개발 서버를 다시 시작하거나 배포용 프런트엔드를 다시
 2. [파일 구조와 소유권](file-structure.md)에서 동료가 맡을 경로와 이름을 정합니다.
 3. [Office 작업 절차](office-workflow.md)에 따라 사내에서 검토하고 통합·배포합니다.
 
+동료에게 무엇을 어떻게 나눠 줄지, 서비스가 늘기 전에 SKEWNONO에서 무엇을 바꿀지는
+[템플릿 구조와 확장 계획](template-structure.md)에 있습니다.
+
 코드를 통합할 동료는 [시작 템플릿과 로컬 개발](starter/README.md)에서 출발합니다.
 두 폴더를 복사해 자기 PC에서 SKEWNONO를 Mock 모드로 띄우고 개발합니다.
 
