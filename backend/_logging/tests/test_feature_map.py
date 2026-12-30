@@ -190,7 +190,7 @@ def test_no_registered_route_still_needs_the_fallback():
         ("/ebeam/provision/R3", "tool_inventory"),
         ("/ebeam/veritysem/M14", "tool_inventory"),
         # Standalone pages.
-        ("/tool-roster", "sem_list"),
+        ("/status?tab=pending", "sem_list"),
         ("/afm/HVM1", "afm"),
         # AFM's tabs rank separately; the tool segment sits before the page.
         ("/afm/HVM1/tips", "afm_tips"),
@@ -352,7 +352,7 @@ def test_a_page_belongs_to_the_family_in_its_path(path, family):
         "/",
         "",
         "/chat",
-        "/tool-roster",
+        "/status?tab=pending",
         "/mag-pixel",
         "/activity",
         "/admin/logs",

@@ -177,7 +177,6 @@ _PAGE_RULES: tuple[tuple[str, str], ...] = (
 )
 
 _STANDALONE_PAGE_RULES: tuple[tuple[str, str], ...] = (
-    ("/tool-roster", "sem_list"),
     ("/mag-pixel",   "mag_pixel"),
     ("/chat",        "chat"),
     ("/afm",         "afm"),
@@ -270,8 +269,8 @@ def page_to_feature(path: str) -> str | None:
         if afm_slug:
             return afm_slug
     if clean == "/status":
-        # 시스템 상태 is about the app, so it is not ranked. Its roster tab is
-        # the page that was /tool-roster until 2026-12-31 and keeps that series.
+        # 시스템 상태 is about the app, so it is not ranked. Its roster tab is a
+        # tool list; until 2026-12-31 it was a page of its own under this slug.
         return "sem_list" if _query_value(query, "tab") == "pending" else None
     for prefix, slug in _STANDALONE_PAGE_RULES:
         if clean == prefix or clean.startswith(prefix + "/"):

@@ -33,7 +33,7 @@ import { TOOL_TYPES, toolSlug, type ToolType } from './toolType.ts'
  *  Almost every query param is state within a page (fab, ppid, filters) and
  *  must not re-fire the beacon. `tab` is the exception on two routes:
  *  recipe-status is a shell over two genuinely different features, and
- *  /status?tab=pending is the old /tool-roster page. */
+ *  /status?tab=pending is a tool list inside a page that is not ranked. */
 
 // Fab segments are `[fab]` route params, so the same page under two fabs has
 // two paths. Matches fab_name shape, same as plugins/persist-fab.client.ts and
@@ -109,7 +109,6 @@ const EBEAM_RULES = [
 
 const STANDALONE_RULES = [
   '/afm',
-  '/tool-roster',
   '/mag-pixel',
   '/chat'
 ]
@@ -217,8 +216,10 @@ const resolvePage = (
     return `${canonical}?tab=${tab}`
   }
 
-  // Of 시스템 상태's tabs only the roster ranks: it is /tool-roster, moved here.
-  if (canonical === STATUS_ROUTE) return firstValue(query.tab) === ROSTER_TAB ? '/tool-roster' : null
+  // Of 시스템 상태's tabs only the roster ranks.
+  if (canonical === STATUS_ROUTE) {
+    return firstValue(query.tab) === ROSTER_TAB ? `${STATUS_ROUTE}?tab=${ROSTER_TAB}` : null
+  }
 
   const [, section, , afmPage] = canonical.split('/')
   if (section === 'afm' && afmPage && AFM_PAGES.has(afmPage)) return `/afm/${afmPage}`
