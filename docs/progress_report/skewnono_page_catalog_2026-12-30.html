@@ -1,0 +1,242 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKEWNONO v3 화면 카탈로그</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+  :root {
+    --canvas: oklch(0.96 0.012 80);
+    --surface: oklch(0.99 0.006 80);
+    --muted: oklch(0.97 0.01 80);
+    --border: oklch(0.90 0.014 80);
+    --ink: #15110D;
+    --ink-muted: oklch(0.42 0.014 60);
+    --ink-subtle: oklch(0.60 0.012 70);
+    --accent: #C75A3C;
+    --accent-soft: #F3DCD2;
+    --accent-ink: #8A3D27;
+    --ok: oklch(0.55 0.13 145);
+    --ok-soft: oklch(0.93 0.05 145);
+    --field: oklch(0.21 0.008 70);
+    --field-ink: oklch(0.96 0.008 80);
+    --sans: "IBM Plex Sans KR", "Spoqa Han Sans Neo", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --canvas: oklch(0.21 0.008 70); --surface: oklch(0.245 0.008 70); --muted: oklch(0.225 0.008 70);
+      --border: oklch(0.31 0.008 70); --ink: #F8F4EC; --ink-muted: oklch(0.78 0.008 70); --ink-subtle: oklch(0.62 0.008 70);
+      --accent: oklch(0.74 0.14 38); --accent-soft: oklch(0.32 0.04 38); --accent-ink: oklch(0.86 0.09 45);
+      --ok: oklch(0.75 0.13 145); --ok-soft: oklch(0.30 0.05 145); --field: oklch(0.16 0.008 70); --field-ink: oklch(0.96 0.008 80);
+    }
+  }
+  :root[data-theme="dark"] {
+    --canvas: oklch(0.21 0.008 70); --surface: oklch(0.245 0.008 70); --muted: oklch(0.225 0.008 70);
+    --border: oklch(0.31 0.008 70); --ink: #F8F4EC; --ink-muted: oklch(0.78 0.008 70); --ink-subtle: oklch(0.62 0.008 70);
+    --accent: oklch(0.74 0.14 38); --accent-soft: oklch(0.32 0.04 38); --accent-ink: oklch(0.86 0.09 45);
+    --ok: oklch(0.75 0.13 145); --ok-soft: oklch(0.30 0.05 145); --field: oklch(0.16 0.008 70); --field-ink: oklch(0.96 0.008 80);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--sans); font-size: 19px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1040px; margin: 0 auto; padding: 56px 32px 120px; }
+  h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.25; }
+  h1 { font-size: 44px; font-weight: 700; letter-spacing: -0.015em; }
+  h2 { font-size: 30px; font-weight: 700; padding-top: 16px; border-top: 3px solid var(--ink); }
+  h3 { font-size: 24px; font-weight: 600; }
+  p { margin: 0; max-width: 46em; }
+  .eyebrow { font-family: var(--mono); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+  .lede { font-size: 23px; line-height: 1.6; color: var(--ink-muted); }
+  header { display: grid; gap: 16px; margin-bottom: 56px; }
+  section { display: grid; gap: 24px; margin-bottom: 64px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2px; background: var(--border); border: 2px solid var(--border); }
+  .metric { background: var(--surface); padding: 22px 24px; display: grid; gap: 6px; }
+  .metric .n { font-family: var(--mono); font-size: 40px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .metric .l { font-size: 17px; color: var(--ink-muted); }
+  .metric.hero { background: var(--field); color: var(--field-ink); }
+  .metric.hero .l { color: var(--field-ink); opacity: .8; }
+
+  .bars { display: grid; gap: 10px; font-size: 18px; }
+  .bar { display: grid; grid-template-columns: 150px 1fr 110px; align-items: center; gap: 16px; }
+  .bar .track { height: 20px; background: var(--muted); border: 1px solid var(--border); position: relative; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+  .bar .fill.v2 { background: var(--ink-subtle); }
+  .bar .v { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-muted); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 19px; }
+  .scroll { overflow-x: auto; }
+  th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 15px; letter-spacing: 0.05em; color: var(--ink-muted); font-weight: 600; border-bottom: 2px solid var(--ink); }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  .chip { display: inline-block; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; padding: 4px 12px; border-radius: 10px; white-space: nowrap; vertical-align: middle; }
+  .chip.live { background: var(--ok-soft); color: var(--ok); }
+  .chip.lab { background: var(--accent-soft); color: var(--accent-ink); }
+  .chip.soon { background: var(--muted); color: var(--ink-muted); border: 1px solid var(--border); }
+
+  .entries { display: grid; gap: 18px; }
+  .entry { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px 28px; display: grid; gap: 12px; }
+  .entry .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .entry ul { margin: 0; padding-left: 24px; display: grid; gap: 6px; }
+  .entry ul ul { margin-top: 6px; }
+  .entry li b { font-weight: 600; }
+  .callout { background: var(--accent-soft); color: var(--accent-ink); padding: 10px 16px; border-radius: 10px; font-weight: 600; display: inline-block; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; }
+
+  .agent { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; }
+  .agent .step { background: var(--surface); border: 2px solid var(--ink); padding: 18px 20px; text-align: center; border-radius: 14px; }
+  .agent .arrow { font-size: 30px; color: var(--accent); }
+  @media (max-width: 760px) {
+    body { font-size: 17px; }
+    h1 { font-size: 34px; } h2 { font-size: 26px; }
+    .bar { grid-template-columns: 100px 1fr 90px; }
+    .agent { grid-template-columns: 1fr; }
+    .agent .arrow { text-align: center; transform: rotate(90deg); }
+  }
+</style>
+
+<div class="page">
+<header>
+  <div class="eyebrow">SKEWNONO v3 · 2026-12-30</div>
+  <h1>SKEWNONO v3 화면별 기능 요약</h1>
+  <p class="lede">CD-SEM 330대와 HV-SEM 60대, 합계 390대(2026-09 기준)의 E-Beam 계측 장비에 더해 VeritySEM · Provision 과 AFM 까지 한 서비스에서 관리하고 분석하는 플랫폼입니다. 9월 10일 정식 출시해 일평균 60~70명이 씁니다.</p>
+</header>
+
+<section>
+  <h2>1. 개발 규모와 방식</h2>
+  <p>V2 는 약 5천 줄 규모의 CD-SEM 전용 서비스였습니다. V3 는 Vibe Coding 과 Harness Engineering 으로 비전문 개발자 1인이 8개월 동안 만들었습니다.</p>
+  <div class="metrics">
+    <div class="metric hero"><span class="n">26.7만 줄</span><span class="l">코드 (Python · Vue · TypeScript)</span></div>
+    <div class="metric"><span class="n">8개월</span><span class="l">개발 기간 (2026년 5월 ~ 12월)</span></div>
+    <div class="metric"><span class="n">8.6만 줄</span><span class="l">자동 테스트 (백엔드 4,984건 · 프론트 2,301건)</span></div>
+    <div class="metric"><span class="n">5.1만 줄</span><span class="l">문서 (끝난 계획 문서를 정리해 9월 7.4만 줄에서 감소)</span></div>
+  </div>
+  <div class="bars">
+    <div class="bar"><span>Python</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="v">13.5만</span></div>
+    <div class="bar"><span>Vue</span><span class="track"><span class="fill" style="width:49%"></span></span><span class="v">6.6만</span></div>
+    <div class="bar"><span>TypeScript</span><span class="track"><span class="fill" style="width:49%"></span></span><span class="v">6.6만</span></div>
+    <div class="bar"><span>V2 전체</span><span class="track"><span class="fill v2" style="width:4%"></span></span><span class="v">약 5천</span></div>
+  </div>
+  <p>개발자 1인이 6개월에 약 1만 줄을 쓴다는 통념과 견주면 20배가 넘는 산출입니다. 코드만 늘어난 것이 아니라 테스트가 같이 늘어난 점이 이 방식의 특징입니다.</p>
+</section>
+
+<section>
+  <h2>2. 화면 구성</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>그룹</th><th>화면</th><th>상태</th></tr></thead>
+    <tbody>
+      <tr><td>장비 운영<br><span class="eyebrow">CD-SEM · HV-SEM 공통</span></td><td>장비 상태, 스토리지 용량, Recipe 현황, Recipe 검색, H/W 관리</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>장비 파일</td><td>FTP 접속 (네 계열)</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>VeritySEM · Provision</td><td>장비 상태, Recipe 현황, Recipe 검색, H/W 관리</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>분석</td><td>스큐보아, 디바이스 통계 (CD-SEM)</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>분석 확장</td><td>스큐보아 (VeritySEM · Provision), 디바이스 통계 (HV-SEM · VeritySEM · Provision)</td><td><span class="chip lab">작업 중</span></td></tr>
+      <tr><td>AFM</td><td>측정 결과, 팁 모니터링, 가동 현황, Recipe 현황</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>실험실 (BETA)</td><td>라이브 알람, 장비간 스큐(TTTM), Mag/Pixel 가이드, 채팅</td><td><span class="chip lab">실험실</span></td></tr>
+      <tr><td>공통 · 관리</td><td>대시보드, 공지사항, 게시판, 사용 통계, API 리스트, 세팅, 관리자 도구</td><td><span class="chip live">운영</span></td></tr>
+      <tr><td>준비중</td><td>Thickness</td><td><span class="chip soon">2027</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>3. 장비 운영 화면 <span class="chip live">CD-SEM · HV-SEM 공통</span></h2>
+  <div class="entries">
+    <article class="entry"><div class="head"><h3>장비 상태</h3></div>
+      <ul><li>접근 가능한 장비가 무엇이고 몇 대가 살아 있는지 확인합니다.</li><li>장비 ID · 모델 · IP 검색, 가용성 칩 클릭 필터, Excel 다운로드.</li><li>1시간마다 갱신됩니다.</li><li><b>FTP 접속</b>: 장비의 폴더와 파일을 열고, 여러 파일은 zip 하나로 받습니다. 네 계열 모두 지원하며, 지정된 5개 팀 밖의 사용자는 개인 권한을 신청합니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>스토리지 용량</h3></div>
+      <ul><li>장비 디스크가 차서 측정이 막히기 전에 잡습니다.</li><li>용량 테이블, 검색, 요약 통계. 매일 새벽 갱신됩니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>Recipe 현황</h3></div>
+      <ul><li>Recipe 별 TAT 와 Align · 측정 실패를 한 화면에서 봅니다.</li><li>일별 추이 차트, 랭킹, 장비 비교, Excel 다운로드.</li><li>옛 Recipe TAT 와 Fail Issue 두 화면을 하나로 합쳤습니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>Recipe 검색</h3></div>
+      <ul><li>이름 조각만 알아도 Recipe 를 찾아 상세로 들어갑니다.</li><li>여러 FAB 동시 검색, 최근 검색어, 다중 선택 후 비교.</li>
+        <li>열어보기 · 횡전개 · 측정 이력 · 비교 4개 상세 화면으로 이어집니다.
+          <ul><li><b>열어보기</b>: 시퀀스 · 측정 위치 · Align 이미지를 펼쳐 봅니다. 십자선과 측정 박스를 겹쳐 보여 주고, 계산식(Formula) 파라미터는 이름으로 풀어 보여 줍니다.</li>
+              <li><b>횡전개</b>: 같은 Recipe 가 어느 장비 · FAB 에 어떤 버전으로 퍼져 있는지 봅니다.</li>
+              <li><b>측정 이력</b>: 언제 어디서 얼마나 측정됐는지 봅니다.</li>
+              <li><b>비교</b>: 장비의 실제 설정값으로 여러 Recipe 의 차이를 나란히 보고 Excel 로 받습니다.</li></ul></li></ul></article>
+    <article class="entry"><div class="head"><h3>H/W 관리</h3></div>
+      <ul><li>장비 하드웨어 지표가 정상 범위인지 점검합니다.</li><li>FDC · Sharpness · BM/PM · BSM · Reso Center · MDC · SCE 7개 섹션.</li><li>FDC 는 장비 한 대와 fab 전체를 전환해 봅니다.</li><li>장비 간 편차 원인을 찾는 TTTM 개선 근거로 씁니다.</li></ul></article>
+  </div>
+</section>
+
+<section>
+  <h2>4. VeritySEM · Provision 화면</h2>
+  <div class="entries">
+    <article class="entry"><div class="head"><h3>장비 상태</h3><span class="chip live">10월 26일</span></div>
+      <ul><li>연결된 장비와 미연결 장비를 봅니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>Recipe 검색 · Recipe 현황</h3><span class="chip live">11월 12일</span></div>
+      <ul><li>Product / Layer / Recipe name 으로 찾고, 장비별 사용 이력과 일별 추이를 봅니다.</li><li>작업 수, 측정 시간, Fail 을 기간별로 봅니다. VeritySEM 은 lot 목록까지 열립니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>H/W 관리</h3><span class="chip live">11월 30일</span></div>
+      <ul><li>하드웨어 로그를 10분 단위로 집계한 추세를 1 · 7 · 14 · 30일로 봅니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>스큐보아 · 디바이스 통계</h3><span class="chip lab">작업 중</span></div>
+      <ul><li>화면을 연결했고 사내 데이터를 채우고 있습니다.</li></ul></article>
+  </div>
+</section>
+
+<section>
+  <h2>5. AFM 화면</h2>
+  <p>대상 장비는 MAP608(PKG), MAPC01(R3), 5EAP1501(M15) 세 대입니다. 10월 8일 공개했고 12월 27일 네 탭을 모두 개편했습니다.</p>
+  <div class="entries">
+    <article class="entry"><div class="head"><h3>측정 결과</h3></div>
+      <ul><li>측정을 검색해 측정 이미지를 중심으로 포인트 값과 프로파일을 봅니다.</li><li>여러 측정을 골라 시계열로 비교합니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>팁 모니터링 · 가동 현황 · Recipe 현황</h3></div>
+      <ul><li>팁별 상태를 판정하고 그 근거를 함께 보여 줍니다.</li><li>날짜별 측정 건수와 Recipe 별 측정 이력을 봅니다.</li></ul></article>
+  </div>
+</section>
+
+<section>
+  <h2>6. 분석 화면</h2>
+  <div class="entries">
+    <article class="entry"><div class="head"><h3>스큐보아</h3></div>
+      <ul><li>측정 세트를 조건으로 찾아 여러 관점으로 파고들어 스큐 원인을 좁힙니다.</li><li>Dashboard · Position Stack · FDC · Time Series · Correlation · Gallery 6개 뷰.</li><li>웨이퍼 맵, 히트맵, 상관 산점도, 이미지 라이트박스, Excel 내보내기.</li><li>보고 있던 화면 그대로를 단축 링크로 공유합니다.</li><li>네 계열을 한 번에 검색하는 통합 검색을 12월 30일에 코드로 합쳤습니다(사내 반영 전).</li></ul></article>
+    <article class="entry"><div class="head"><h3>디바이스 통계</h3><span class="chip live">CD-SEM</span></div>
+      <ul><li>디바이스별 측정 활동이 합의된 계측 룰에 맞는지, 어느 lot 을 살펴야 하는지 판정합니다.</li><li>디바이스 랭킹, Top-N, 다중 선택 비교, 측정 규칙 열람, Excel 다운로드.</li><li><b>lot health 신호등</b>: 파라미터 종류별 상한으로 위반 비율을 계산해 빨강 · 노랑 · 초록으로 보여 줍니다.</li></ul></article>
+  </div>
+</section>
+
+<section>
+  <h2>7. 실험실 <span class="chip lab">BETA</span></h2>
+  <div class="entries">
+    <article class="entry"><div class="head"><h3>라이브 알람</h3><span class="callout">인라인 교대 구성원이 상시 사용 중</span></div>
+      <ul><li>지금 이 순간 Align 실패 · 측정 실패가 어디서 나는지 봅니다.</li><li>최근 20분 피드, 신규 도착 강조, 미확인 건수를 브라우저 탭 제목에 표시, Align 이미지 모달.</li><li>12월에 알람 표를 화면 전체 폭으로 넓히고 Align 이미지 버튼을 Recipe 옆에 두었습니다.</li></ul></article>
+    <article class="entry"><div class="head"><h3>장비간 스큐 (TTTM) · PM 튜닝</h3></div>
+      <ul><li>같은 셀을 재는 장비 중 어느 조합이 서로 잘 맞는지 추천하고 어느 장비를 PM 으로 맞출지 정합니다.</li><li>그룹 판정 · 배치도 · 장비쌍 행렬 · 추세 · PM 튜닝 5개 패널.</li><li>tolerance 슬라이더로 판정 민감도를 조정합니다.</li></ul></article>
+    <div class="grid2">
+      <article class="entry"><div class="head"><h3>Mag/Pixel 가이드</h3></div>
+        <ul><li>패턴이 시야 안에 들어오는 한도에서 쓸 수 있는 최대 배율 · 픽셀 조합을 계산합니다.</li></ul></article>
+      <article class="entry"><div class="head"><h3>채팅</h3></div>
+        <ul><li>장비 매뉴얼, Recipe 문서와 스큐노노 데이터에 대해 자연어로 묻습니다.</li><li>답변 근거 인용, 그림 표시, 좋아요 · 싫어요 피드백.</li></ul></article>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>8. 공통 · 관리 화면</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>화면</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td>대시보드</td><td>장비 계열과 FAB 을 고르는 진입점. 계열별 장비 대수와 시스템 상태.</td></tr>
+      <tr><td>미연결 장비</td><td>전사 명부 중 아직 연결하지 못한 장비 목록.</td></tr>
+      <tr><td>공지사항</td><td>바뀐 기능을 날짜별로 안내합니다.</td></tr>
+      <tr><td>게시판</td><td>건의와 정보를 사진과 함께 올리고 추천 · 댓글을 남깁니다.</td></tr>
+      <tr><td>앱 소개</td><td>화면별 가이드와 앱 연혁.</td></tr>
+      <tr><td>API 리스트</td><td>외부에서 직접 부를 수 있는 API 목록과 예제. LLM 에 붙여 넣는 요청문 10가지.</td></tr>
+      <tr><td>사용 통계</td><td>누가 어떤 기능을 얼마나 쓰는지.</td></tr>
+      <tr><td>세팅</td><td>다크 · 라이트 모드, 기본 FAB, API 토큰.</td></tr>
+      <tr><td>관리자 도구</td><td>관리자 전용. 방문자 · 요청 · API 분석, 운영 로그, 접근 권한, 공지 배너.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>9. 2027 확장</h2>
+  <p>VeritySEM · Provision 의 스큐보아와 디바이스 통계를 마무리하고 Thickness 로 지원 장비를 넓힙니다.</p>
+  <p>스큐노노 조회 방법을 스킬로 묶어 사내 스킬 마켓에 올립니다. 동료의 LLM 이 계측 데이터를 바로 씁니다.</p>
+  <p>스큐노노를 조회 · 시각화 도구에서 <b>분석 Agent</b> 로 키웁니다. 여러 데이터를 스스로 뽑아 종합 리포트를 만들고 그 결과를 legacy 시스템까지 연결하는 흐름을 개발 중입니다.</p>
+  <div class="agent">
+    <div class="step">다양한 데이터 추출</div><div class="arrow">→</div>
+    <div class="step">종합 리포트 생산</div><div class="arrow">→</div>
+    <div class="step">legacy 시스템 연결</div>
+  </div>
+</section>
+</div>
