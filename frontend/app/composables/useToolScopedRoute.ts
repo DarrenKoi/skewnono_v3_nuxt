@@ -1,18 +1,28 @@
+import { useNavigationStore } from '~/stores/navigation'
 import { isHeaderInfoPath } from '~/utils/headerNav'
+import { TOOL_TYPES, type ToolType } from '~/utils/toolType'
 
 // Whether the current route sits inside a tool's world: an /ebeam page, or one of the
 // top-level pages the header menus lead to — those keep the remembered tool so the feature
 // tabs can offer a way back. Everything else (the landing hub, /afm,
 // /status, /identify) is outside it, because no CD-SEM/HV-SEM tool has been chosen.
 //
-// Two consumers, and they must agree: NavFeatureTabs draws the per-feature tabs, NavLabMenu
-// draws the 실험실 trigger. Both are services *of* a tool, so both have to vanish in the same
-// places. The hub used to offer 실험실 beside the tool chooser — tools for a tool not yet
-// picked — which is the case this composable exists to rule out. Deriving one boolean here
-// rather than repeating the expression is the same discipline utils/headerNav applies to the
-// link list: two copies of a rule drift, one does not.
+// NavFeatureTabs draws the per-feature tabs wherever this is true. NavLabMenu is narrower: it
+// asks useScopedToolType below, because 실험실 is offered for CD-SEM only.
 export const useToolScopedRoute = () => {
   const route = useRoute()
   const isEbeamRoute = useEbeamRoute()
   return computed(() => isEbeamRoute.value || isHeaderInfoPath(route.path))
+}
+
+// Which tool that world belongs to: the one in the URL, or on a header page the remembered
+// one. Null outside a tool's world. The tabs' links and the 실험실 trigger both read it.
+export const useScopedToolType = () => {
+  const route = useRoute()
+  const store = useNavigationStore()
+  return computed<ToolType | null>(() => {
+    const [, category, toolType] = route.path.split('/')
+    if (category === 'ebeam') return TOOL_TYPES.find(type => type === toolType) ?? null
+    return isHeaderInfoPath(route.path) ? store.toolType.value : null
+  })
 }

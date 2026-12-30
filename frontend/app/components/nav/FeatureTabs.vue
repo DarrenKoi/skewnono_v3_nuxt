@@ -2,19 +2,14 @@
 import type { ToolType } from '~/stores/navigation'
 import { activeFeatureTab, FEATURE_SLUG_SUFFIX_REGEX, isFablessFeature, type FeatureSlug } from '~/utils/features'
 import { buildFabSegment } from '~/utils/fab'
-import { isHeaderInfoPath } from '~/utils/headerNav'
 
 const route = useRoute()
-const { fabs, toolType: storeToolType } = useNavigation()
+const { fabs } = useNavigation()
 
 // Header-right info pages keep the feature tabs so the user can jump back to the main
-// pages; outside ebeam routes the tool type falls back to the store's remembered value.
-// The path list is derived from the header's own icon row (utils/headerNav), so a page
-// cannot be reachable from the header while rendering no tabs.
-const isInfoRoute = computed(() => isHeaderInfoPath(route.path))
-
-// The tabs and the 실험실 menu appear in exactly the same places — one composable decides.
+// pages; there the tool type falls back to the store's remembered value.
 const isToolScoped = useToolScopedRoute()
+const effectiveToolType = useScopedToolType()
 
 type FeatureTab = {
   label: string
@@ -37,18 +32,6 @@ const features: FeatureTab[] = [
   // { label: 'TTTM', routeValue: 'tttm', icon: 'i-lucide-git-compare', enabledToolTypes: ['cd-sem'] },
   { label: '스큐보아', routeValue: 'skewvoir', icon: 'i-lucide-telescope', enabledToolTypes: ['cd-sem', 'hv-sem', 'veritysem', 'provision'] }
 ]
-
-const toolTypes: ToolType[] = ['cd-sem', 'hv-sem', 'veritysem', 'provision']
-
-const routeToolType = computed<ToolType | null>(() => {
-  const [, category, toolType] = route.path.split('/')
-  if (category !== 'ebeam') return null
-  return toolTypes.includes(toolType as ToolType) ? toolType as ToolType : null
-})
-
-const effectiveToolType = computed<ToolType | null>(() =>
-  routeToolType.value ?? (isInfoRoute.value ? storeToolType.value : null)
-)
 
 // Not an if-chain here any more. It was one, and it drifted: pages added after
 // it — /pm-planning most recently — were never given a branch, so they fell

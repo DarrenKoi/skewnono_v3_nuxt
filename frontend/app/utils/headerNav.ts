@@ -13,8 +13,8 @@
 // it: `group` decides which menu draws it, never whether it is derived from.
 
 /** Which of the two header menus draws this entry.
- *  `lab` — 실험실: CD-SEM/HV-SEM 장비를 대상으로 하는 조회·계산 도구. 장비를 고르기 전인
- *  랜딩 허브에서는 메뉴 자체가 그려지지 않습니다 (`useToolScopedRoute`).
+ *  `lab` — 실험실: CD-SEM 장비를 대상으로 하는 조회·계산 도구. CD-SEM 안에서만 메뉴가
+ *  그려집니다 (`useScopedToolType`).
  *  `account` — App 정보: 앱 자신과 호출자에 관한 페이지. 장비와 무관하므로 어디서나 보입니다. */
 export type HeaderMenuGroup = 'lab' | 'account'
 

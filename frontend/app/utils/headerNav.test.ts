@@ -29,7 +29,7 @@ test('실험실 rows explain themselves, 계정 rows do not need to', () => {
 })
 
 test('API 리스트 sits in App 정보, not 실험실', () => {
-  // 실험실 is drawn only where a CD-SEM/HV-SEM tool is in scope (useToolScopedRoute), and the
+  // 실험실 is drawn only where CD-SEM is in scope (useScopedToolType), and the
   // endpoint list asks nothing of a tool — left in 실험실 it would be unreachable from the hub.
   const endpoints = HEADER_LINKS.find(link => link.to === '/endpoints')!
   assert.equal(endpoints.group, 'account')
