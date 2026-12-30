@@ -77,10 +77,10 @@ test('/chat is reachable from the header and keeps its tabs', () => {
   assert.equal(isHeaderInfoPath('/chat'), true)
 })
 
-test('/tool-roster is reached from the landing page, not the header', () => {
-  assert.equal(HEADER_LINKS.some(link => link.to === '/tool-roster'), false)
-  assert.equal(HEADER_INFO_PATHS.includes('/tool-roster'), false)
-  assert.equal(isHeaderInfoPath('/tool-roster'), false)
+test('/status is reached from the landing page, not the header', () => {
+  assert.equal(HEADER_LINKS.some(link => link.to === '/status'), false)
+  assert.equal(HEADER_INFO_PATHS.includes('/status'), false)
+  assert.equal(isHeaderInfoPath('/status'), false)
 })
 
 test('the fab-scoped links are not info paths', () => {

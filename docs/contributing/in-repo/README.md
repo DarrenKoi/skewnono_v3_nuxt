@@ -78,7 +78,7 @@ backend/contrib/<slug>/
 
 ```text
 apps/<slug>/                          # 저장소 루트. frontend/ 밖이라 SKEWNONO 의 lint/typecheck 가 보지 않습니다
-├── workspace.json                    # category, label, url을 등록합니다
+├── workspace.json                    # 랜딩 카드의 묶음, 이름, 설명, 아이콘, 주소
 ├── AGENTS.md
 ├── package.json
 ├── vite.config.ts                    # base: '/ws/<slug>/', build.outDir: '../../frontend/public/ws/<slug>', build.emptyOutDir: true
@@ -119,7 +119,7 @@ Office 전용 앱의 기본 배포 단위는 독립 앱입니다. Nuxt 헤더와
 
 | 대상 | 검토 기준 |
 | --- | --- |
-| 페이지 | `frontend/app/pages/my-tool/index.vue`와 기존 등록 파일을 동시에 사용하지 않습니다. 정식 페이지로 전환하면 랜딩 카드의 링크도 함께 검토합니다. |
+| 페이지 | `frontend/app/pages/my-tool/index.vue`와 기존 등록 파일을 동시에 사용하지 않습니다. 정식 페이지로 전환하면 등록 파일을 지우고 `utils/services.ts`에 카드를 추가합니다. |
 | 컴포넌트 | `components/myTool/`에 모으고 `DESIGN.md`의 공통 토큰을 적용합니다. |
 | API | `composables/useMyToolApi.ts`에서 `joinApiPath(useRuntimeConfig().public.apiBase, '/my_tool/...')`로 주소를 만듭니다. |
 | 유틸과 통계 | `utils/myTool/`에서 명시적으로 import합니다. 하위 페이지를 묶을 때 `utils/pageIdentity.ts`의 규칙과 fixture를 함께 검토합니다. |

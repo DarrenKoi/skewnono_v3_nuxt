@@ -28,12 +28,12 @@ export const useBackendHealthApi = () => {
   return { fetchHealth }
 }
 
-// One-shot fetch on page mount; useAsyncData handles SSR/payload reuse.
+// Fetched once per session; /status refreshes it.
 export const useBackendHealth = () => {
   const { fetchHealth } = useBackendHealthApi()
 
   return useAsyncData(HEALTH_CACHE_KEY, fetchHealth, {
     default: (): ServicesHealthResponse => ({ checked_at: '', services: [] }),
-    getCachedData: payloadCache
+    getCachedData: payloadCacheOnInitial
   })
 }

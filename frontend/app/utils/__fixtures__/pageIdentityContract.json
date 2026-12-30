@@ -334,6 +334,26 @@
     "path": "/tool-roster",
     "query": {},
     "slug": "sem_list",
+    "family": null,
+    "comment": "Redirects to /status?tab=pending since 2026-12-31; same page, same series"
+  },
+  {
+    "path": "/status",
+    "query": { "tab": "pending" },
+    "slug": "sem_list",
+    "family": null
+  },
+  {
+    "path": "/status",
+    "query": {},
+    "slug": null,
+    "family": null,
+    "comment": "The status page itself is about the app, not a feature: only its roster tab ranks"
+  },
+  {
+    "path": "/status",
+    "query": { "tab": "off" },
+    "slug": null,
     "family": null
   },
   {
@@ -388,7 +408,7 @@
     "query": {},
     "slug": null,
     "family": null,
-    "comment": "Hidden coming-soon stub; ranks once it ships with an explicit rule"
+    "comment": "No page since 2026-12-31: free for apps/thickness, which ranks once it has an explicit rule"
   },
   {
     "path": "/storage",

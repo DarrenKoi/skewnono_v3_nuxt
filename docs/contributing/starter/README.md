@@ -12,7 +12,7 @@ SKEWNONO에 붙여넣을 작업 공간을 처음부터 맞는 구조로 만들�
 ```text
 docs/contributing/starter/
 ├── apps/my_tool/                    화면 (Vite + Vue 3 앱)
-│   ├── workspace.json               랜딩 카드의 카테고리, 이름, 주소
+│   ├── workspace.json               랜딩 카드의 묶음, 이름, 설명, 아이콘, 주소
 │   ├── package.json                 Vue 3, Vite, Vue 플러그인
 │   ├── vite.config.js               경로와 /api 프록시. 폴더 이름에서 슬러그를 읽습니다
 │   ├── index.html                   페이지 뼈대
@@ -58,7 +58,8 @@ Vue 단일 파일 컴포넌트로 만들어 두면 나중에 SKEWNONO의 Nuxt �
    | `docs/contributing/starter/apps/my_tool/` | `apps/<slug>/` |
    | `docs/contributing/starter/backend/contrib/my_tool/` | `backend/contrib/<slug>/` |
 
-3. `apps/<slug>/workspace.json`의 `url`을 `/ws/<slug>/index.html`로 고치고 `category`와 `label`을 정합니다.
+3. `apps/<slug>/workspace.json`의 `url`을 `/ws/<slug>/index.html`로 고치고 카드에 나올 `category`, `label`, `description`, `icon`을
+   [등록 파일](../template-structure.md#등록-파일) 설명에 맞춰 정합니다.
 4. [AGENTS.md 템플릿](../in-repo/AGENTS.md)을 두 폴더에 복사해 채웁니다. 사내 LLM이 읽는 작업 규칙입니다.
 
 이름을 바꿀 곳은 **폴더 이름 두 개와 `workspace.json`의 `url` 한 줄**입니다. 나머지 경로는 코드가

@@ -31,8 +31,9 @@ import { TOOL_TYPES, toolSlug, type ToolType } from './toolType.ts'
  *  comment below).
  *
  *  Almost every query param is state within a page (fab, ppid, filters) and
- *  must not re-fire the beacon. `tab` on recipe-status is the exception: that
- *  route is a shell over two genuinely different features. */
+ *  must not re-fire the beacon. `tab` is the exception on two routes:
+ *  recipe-status is a shell over two genuinely different features, and
+ *  /status?tab=pending is the old /tool-roster page. */
 
 // Fab segments are `[fab]` route params, so the same page under two fabs has
 // two paths. Matches fab_name shape, same as plugins/persist-fab.client.ts and
@@ -52,6 +53,9 @@ const TAB_ROUTE = 'recipe-status'
 // the AMAT view's (RecipeUsageStatusView). One set because the rules here are
 // family-agnostic, as the backend's are.
 const VALID_TABS = new Set(['tat', 'align', 'meas', 'fail', 'equipment'])
+
+const STATUS_ROUTE = '/status'
+const ROSTER_TAB = 'pending'
 
 // The canonical path for the fab-hub shape: /ebeam/<tool> and
 // /ebeam/<tool>/<fab> with no page segment after them, which is
@@ -213,6 +217,9 @@ const resolvePage = (
     return `${canonical}?tab=${tab}`
   }
 
+  // Of 시스템 상태's tabs only the roster ranks: it is /tool-roster, moved here.
+  if (canonical === STATUS_ROUTE) return firstValue(query.tab) === ROSTER_TAB ? '/tool-roster' : null
+
   const [, section, , afmPage] = canonical.split('/')
   if (section === 'afm' && afmPage && AFM_PAGES.has(afmPage)) return `/afm/${afmPage}`
 
@@ -292,5 +299,6 @@ export const buildPageViewPath = (
   if (path.includes(TAB_ROUTE) && tab && VALID_TABS.has(tab)) {
     return `${path}?tab=${tab}`
   }
+  if (canonicalize(path).path === STATUS_ROUTE && tab === ROSTER_TAB) return `${STATUS_ROUTE}?tab=${tab}`
   return path
 }

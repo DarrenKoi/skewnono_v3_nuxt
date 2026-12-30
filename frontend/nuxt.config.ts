@@ -1,12 +1,27 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { parseWorkspace } from './app/utils/office/workspace'
+import { DEFAULT_WORKSPACE_ICON, parseWorkspace } from './app/utils/office/workspace'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 const portFromEnv = Number.parseInt(import.meta.env.NUXT_PORT || '', 10)
 const apiTarget = import.meta.env.NUXT_API_TARGET || 'http://localhost:5050'
 const apiBase = import.meta.env.NUXT_PUBLIC_API_BASE || '/api'
 const isDev = import.meta.dev
+
+// apps/<slug>/workspace.json: the services teammates register. Read here because two
+// things need them, the routes and the icon bundle.
+const appsDir = join(import.meta.dirname, '../apps')
+const workspaceManifests = (existsSync(appsDir) ? readdirSync(appsDir).sort() : [])
+  .map(slug => ({ slug, manifest: join(appsDir, slug, 'workspace.json') }))
+  .filter(({ manifest }) => existsSync(manifest))
+const lucide: { icons: object, aliases?: object } = createRequire(import.meta.url)('@iconify-json/lucide/icons.json')
+const readWorkspace = (slug: string, manifest: string, reserved: Set<string>) => {
+  const entry = parseWorkspace(slug, readFileSync(manifest, 'utf8'), reserved)
+  // An icon the build cannot find would draw nothing at all.
+  const known = Object.hasOwn(lucide.icons, entry.icon) || Object.hasOwn(lucide.aliases ?? {}, entry.icon)
+  return known ? entry : { ...entry, icon: DEFAULT_WORKSPACE_ICON }
+}
 
 export default defineNuxtConfig({
   // Flask serves the built SPA in Phase 2/3 — no Node server, no SSR.
@@ -111,22 +126,23 @@ export default defineNuxtConfig({
 
   hooks: {
     'pages:extend'(pages) {
-      const apps = join(import.meta.dirname, '../apps')
-      if (!existsSync(apps)) return
-
       const reserved = new Set(['/api', '/ws', ...pages.map(page => '/' + page.path.split('/')[1])])
-      for (const slug of readdirSync(apps).sort()) {
-        const manifest = join(apps, slug, 'workspace.json')
-        if (!existsSync(manifest)) continue
+      for (const { slug, manifest } of workspaceManifests) {
         try {
-          const { path, label, category, target } = parseWorkspace(slug, readFileSync(manifest, 'utf8'), reserved)
+          const { path, label, category, description, icon, target } = readWorkspace(slug, manifest, reserved)
           if (target.startsWith('/') && !existsSync(join(import.meta.dirname, 'public', target))) {
             throw new Error('Build the workspace before Nuxt')
           }
           pages.push({
             path,
             file: join(import.meta.dirname, 'app/WorkspaceRedirect.vue'),
-            meta: { workspaceCategory: category, workspaceLabel: label, workspaceTarget: target }
+            meta: {
+              workspaceCategory: category,
+              workspaceLabel: label,
+              workspaceDescription: description,
+              workspaceIcon: icon,
+              workspaceTarget: target
+            }
           })
         } catch (error) {
           // SyntaxError.message quotes the file's text; keep manifest contents out of build logs.
@@ -184,7 +200,16 @@ export default defineNuxtConfig({
         'lucide:plug',
         'lucide:settings',
         'lucide:sun',
-        'lucide:menu'
+        'lucide:menu',
+        // The registered services' own icons. A manifest that does not parse is
+        // reported by pages:extend.
+        ...workspaceManifests.flatMap(({ slug, manifest }) => {
+          try {
+            return [`lucide:${readWorkspace(slug, manifest, new Set()).icon}`]
+          } catch {
+            return []
+          }
+        })
       ]
     }
   }

@@ -6,7 +6,7 @@
 ```text
 skewnono_v3_nuxt/
 ├── apps/my_tool/                        Office 전용 사본
-│   ├── workspace.json                   카테고리, 페이지 이름, 이동 주소
+│   ├── workspace.json                   랜딩 카드의 묶음, 이름, 설명, 아이콘, 주소
 │   ├── AGENTS.md                        동료 작업 규칙
 │   ├── package.json, package-lock.json  독립 앱 의존성 및 빌드 명령
 │   ├── vite.config.ts                   정적 경로와 빌드 출력 위치
@@ -35,9 +35,9 @@ skewnono_v3_nuxt/
   PowerShell에서는 `[IO.File]::WriteAllText($path, $json)`을 사용하고 `$path`에는 절대 경로를 줍니다.
   읽는 쪽은 UTF-8 BOM을 무시하지만 UTF-16은 읽지 못합니다.
   건너뛴 파일은 Nuxt 시작 로그의 `[office] Skipping` 줄에 사유와 함께 나옵니다.
-- `category`는 랜딩 카드 제목입니다.
-  앞뒤 공백을 제거한 뒤 대소문자까지 같으면 같은 카드로 묶습니다. 생략하면 `작업 공간`을 사용합니다.
-  `label`은 카드 안에 표시할 페이지 이름이고,
+- `category`는 랜딩에서 카드를 모으는 묶음의 이름입니다.
+  앞뒤 공백을 제거한 뒤 대소문자까지 같으면 같은 묶음입니다. 생략하면 `작업 공간`을 사용합니다.
+  `label`은 카드 제목이고, `description`과 `icon`은 생략할 수 있는 한 줄 설명과 Lucide 아이콘 이름입니다.
   `url`은 사내 HTTP(S) 절대 주소 또는 정확히 `/ws/my_tool/index.html`입니다.
   경로는 폴더 이름에서 만들어집니다. 표시 이름만 바꿔도 북마크는 유지됩니다.
 
@@ -46,9 +46,10 @@ skewnono_v3_nuxt/
 | 파일 | 역할 |
 | --- | --- |
 | [nuxt.config.ts](../../frontend/nuxt.config.ts) | 시작·빌드 시 등록 파일을 찾아 페이지를 추가합니다. |
-| [workspace.ts](../../frontend/app/utils/office/workspace.ts) | 이름과 주소를 검증합니다. |
+| [workspace.ts](../../frontend/app/utils/office/workspace.ts) | 등록 파일을 검증합니다. |
+| [services.ts](../../frontend/app/utils/services.ts) | 랜딩에 나올 서비스와 묶음 순서를 정합니다. |
 | [WorkspaceRedirect.vue](../../frontend/app/WorkspaceRedirect.vue) | 등록한 주소로 이동합니다. |
-| [index.vue](../../frontend/app/pages/index.vue) | 랜딩 페이지에 카테고리별 카드와 링크를 표시합니다. |
+| [index.vue](../../frontend/app/pages/index.vue) | 랜딩 페이지에 묶음별로 서비스 카드를 표시합니다. |
 | [backend/__init__.py](../../backend/__init__.py) | Flask 기능을 자동 발견하고 등록합니다. |
 | [.gitignore](../../.gitignore) | Office 사본과 빌드 결과를 Home Git 추적에서 제외합니다. |
 

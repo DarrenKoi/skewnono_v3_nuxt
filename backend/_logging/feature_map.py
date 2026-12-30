@@ -143,7 +143,7 @@ def route_to_feature(path: str) -> str:
 # counterpart on the API side. Slug constants are shared, so the historical
 # series stays continuous.
 #
-# Paths arrive query-inclusive. Only recipe-status reads the query.
+# Paths arrive query-inclusive. Only recipe-status and /status read the query.
 _OPS_PAGE_PREFIXES = (
     "/activity",
     "/admin",
@@ -269,6 +269,10 @@ def page_to_feature(path: str) -> str | None:
         afm_slug = _AFM_PAGE_RULES.get(afm_parts[3])
         if afm_slug:
             return afm_slug
+    if clean == "/status":
+        # 시스템 상태 is about the app, so it is not ranked. Its roster tab is
+        # the page that was /tool-roster until 2026-12-31 and keeps that series.
+        return "sem_list" if _query_value(query, "tab") == "pending" else None
     for prefix, slug in _STANDALONE_PAGE_RULES:
         if clean == prefix or clean.startswith(prefix + "/"):
             return slug

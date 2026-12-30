@@ -96,6 +96,9 @@ test('the reported path carries the tab and nothing else', () => {
     buildPageViewPath('/ebeam/cd-sem/M14/storage', { ppid: 'X1' }),
     '/ebeam/cd-sem/M14/storage'
   )
+  assert.equal(buildPageViewPath('/status', { tab: 'pending' }), '/status?tab=pending')
+  assert.equal(buildPageViewPath('/status/', { tab: 'pending' }), '/status?tab=pending')
+  assert.equal(buildPageViewPath('/status', { tab: 'off' }), '/status')
 })
 
 test('recipe-search sub-pages (compare, open, lateral) are the same identity', () => {

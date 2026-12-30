@@ -7,12 +7,12 @@ const PENDING_TOOLS_CACHE_KEY = 'pending-tools'
 /**
  * The roster tools skewnono cannot reach yet.
  *
- * This composable is used only by `/tool-roster`, so reaching that dedicated
- * route is the user's request to load the full company roster. Fetch on mount,
+ * This composable is used only by the roster tab of `/status`, so opening that
+ * tab is the user's request to load the full company roster. Fetch on mount,
  * keep the result cached for the session, and expose `execute()` for refresh.
  *
- * The landing page links to the route but never calls this composable, so a
- * landing visit does not touch the roster key.
+ * Neither the landing page nor the other tabs call it, so looking at the
+ * system status does not touch the roster key.
  */
 export const usePendingTools = () => {
   const config = useRuntimeConfig()

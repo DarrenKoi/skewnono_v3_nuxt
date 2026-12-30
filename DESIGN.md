@@ -419,7 +419,7 @@ The target is one screen: FHD, 1920×1080, with a mouse. Widths below `lg` (1024
 
 | Width | Pages |
 | --- | --- |
-| 1280px (`max-w-7xl`) at most | Landing, App 정보 and admin pages (공지사항 and the admin forms are narrower), and every page built outside the app |
+| 1280px (`max-w-7xl`) at most | Landing, 시스템 상태, App 정보 and admin pages (공지사항 and the admin forms are narrower), and every page built outside the app |
 | 1440px | 장비간 스큐 관리 (`tttm.vue`), Recipe 비교 (`RecipeCompareView.vue`), Mag/Pixel 가이드 (`mag-pixel.vue`) |
 | 1600px | 스큐보아 search (`skewvoir/SearchLanding.vue`) |
 | Shell width | Every other e-beam and AFM page. `layouts/default.vue` owns the padding; the page carries no `max-w-*` and no `px-*` of its own |
@@ -523,6 +523,10 @@ When a control has a selected state it is one of these three, not a `UButton`.
 - Stats that depend on a period or device stay in cards below, never flattened into the bar. The bar never filters: a count that narrows the list is a `<SkChip>` above the table.
 - 디바이스 통계 puts its 장비 모델 row (`devstat/ToolFamilyNav.vue`) above the bar, the one exception to "first on the page": the model decides which screen this is.
 
+**`service-card`** (`home/ServiceCard.vue`) — one card per service on the landing: a 38px icon tile, the name (16px · 600) and one muted line (13px) that truncates. Cards sit in a grid of 88px rows, three to a row once there are more than two services. A card with links of its own takes two rows, a single-link card one; a lone single-link card beside taller ones takes two as well, with an 열기 row at its foot. `utils/services.ts` lists the services, so a registered one gets its card without an edit; the page names only E-Beam and AFM, to fill in their links.
+
+**`status-card`** (`home/StatusCard.vue`) — the summary of 시스템 상태 beside the slogan, two lines and as tall as the slogan. A data store gets a verdict; tools only get a count, because a few being off is normal and nothing here knows how many are not. A count that could not be read is a dash, never 0.
+
 **`filter-bar` / `stat-bar`** — a `dashboard-surface` with `flex flex-wrap gap-3`; cells separate with `divide-x`, not borders, to avoid doubled edges.
 
 ### Navigation
@@ -603,7 +607,7 @@ Code that does not follow this document yet. Do not copy it.
 - **Crimson used as a fill.** `chipClass(active)` (`utils/chipClass.ts`; grep `chipClass(` for its callers around 디바이스 통계) paints active filters crimson on `bg-white` / zinc instead of using `<SkChip>`. Also `CompareCart.vue`, `SavePresetDialog.vue`, `devstat/StepHeading.vue`, `skewvoir/workspace/LeftRail.vue`, `chat/ChatSidebar.vue`, `chat/ChatFeedbackControls.vue`.
 - **The `info` color is NuxtUI's stock blue**, 3.24:1 as badge text on 배너 공지, and has no token.
 - **Joined pill strips.** The switches inside the MDC, SCE and Sharpness panels and the 기간 row of the VeritySEM / Provision H/W page weld ink pills into one bordered strip. A view switch should be `.sk-tab`, a period a chip.
-- **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, the landing page, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
+- **Zinc and off-scale corners.** `zinc-*` remains in 65 components and `rounded-2xl / 3xl / full` in 57, including `nav/FabSidebar.vue`, `endpoints.vue`, and `AppLoadingState`'s block variant (16px against a card's 14px). Deleting `rounded-2xl` is safe on a `<UCard>` only (§Shapes).
 - **Raw status colors.** `rose` / `amber` / `emerald` survive where the `--sk-ok / warn / bad` families belong.
 - **No `aria-sort` on the 디바이스 통계 table**, which sorts outside UTable.
 - **Toolbar buttons are 28–32px tall**, under the 40px target.

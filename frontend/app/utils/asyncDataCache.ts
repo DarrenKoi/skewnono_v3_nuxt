@@ -24,12 +24,16 @@ export const payloadCache = (key: string, nuxtApp: NuxtApp) =>
  *
  * For data the user refreshes to see change (the pending-tools roster). Serving
  * cache to a refresh would make the button look broken.
+ *
+ * After a refresh that failed the next mount refetches too. Nuxt keeps the
+ * payload from before the failure, and serving it would clear the error and
+ * show the old answer as if it had just been confirmed.
  */
 export const payloadCacheOnInitial = (
   key: string,
   nuxtApp: NuxtApp,
   context: { cause: string }
-) => (context.cause === 'initial' ? payloadCache(key, nuxtApp) : undefined)
+) => (context.cause === 'initial' && !nuxtApp.payload._errors[key] ? payloadCache(key, nuxtApp) : undefined)
 
 export interface InFlightSlot<T> {
   /** Join the pending request if there is one, else start `fetcher`. */

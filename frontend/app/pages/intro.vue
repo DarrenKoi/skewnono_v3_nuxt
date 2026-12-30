@@ -465,9 +465,20 @@ const pageGuides: PageGuide[] = [
     icon: 'i-lucide-house',
     section: 'common',
     purpose: 'SKEWNONO의 첫 진입 화면입니다.',
-    description: 'FAB을 고르면 그 선택이 다른 화면까지 따라갑니다. CD-SEM·HV-SEM·VeritySEM·Provision 작업 영역이 장비 대수와 함께 나열됩니다. 오른쪽 시스템 상태 카드에서 검색·저장소·캐시가 살아 있는지 한눈에 확인하고 펼치면 각 서비스의 응답 시간까지 봅니다. 장비군별 online/total 요약과 미연결 장비 목록으로 가는 입구도 여기 있습니다.',
+    description: '서비스마다 카드가 하나씩 있고, 새 서비스가 생기면 계측이나 운영 도구 묶음에 카드가 더해집니다. E-Beam 카드에서 FAB을 고르면 그 선택이 다른 화면까지 따라가고, 장비 계열을 누르면 바로 들어갑니다. 오른쪽 위 상태 카드에는 데이터 저장소가 정상인지와 장비 연결 대수가 두 줄로 나오고, 누르면 저장소별·계열별로 펼쳐집니다.',
     users: '일반 엔지니어, 장비 담당자, 신규 사용자',
     notes: ['장비군 선택은 사용자의 의도가 강하므로 상단에서 과도한 교차 전환을 강요하지 않습니다.']
+  },
+  {
+    id: 'status',
+    title: '시스템 상태',
+    path: '/status',
+    icon: 'i-lucide-activity',
+    section: 'common',
+    purpose: '데이터가 안 나올 때 저장소 문제인지 장비 연결 문제인지 확인하는 화면입니다.',
+    description: '요약 탭에는 데이터 저장소 3개의 상태와 응답 시간, 그 저장소를 쓰는 화면이 나오고, 장비 계열별 연결 대수가 이어집니다. 지금 조회할 수 없는 장비 탭은 목록에 있지만 연결이 확인되지 않은 장비를, 연결 준비 중인 장비 탭은 전사 명부에 있지만 아직 연결하지 않은 장비를 보여 줍니다. 예전의 미연결 장비 화면이 이 탭으로 옮겨 왔습니다.',
+    users: '전체 사용자',
+    notes: ['장비 연결은 대수만 보여 주며 장애 여부를 판정하지 않습니다.', 'AFM은 연결이 아니라 데이터를 조회할 수 있는 장비 수입니다.']
   },
   {
     id: 'settings',
@@ -505,13 +516,13 @@ const pageGuides: PageGuide[] = [
   {
     id: 'ebeam-entry',
     title: 'E-Beam 진입',
-    path: '/ebeam/cd-sem, /ebeam/hv-sem',
+    path: '/ebeam/cd-sem, /ebeam/hv-sem, /ebeam/veritysem, /ebeam/provision',
     icon: 'i-lucide-microscope',
     section: 'ebeam',
     purpose: 'E-Beam 장비군별 Fab 진입점을 제공합니다.',
-    description: '화면이 따로 없는 갈아타는 지점입니다. 마지막으로 보던 FAB, 처음이라면 R3의 장비 목록으로 곧장 옮겨 가므로 사용자는 CD-SEM인지 HV-SEM인지만 고르면 됩니다.',
+    description: '화면이 따로 없는 갈아타는 지점입니다. 마지막으로 보던 FAB, 처음이라면 R3의 장비 목록으로 곧장 옮겨 가므로 사용자는 장비 계열만 고르면 됩니다.',
     users: 'E-Beam 엔지니어',
-    notes: ['VeritySEM, Provision은 준비 중 화면으로 유지됩니다.']
+    notes: ['다른 FAB은 첫 화면의 FAB 선택이나 왼쪽 FAB 목록에서 고릅니다.']
   },
   {
     id: 'tool-inventory',
@@ -755,17 +766,6 @@ const pageGuides: PageGuide[] = [
     description: '최근 3개월의 측정을 Recipe 로 묶어 마지막·처음 측정일, 건수, 90일 사용 띠, 볼 수 있는 자료, 미완료 비율을 표 하나로 보여 줍니다. 칩으로 최근에 쓴 Recipe 와 30일 넘게 쓰지 않은 Recipe 를 나누고, Recipe 를 고르면 일별 건수와 사용한 팁, 측정 목록이 나옵니다.',
     users: 'AFM 담당 엔지니어',
     notes: ['recipe 이름이 없는 측정은 어느 recipe에도 넣지 않고 제목 아래에 건수로 알립니다.', '요약 타일(최근 7일 측정 · 30일 넘게 측정 없음 · 1회만 측정)을 누르면 목록을 그 recipe로 좁힙니다.']
-  },
-  {
-    id: 'coming-soon',
-    title: '준비 중 페이지',
-    path: '/thickness, /ebeam/veritysem, /ebeam/provision',
-    icon: 'i-lucide-construction',
-    section: 'common',
-    purpose: '아직 기능이 확정되지 않은 영역을 표시합니다.',
-    description: '사용자가 해당 기능이 준비 중임을 알 수 있게 하되, 완성되지 않은 기능으로 유도하지 않습니다.',
-    users: '전체 사용자',
-    notes: ['준비되지 않은 기능은 활성 탭처럼 보이지 않도록 관리합니다.']
   }
 ]
 

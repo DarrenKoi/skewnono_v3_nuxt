@@ -2,8 +2,8 @@ import { isHeaderInfoPath } from '~/utils/headerNav'
 
 // Whether the current route sits inside a tool's world: an /ebeam page, or one of the
 // top-level pages the header menus lead to — those keep the remembered tool so the feature
-// tabs can offer a way back. Everything else (the landing hub, /afm, /thickness,
-// /tool-roster, /identify) is outside it, because no CD-SEM/HV-SEM tool has been chosen.
+// tabs can offer a way back. Everything else (the landing hub, /afm,
+// /status, /identify) is outside it, because no CD-SEM/HV-SEM tool has been chosen.
 //
 // Two consumers, and they must agree: NavFeatureTabs draws the per-feature tabs, NavLabMenu
 // draws the 실험실 trigger. Both are services *of* a tool, so both have to vanish in the same

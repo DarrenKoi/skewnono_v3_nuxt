@@ -170,7 +170,7 @@ export const useAfmDetailApi = () => {
     useAsyncData(`afm-tip-rows:${tool}`, () => fetchFiles(tool))
 
   // The tools the server can read right now (a bare array, no envelope) — the
-  // landing page's System Status counts the catalog's tools against it.
+  // system status counts the catalog's tools against it.
   const useAfmTools = () =>
     useAsyncData('afm-tools', () => $fetch<{ id: string }[]>(joinApiPath(base, '/afm/tools')))
 

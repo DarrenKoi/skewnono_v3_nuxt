@@ -19,21 +19,22 @@ Office의 저장소 루트에서 `apps/my_tool/workspace.json`을 만듭니다.
 
 ```json
 {
-  "category": "Process Analytics",
-  "label": "공정 분석",
+  "category": "운영 도구",
+  "label": "Foup Manager",
+  "description": "FOUP 위치와 사용 이력",
+  "icon": "package",
   "url": "https://tool.example.internal/"
 }
 ```
 
 Nuxt 개발 서버를 다시 시작하거나 배포용 프런트엔드를 다시 빌드합니다.
-랜딩 페이지에서 **Process Analytics → 공정 분석**을 엽니다.
+랜딩 페이지의 **운영 도구** 아래에 생긴 **Foup Manager** 카드를 엽니다.
 장비를 먼저 선택할 필요가 없습니다. 실험실 메뉴에는 추가되지 않습니다.
 
-`category`는 E-Beam Metrology, AFM Metrology와 나란히 표시되는 새 카드의 제목입니다.
-같은 카테고리의 페이지는 한 카드에 모입니다. 예를 들어 다른 앱에도
-`"category": "Process Analytics"`를 쓰면 두 링크가 같은 카드에 나타납니다.
-새 카드를 만들 때는 기존 장비 카드와 구별되는 이름을 사용합니다.
-카테고리를 생략한 등록 파일은 **작업 공간** 카드에 모입니다.
+서비스 하나가 카드 하나입니다. `label`이 카드 제목, `description`이 그 아래 한 줄 설명입니다.
+`category`는 카드가 놓일 묶음이며 `계측`(E-Beam, AFM과 같은 묶음)이나 `운영 도구` 중에서 고릅니다.
+다른 이름을 쓰면 그 이름의 묶음이 뒤에 생기고, 생략하면 **작업 공간** 묶음에 들어갑니다.
+항목마다의 규칙은 [등록 파일](template-structure.md#등록-파일)에 있습니다.
 
 공유할 주소는 `/my-tool`입니다. 나중에 같은 폴더에서 앱을 직접 빌드해도 이 주소를 유지합니다.
 
@@ -43,7 +44,7 @@ Nuxt 개발 서버를 다시 시작하거나 배포용 프런트엔드를 다시
 2. [파일 구조와 소유권](file-structure.md)에서 동료가 맡을 경로와 이름을 정합니다.
 3. [Office 작업 절차](office-workflow.md)에 따라 사내에서 검토하고 통합·배포합니다.
 
-동료에게 무엇을 어떻게 나눠 줄지, 서비스가 늘기 전에 SKEWNONO에서 무엇을 바꿀지는
+동료에게 무엇을 어떻게 나눠 줄지, 등록 파일에 무엇을 적을지, SKEWNONO에서 무엇이 남았는지는
 [템플릿 구조와 확장 계획](template-structure.md)에 있습니다.
 
 코드를 통합할 동료는 [시작 템플릿과 로컬 개발](starter/README.md)에서 출발합니다.

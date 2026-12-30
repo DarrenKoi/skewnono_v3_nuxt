@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-// Fab-grouped links to each AFM tool's search page. Shared by the landing-page
-// card and /afm so the two lists cannot drift.
+// Fab-grouped links to each AFM tool's search page, on /afm. The landing card
+// lays the same tools out in a row; both read useAfmToolData, so they cannot drift.
 const { fabs, afmToolHref } = useAfmToolData()
 </script>

@@ -97,7 +97,7 @@ const toneTextClass = (tone: MetaBarStatTone = 'neutral') => ({
     <div class="flex shrink-0 items-stretch">
       <!-- Leading is opt-in: sub-pages entered from a parent page put their
            돌아가기 button here, so back navigation reads left-to-right ahead of the
-           title (the same shape as /tool-roster and Recipe 상세 nav) instead of
+           title (the same shape as Recipe 상세 nav) instead of
            sitting in the far-right #actions cluster. -->
       <template v-if="$slots.leading">
         <div class="flex items-center pl-1.5">

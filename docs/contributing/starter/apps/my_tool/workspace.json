@@ -1,5 +1,7 @@
 {
-  "category": "작업 공간",
+  "category": "운영 도구",
   "label": "내 도구",
+  "description": "무엇을 하는 서비스인지 한 줄로 적습니다",
+  "icon": "wrench",
   "url": "/ws/my_tool/index.html"
 }

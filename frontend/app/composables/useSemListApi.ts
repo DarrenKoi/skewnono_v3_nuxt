@@ -65,6 +65,9 @@ export const useSemList = () => {
   const fetchOnce = () => semListSlot.run(fetchSemList)
   return useAsyncData(SEM_LIST_CACHE_KEY, fetchOnce, {
     default: () => [] as SemListRow[],
-    getCachedData: payloadCache
+    getCachedData: payloadCacheOnInitial
   })
 }
+
+/** Call before `refresh()`: the slot keeps the first answer for the whole session otherwise. */
+export const resetSemListCache = () => semListSlot.reset()
